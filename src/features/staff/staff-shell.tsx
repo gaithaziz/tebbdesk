@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Icon } from "@/components/ui/icons";
+import { Toaster } from "@/components/ui/toast";
 import { QuickSearch } from "@/features/patients/quick-search";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Pwa } from "./pwa";
@@ -104,6 +105,7 @@ export async function StaffShell({
 
   return (
     <div className="min-h-screen bg-surface-3 md:flex" style={brandStyle(ctx.clinic.brandColor)}>
+      <Toaster closeLabel={t("close")} />
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 print:hidden shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">

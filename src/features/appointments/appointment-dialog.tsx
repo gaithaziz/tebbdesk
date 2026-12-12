@@ -4,10 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate, formatNumber, formatTime } from "@/lib/format";
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
 import {
   cancelAppointmentAction,
+  leaveWithoutVisitAction,
+  undoFlowAction,
   cancelSeriesAction,
   confirmAppointmentAction,
   markNoShowAction,
@@ -39,7 +41,7 @@ export function AppointmentDetails({
   const t = useTranslations("Appointments");
   const locale = useLocale() as Locale;
   const router = useRouter();
-  const [mode, setMode] = useState<"view" | "move" | "cancel">("view");
+  const [mode, setMode] = useState<"view" | "move" | "cancel" | "leave">("view");
   const [date, setDate] = useState(dateKeyOf(appt.startsAt));
   const initial = minutesOfDay(appt.startsAt);
   const [time, setTime] = useState(
@@ -58,6 +60,16 @@ export function AppointmentDetails({
     canManage &&
     (appt.status === "booked" || appt.status === "confirmed") &&
     appt.startsAt.getTime() <= openedAt;
+
+  // One step back, the same day only (the server checks the day, the bill and the slot again).
+  const undoable =
+    dateKeyOf(appt.startsAt) === dateKeyOf(new Date(openedAt)) &&
+    (appt.status === "arrived" ||
+      appt.status === "in_session" ||
+      appt.status === "completed" ||
+      appt.status === "no_show")
+      ? appt.status
+      : null;
 
   // Blocked time or a busy room: say so, and let staff move anyway.
   const [warning, setWarning] = useState<string | null>(null);
@@ -144,7 +156,10 @@ export function AppointmentDetails({
           </p>
           {appt.seriesPosition && (
             <p className="text-[14px] text-muted">
-              {t("seriesPosition", { n: appt.seriesPosition.n, total: appt.seriesPosition.total })}
+              {t("seriesPosition", {
+                n: formatNumber(appt.seriesPosition.n, locale),
+                total: formatNumber(appt.seriesPosition.total, locale),
+              })}
             </p>
           )}
           {appt.note && <p className="text-ink-2">{appt.note}</p>}
@@ -264,8 +279,57 @@ export function AppointmentDetails({
             </div>
           )}
 
+          {mode === "leave" && (
+            <div
+              role="alertdialog"
+              aria-label={t("leave.title")}
+              className="rounded-card border border-line p-3"
+            >
+              <p className="font-medium">{t("leave.title")}</p>
+              <p className="mt-0.5 text-[14px] text-muted">{t("leave.body")}</p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => startTransition(async () => finish(await leaveWithoutVisitAction(appt.id)))}
+                  className="rounded-button bg-red-fill px-3 py-1.5 font-medium text-white disabled:opacity-60"
+                >
+                  {t("leave.confirm")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("view")}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                >
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+
           {mode === "view" && (
             <div className="flex flex-wrap items-center gap-2">
+              {canManage && appt.status === "arrived" && (
+                <button
+                  type="button"
+                  onClick={() => setMode("leave")}
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
+                >
+                  {t("leave.button")}
+                </button>
+              )}
+              {canConfirm && undoable && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => finish(await undoFlowAction(appt.id, appt.status)))
+                  }
+                  className="rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2 disabled:opacity-60"
+                >
+                  {t(`undo.${undoable}`)}
+                </button>
+              )}
               {movable && (
                 <button
                   type="button"

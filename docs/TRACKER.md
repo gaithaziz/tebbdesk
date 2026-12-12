@@ -21,6 +21,10 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 
 - [x] 1.12 2026-12-03 Plan details, clinic icons, admin reports and the Pro features: see `docs/PLANS-PRO-ADMIN-PLAN.md`. Phases 1–6 live 2026-12-03 (PR #10–#15); phase 7 (doctor shares, every plan; money by branch, Pro) 2026-12-03 (PR #16)
 
+- [x] 2026-12-12 Daily-flow batch shipped (undo, cash box, finance wording, doctor's Today, record overview), with migration `0071_undo_and_cashbox`
+- [ ] Try reopening a closed cash box as an owner on a demo clinic (covered by tests, not yet tried on screen)
+- [x] 2026-12-12 Today and patient record layouts chosen by the owner (Today: one list; record: overview first); the others deleted
+
 ## 2. Accounts and setup (You)
 
 Follow `docs/RUNBOOK.md` › First-time setup.

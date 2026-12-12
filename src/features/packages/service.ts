@@ -148,7 +148,7 @@ export async function consumePackageSession(
   const [done] = await tx
     .select({ id: packageUses.id })
     .from(packageUses)
-    .where(eq(packageUses.appointmentId, visit.appointmentId));
+    .where(and(eq(packageUses.appointmentId, visit.appointmentId), isNull(packageUses.undoneAt)));
   if (done) return true;
   const [pkg] = await tx
     .select()
@@ -190,6 +190,32 @@ export async function consumePackageSession(
     patientId: visit.patientId,
   });
   return true;
+}
+
+/** Un-ending a session gives it back to the package it was taken from (its invoice line is `removeVisitFromInvoice`). */
+export async function returnPackageSession(
+  tx: Tx,
+  who: Actor,
+  visit: { appointmentId: string; patientId: string },
+  now = new Date(),
+): Promise<void> {
+  const [use] = await tx
+    .update(packageUses)
+    .set({ undoneAt: now })
+    .where(and(eq(packageUses.appointmentId, visit.appointmentId), isNull(packageUses.undoneAt)))
+    .returning({ packageId: packageUses.packageId });
+  if (!use) return;
+  await tx
+    .update(packages)
+    .set({ sessionsUsed: sql`${packages.sessionsUsed} - 1` })
+    .where(eq(packages.id, use.packageId));
+  await audit(tx, {
+    ...base(who),
+    action: "package.use_undo",
+    entity: "package",
+    entityId: use.packageId,
+    patientId: visit.patientId,
+  });
 }
 
 export type PackageView = {

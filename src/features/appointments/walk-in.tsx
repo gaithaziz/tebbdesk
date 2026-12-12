@@ -20,6 +20,7 @@ export function WalkIn({ className }: { className: string }) {
   const locale = useLocale() as Locale;
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [options, setOptions] = useState<BookingOptions | null>(null);
   const [patient, setPatient] = useState<PatientHit | null>(null);
   const [query, setQuery] = useState("");
@@ -45,6 +46,8 @@ export function WalkIn({ className }: { className: string }) {
     setNewName("");
     setConsent(false);
     dialog.current?.showModal();
+    // The first thing to fill in, not the close button (nothing to focus when the patient is already chosen).
+    requestAnimationFrame(() => searchInput.current?.focus());
     getBookingOptionsAction().then((res) => {
       if (res.ok && "services" in res)
         setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
@@ -156,6 +159,7 @@ export function WalkIn({ className }: { className: string }) {
               ) : (
                 <>
                   <input
+                    ref={searchInput}
                     value={query}
                     onChange={(e) => {
                       setQuery(e.target.value);

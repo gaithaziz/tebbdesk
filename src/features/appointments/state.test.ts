@@ -11,7 +11,16 @@ const STATUSES: AppointmentStatus[] = [
   "cancelled",
   "no_show",
 ];
-const ACTIONS: AppointmentAction[] = ["confirm", "arrive", "call_in", "end_session", "cancel", "no_show"];
+const ACTIONS: AppointmentAction[] = [
+  "confirm",
+  "arrive",
+  "call_in",
+  "end_session",
+  "cancel",
+  "no_show",
+  "leave",
+  "undo",
+];
 
 const ALLOWED: Record<string, AppointmentStatus> = {
   "confirm:booked": "confirmed",
@@ -23,6 +32,11 @@ const ALLOWED: Record<string, AppointmentStatus> = {
   "cancel:confirmed": "cancelled",
   "no_show:booked": "no_show",
   "no_show:confirmed": "no_show",
+  "leave:arrived": "cancelled",
+  "undo:arrived": "booked",
+  "undo:in_session": "arrived",
+  "undo:completed": "in_session",
+  "undo:no_show": "booked",
 };
 
 describe("nextStatus", () => {

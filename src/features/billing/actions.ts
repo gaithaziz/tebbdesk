@@ -11,6 +11,7 @@ import {
   collectPayment,
   deleteReceipt,
   getCollection,
+  reopenCashBox,
   voidInvoice,
 } from "./service";
 
@@ -57,6 +58,13 @@ export async function closeCashBoxAction(counted: unknown) {
   const fils = parsed.success ? parseMoneyToFils(parsed.data) : null;
   if (fils === null) return { ok: false as const, error: "invalid_amount" as const };
   return run((a) => withTenant(a.clinicId, (tx) => closeCashBox(tx, a, dateKeyOf(new Date()), fils)));
+}
+
+/** Owner: opens today's closed box again. */
+export async function reopenCashBoxAction(reason: unknown) {
+  const parsed = z.string().trim().min(1).max(200).safeParse(reason);
+  if (!parsed.success) return { ok: false as const, error: "reason_required" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => reopenCashBox(tx, a, dateKeyOf(new Date()), parsed.data)));
 }
 
 export async function voidInvoiceAction(input: unknown) {

@@ -14,6 +14,8 @@ const optionSchema = z.object({ value: key, labelAr: text, labelEn: text });
 const base = {
   key,
   measurement: key.optional(),
+  /** Only asked of patients of this sex. Still shown when the sex isn't recorded or the field already has a value. */
+  forSex: z.enum(["female", "male"]).optional(),
   labelAr: text,
   labelEn: text,
   required: z.boolean().optional(),
@@ -64,6 +66,10 @@ export const templateSchema = z
 export type FormTemplate = z.infer<typeof templateSchema>;
 
 export type FormValues = Record<string, unknown>;
+
+/** Whether to ask this field of this patient (see `forSex`). */
+export const asks = (f: Field, sex: string | null | undefined, value: unknown): boolean =>
+  !f.forSex || !sex || f.forSex === sex || value !== undefined;
 
 export const fieldsOf = (t: FormTemplate): Field[] => t.sections.flatMap((s) => s.fields);
 

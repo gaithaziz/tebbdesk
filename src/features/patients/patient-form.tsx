@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatFileNo } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/routing";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { createPatientAction, updatePatientAction, type ActionResult } from "./actions";
@@ -52,6 +54,7 @@ export function PatientFormDialog({
   label?: string;
 }) {
   const t = useTranslations("Patients");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, startTransition] = useTransition();
@@ -183,7 +186,8 @@ export function PatientFormDialog({
               >
                 <p className="font-medium text-amber-text">{t("duplicate.title")}</p>
                 <p className="mt-0.5 text-muted">
-                  {duplicate.nameAr} · {t("fileNo")} <span className="num">{duplicate.fileNo}</span>
+                  {duplicate.nameAr} · {t("fileNo")}{" "}
+                  <span className="num">{formatFileNo(duplicate.fileNo, locale)}</span>
                 </p>
                 <button
                   type="button"

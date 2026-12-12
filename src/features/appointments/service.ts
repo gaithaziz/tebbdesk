@@ -21,8 +21,8 @@ import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
 import { dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
-import { addVisitToInvoice } from "@/features/billing/service";
-import { consumePackageSession } from "@/features/packages/service";
+import { addVisitToInvoice, removeVisitFromInvoice } from "@/features/billing/service";
+import { consumePackageSession, returnPackageSession } from "@/features/packages/service";
 import { syncItemsWithAppointment } from "@/features/plans/service";
 import { expandSchedule, type ScheduleDay, type ScheduleEnd } from "./schedule";
 import { findFreeSlots, type Hours, type Slot } from "./slots";
@@ -148,6 +148,8 @@ export type AppointmentView = {
   service: { id: string; nameAr: string; nameEn: string | null };
   note: string | null;
   arrivedAt: Date | null;
+  /** Reception has dealt with this visit's bill. */
+  checkedOutAt: Date | null;
 };
 
 /** Appointments overlapping [from, to), without cancelled ones. Doctors see only their own. */
@@ -170,6 +172,7 @@ export async function listAppointments(
       seriesId: appointments.seriesId,
       note: appointments.note,
       arrivedAt: appointments.arrivedAt,
+      checkedOutAt: appointments.checkedOutAt,
       patientId: patients.id,
       patientNameAr: patients.nameAr,
       patientNameEn: patients.nameEn,
@@ -218,6 +221,7 @@ export async function listAppointments(
     seriesPosition: position.get(r.id) ?? null,
     note: r.note,
     arrivedAt: r.arrivedAt,
+    checkedOutAt: r.checkedOutAt,
     patient: {
       id: r.patientId,
       nameAr: r.patientNameAr,
@@ -510,7 +514,7 @@ async function transition(
   tx: Tx,
   a: Actor,
   id: string,
-  action: "cancel" | "no_show",
+  action: "cancel" | "no_show" | "leave",
   now: Date,
 ): Promise<ChangeResult> {
   const appt = await load(tx, id);
@@ -521,7 +525,7 @@ async function transition(
   if (action === "no_show" && now < appt.startsAt) return { ok: false, error: "too_early" };
   await tx.update(appointments).set({ status: next }).where(eq(appointments.id, id));
   // A cancelled visit frees its treatment-plan item to be booked again.
-  if (action === "cancel") await syncItemsWithAppointment(tx, a, id, "planned", now);
+  if (next === "cancelled") await syncItemsWithAppointment(tx, a, id, "planned", now);
   await audit(tx, {
     ...base(a),
     action: `appointment.${action}`,
@@ -536,6 +540,10 @@ export const cancelAppointment = (tx: Tx, a: Actor, id: string, now = new Date()
   transition(tx, a, id, "cancel", now);
 export const markNoShow = (tx: Tx, a: Actor, id: string, now = new Date()) =>
   transition(tx, a, id, "no_show", now);
+
+/** The patient checked in, then left without being seen: the visit is cancelled and nothing is billed. */
+export const leaveWithoutVisit = (tx: Tx, a: Actor, id: string, now = new Date()) =>
+  transition(tx, a, id, "leave", now);
 
 export type PatientHit = {
   id: string;
@@ -659,6 +667,77 @@ export async function flowAppointment(
     // A treatment-plan item booked for this visit is now done.
     await syncItemsWithAppointment(tx, a, id, "done", now);
   }
+  return { ok: true };
+}
+
+export type UndoResult =
+  | { ok: true }
+  | { ok: false; error: "not_found" | "invalid_state" | "undo_too_late" | "undo_billed" | "overlap" };
+
+/**
+ * Takes the last flow step back after a mistake: arrived, called in, session ended or no-show. Same day only, and by
+ * whoever may run the flow. `from` is the status the person was looking at, so a late click can't undo a step someone
+ * else has just made. Un-ending a session also takes back what ending it did: the invoice line, the package session
+ * and the treatment-plan items.
+ */
+export async function undoFlow(
+  tx: Tx,
+  a: Actor,
+  id: string,
+  from: AppointmentStatus,
+  now = new Date(),
+): Promise<UndoResult> {
+  const [appt] = await tx
+    .select()
+    .from(appointments)
+    .where(and(eq(appointments.id, id), isNull(appointments.deletedAt)))
+    .for("update");
+  if (!appt) return { ok: false, error: "not_found" };
+  assertCanBook(a, appt.practitionerId);
+  const next = nextStatus(appt.status, "undo");
+  if (!next || appt.status !== from) return { ok: false, error: "invalid_state" };
+  const stepAt =
+    from === "arrived"
+      ? appt.arrivedAt
+      : from === "in_session"
+        ? appt.startedAt
+        : from === "completed"
+          ? appt.endedAt
+          : appt.startsAt;
+  if (!stepAt || dateKeyOf(stepAt) !== dateKeyOf(now)) return { ok: false, error: "undo_too_late" };
+
+  if (from === "completed") {
+    const visit = { appointmentId: id, patientId: appt.patientId };
+    if (appt.checkedOutAt || !(await removeVisitFromInvoice(tx, a, visit, now)))
+      return { ok: false, error: "undo_billed" };
+    await returnPackageSession(tx, a, visit, now);
+    await syncItemsWithAppointment(tx, a, id, "booked", stepAt);
+  }
+  try {
+    // Its own savepoint: a no-show's slot may have been given to someone else since.
+    await tx.transaction((sp) =>
+      sp
+        .update(appointments)
+        .set({
+          status: next === "booked" && appt.confirmedAt ? "confirmed" : next,
+          ...(from === "arrived" && { arrivedAt: null }),
+          ...(from === "in_session" && { startedAt: null }),
+          ...(from === "completed" && { endedAt: null }),
+        })
+        .where(eq(appointments.id, id)),
+    );
+  } catch (error) {
+    if (isOverlapViolation(error)) return { ok: false, error: "overlap" };
+    throw error;
+  }
+  await audit(tx, {
+    ...base(a),
+    action: "appointment.undo",
+    entity: "appointment",
+    entityId: id,
+    patientId: appt.patientId,
+    reason: `from ${from}`,
+  });
   return { ok: true };
 }
 

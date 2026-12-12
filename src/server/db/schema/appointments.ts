@@ -59,6 +59,8 @@ export const appointments = pgTable(
     arrivedAt: timestamp("arrived_at", { withTimezone: true }),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Reception dealt with the bill (a payment or discount) after this visit ended, so it leaves «للدفع». */
+    checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
     note: text("note"),
     /** The staff ticked "send a WhatsApp reminder". Stored only until reminders exist (T7). */
     reminderOptIn: boolean("reminder_opt_in").notNull().default(true),

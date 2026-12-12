@@ -1,7 +1,14 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { flowAppointment } from "@/features/appointments/service";
+import { flowAppointment, leaveWithoutVisit, undoFlow } from "@/features/appointments/service";
+import {
+  addVisitService,
+  collectPayment,
+  deleteReceipt,
+  patientBalance,
+  patientsToPay,
+} from "@/features/billing/service";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
   appointments,
@@ -135,6 +142,8 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
     await owner.delete(auditLog).where(c);
     await owner.execute(sql`delete from package_uses where ${c}`);
     await owner.execute(sql`delete from packages where ${c}`);
+    await owner.execute(sql`delete from payments where ${c}`);
+    await owner.execute(sql`delete from cash_boxes where ${c}`);
     await owner.execute(sql`delete from invoice_items where ${c}`);
     await owner.execute(sql`delete from invoices where ${c}`);
     await owner.execute(sql`delete from appointments where ${c}`);
@@ -312,6 +321,189 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
     // 2 sessions of the upfront line (already paid for: no new line), then 3 per-visit shares
     expect(billed.slice(0, 2)).toEqual([-1, -1]);
     expect(billed.slice(2)).toEqual([33_333, 33_333, 33_334]);
+  });
+
+  // ── Undo (docs/DOMAIN.md › Undo). Each test uses its own patient so bills don't mix.
+  const newPatient = async (n: number) => {
+    const id = uuidv7();
+    await owner.insert(patients).values({
+      id,
+      clinicId: clinicA,
+      fileNo: 100 + n,
+      nameAr: "مريض",
+      phone: `+9627930001${String(n).padStart(2, "0")}`,
+      phoneKey: `7930001${String(n).padStart(2, "0")}`,
+    });
+    return id;
+  };
+  const visitOf = async (patientId: string, status = "in_session") => {
+    const id = await appt(status, other);
+    await owner.update(appointments).set({ patientId }).where(eq(appointments.id, id));
+    return id;
+  };
+  const statusOf = async (id: string) =>
+    (await owner.select().from(appointments).where(eq(appointments.id, id)))[0].status;
+  const end = (id: string) => as(clinicA, (tx) => flowAppointment(tx, rec, id, "end_session"));
+  const undo = (id: string, from: "arrived" | "in_session" | "completed" | "no_show", a = rec) =>
+    as(clinicA, (tx) => undoFlow(tx, a, id, from));
+  const startOfToday = new Date(Date.now() - 60_000);
+
+  it("un-ending a session takes the visit off the bill, and ending it again bills it once", async () => {
+    const p = await newPatient(1);
+    const id = await visitOf(p);
+    await end(id);
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(10_000);
+    expect(await undo(id, "completed")).toEqual({ ok: true });
+    expect(await statusOf(id)).toBe("in_session");
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(0);
+    // Nothing left on that invoice, so it is void rather than an empty open bill.
+    const [inv] = await owner.select().from(invoices).where(eq(invoices.patientId, p));
+    expect(inv).toMatchObject({ status: "void", totalFils: 0 });
+    await end(id);
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(10_000);
+  });
+
+  it("un-ending leaves an earlier debt on the same bill untouched", async () => {
+    const p = await newPatient(2);
+    await end(await visitOf(p));
+    const second = await visitOf(p);
+    await end(second);
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(20_000);
+    expect(await undo(second, "completed")).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(10_000);
+  });
+
+  it("un-ending gives the session back to its package", async () => {
+    const p = await newPatient(3);
+    const sold = await as(clinicA, (tx) =>
+      sellPackage(tx, rec, {
+        patientId: p,
+        serviceId: other,
+        sessions: 2,
+        priceFils: 18_000,
+        validDays: null,
+      }),
+    );
+    if (!sold.ok) throw new Error("setup");
+    const used = async () => (await as(clinicA, (tx) => listPackages(tx, p)))[0].sessionsUsed;
+    const id = await visitOf(p);
+    await end(id);
+    expect(await used()).toBe(1);
+    expect(await undo(id, "completed")).toEqual({ ok: true });
+    expect(await used()).toBe(0);
+    await end(id);
+    expect(await used()).toBe(1);
+  });
+
+  it("refuses to un-end once the bill was paid or added to; deleting the receipt allows it again", async () => {
+    const p = await newPatient(4);
+    const id = await visitOf(p);
+    await end(id);
+    await as(clinicA, (tx) => addVisitService(tx, rec, { patientId: p, serviceId: service }));
+    expect(await undo(id, "completed")).toEqual({ ok: false, error: "undo_billed" });
+
+    const p2 = await newPatient(5);
+    const paidVisit = await visitOf(p2);
+    await end(paidVisit);
+    const paid = await as(clinicA, (tx) =>
+      collectPayment(
+        tx,
+        rec,
+        { patientId: p2, includePrevious: true, discountFils: 0, method: "cash", amountFils: 4_000 },
+        "2030-05-01",
+      ),
+    );
+    if (!paid.ok) throw new Error("setup");
+    expect(await undo(paidVisit, "completed")).toEqual({ ok: false, error: "undo_billed" });
+    expect(await statusOf(paidVisit)).toBe("completed");
+    await as(clinicA, (tx) => deleteReceipt(tx, own, paid.receiptPaymentId!, "reopen", "خطأ"));
+    expect(await undo(paidVisit, "completed")).toEqual({ ok: true });
+  });
+
+  it("walks back step by step, keeps a confirmation, and ignores a click on an old status", async () => {
+    const p = await newPatient(6);
+    const id = await visitOf(p, "confirmed");
+    await owner.update(appointments).set({ confirmedAt: new Date() }).where(eq(appointments.id, id));
+    await as(clinicA, (tx) => flowAppointment(tx, rec, id, "arrive"));
+    await as(clinicA, (tx) => flowAppointment(tx, rec, id, "call_in"));
+    expect(await undo(id, "arrived")).toEqual({ ok: false, error: "invalid_state" });
+    expect(await undo(id, "in_session")).toEqual({ ok: true });
+    expect(await undo(id, "arrived")).toEqual({ ok: true });
+    expect(await statusOf(id)).toBe("confirmed");
+    const [row] = await owner.select().from(appointments).where(eq(appointments.id, id));
+    expect([row.arrivedAt, row.startedAt]).toEqual([null, null]);
+    expect(await undo(id, "arrived")).toEqual({ ok: false, error: "invalid_state" });
+  });
+
+  it("only the same day, and only for who may run that doctor's flow", async () => {
+    const p = await newPatient(7);
+    const id = await visitOf(p, "arrived");
+    await owner
+      .update(appointments)
+      .set({ arrivedAt: new Date(Date.now() - 2 * 86_400_000) })
+      .where(eq(appointments.id, id));
+    expect(await undo(id, "arrived")).toEqual({ ok: false, error: "undo_too_late" });
+    await expect(undo(id, "arrived", doc)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("a no-show can come back, unless the slot was given away", async () => {
+    const p = await newPatient(8);
+    const today = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+    const slotOf = { startsAt: today, endsAt: new Date(today.getTime() + 600_000) };
+    const id = await visitOf(p, "no_show");
+    await owner.update(appointments).set(slotOf).where(eq(appointments.id, id));
+    const taken = await visitOf(p, "booked");
+    await owner.update(appointments).set(slotOf).where(eq(appointments.id, taken));
+    expect(await undo(id, "no_show")).toEqual({ ok: false, error: "overlap" });
+    await owner.update(appointments).set({ status: "cancelled" }).where(eq(appointments.id, taken));
+    expect(await undo(id, "no_show")).toEqual({ ok: true });
+    expect(await statusOf(id)).toBe("booked");
+  });
+
+  it("a patient who arrived can leave without being seen, and is not billed", async () => {
+    const p = await newPatient(9);
+    const id = await visitOf(p, "arrived");
+    await expect(
+      as(clinicA, (tx) => leaveWithoutVisit(tx, { ...rec, role: "assistant" }, id)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await as(clinicA, (tx) => leaveWithoutVisit(tx, rec, id))).toEqual({ ok: true });
+    expect(await statusOf(id)).toBe("cancelled");
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(0);
+    const started = await visitOf(p, "in_session");
+    expect(await as(clinicA, (tx) => leaveWithoutVisit(tx, rec, started))).toEqual({
+      ok: false,
+      error: "invalid_state",
+    });
+  });
+
+  it("«to pay» means something from today is unpaid, not any old debt; paying checks the visit out", async () => {
+    const p = await newPatient(10);
+    const toPay = async () => (await as(clinicA, (tx) => patientsToPay(tx, [p], startOfToday))).has(p);
+    await end(await visitOf(p));
+    // Make that bill an old debt.
+    await owner
+      .update(invoiceItems)
+      .set({ createdAt: new Date(Date.now() - 5 * 86_400_000) })
+      .where(sql`invoice_id in (select id from invoices where patient_id = ${p})`);
+    expect(await toPay()).toBe(false);
+    const id = await visitOf(p);
+    await end(id);
+    expect(await toPay()).toBe(true);
+    const checkedOut = async () =>
+      (await owner.select().from(appointments).where(eq(appointments.id, id)))[0].checkedOutAt;
+    expect(await checkedOut()).toBeNull();
+    const paid = await as(clinicA, (tx) =>
+      collectPayment(
+        tx,
+        rec,
+        { patientId: p, includePrevious: false, discountFils: 0, method: "cash", amountFils: 10_000 },
+        "2030-05-02",
+      ),
+    );
+    if (!paid.ok) throw new Error("setup");
+    expect(await checkedOut()).toBeInstanceOf(Date); // still owes 10 JD from before, but is done at the desk
+    await as(clinicA, (tx) => deleteReceipt(tx, own, paid.receiptPaymentId!, "reopen", "خطأ"));
+    expect(await checkedOut()).toBeNull();
   });
 
   it("an empty plan, too many lines, or a bad mode is refused", async () => {

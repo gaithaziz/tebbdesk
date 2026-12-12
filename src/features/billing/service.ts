@@ -6,6 +6,7 @@ import type { Tx } from "@/server/db";
 import {
   appointments,
   cashBoxes,
+  expenses,
   invoiceItems,
   invoices,
   members,
@@ -77,7 +78,13 @@ export async function addVisitToInvoice(
   const [already] = await tx
     .select({ id: invoiceItems.id })
     .from(invoiceItems)
-    .where(and(eq(invoiceItems.appointmentId, visit.appointmentId), eq(invoiceItems.extra, false)));
+    .where(
+      and(
+        eq(invoiceItems.appointmentId, visit.appointmentId),
+        eq(invoiceItems.extra, false),
+        isNull(invoiceItems.removedAt),
+      ),
+    );
   if (already) return;
   const [service] = await tx.select().from(services).where(eq(services.id, visit.serviceId));
   if (!service) return;
@@ -89,6 +96,54 @@ export async function addVisitToInvoice(
     qty: 1,
     unitPriceFils: service.priceFils,
   });
+}
+
+/**
+ * Un-ending a session takes its line off the bill; an invoice left with nothing on it is voided. Returns false, and
+ * changes nothing, once reception has worked on that bill (money or a discount taken, or a service added to the visit):
+ * the receipt has to be deleted first.
+ */
+export async function removeVisitFromInvoice(
+  tx: Tx,
+  who: Pick<Actor, "clinicId" | "userId" | "role">,
+  visit: { appointmentId: string; patientId: string },
+  now = new Date(),
+): Promise<boolean> {
+  const lines = await tx
+    .select()
+    .from(invoiceItems)
+    .where(and(eq(invoiceItems.appointmentId, visit.appointmentId), isNull(invoiceItems.removedAt)));
+  if (lines.length === 0) return true;
+  if (lines.some((l) => l.extra)) return false;
+  const [line] = lines;
+  const [inv] = await tx.select().from(invoices).where(eq(invoices.id, line.invoiceId)).for("update");
+  const subtotal = inv.subtotalFils - line.qty * line.unitPriceFils;
+  const total = invoiceTotal(subtotal, inv.discountFils);
+  if (inv.status !== "void" && total < inv.paidFils) return false;
+  await tx.update(invoiceItems).set({ removedAt: now }).where(eq(invoiceItems.id, line.id));
+  if (inv.status === "void") return true;
+  const [other] = await tx
+    .select({ id: invoiceItems.id })
+    .from(invoiceItems)
+    .where(and(eq(invoiceItems.invoiceId, inv.id), isNull(invoiceItems.removedAt)))
+    .limit(1);
+  await tx
+    .update(invoices)
+    .set({
+      subtotalFils: subtotal,
+      totalFils: total,
+      status: other ? statusAfterPayment(total, inv.paidFils) : "void",
+    })
+    .where(eq(invoices.id, inv.id));
+  await audit(tx, {
+    ...base(who),
+    action: other ? "invoice.reduce" : "invoice.void",
+    entity: "invoice",
+    entityId: inv.id,
+    patientId: visit.patientId,
+    reason: "session un-ended",
+  });
+  return true;
 }
 
 /**
@@ -178,14 +233,20 @@ export function visitShare(inv: Pick<OpenInvoice, "items" | "outstandingFils">):
   return lines.length ? Math.min(inv.outstandingFils, worth) : inv.outstandingFils;
 }
 
-/** Who still owes something among these patients (used to place completed visits in «للدفع»). */
-export async function patientsWithBalance(tx: Tx, patientIds: string[]): Promise<Set<string>> {
+/**
+ * Who was billed for something since `since` that is still unpaid (places completed visits in «للدفع»). An older debt
+ * alone doesn't count: it shows as the patient's balance, not as someone waiting at the desk.
+ */
+export async function patientsToPay(tx: Tx, patientIds: string[], since: Date): Promise<Set<string>> {
   if (patientIds.length === 0) return new Set();
   const rows = await tx
     .select({ patientId: invoices.patientId })
     .from(invoices)
+    .innerJoin(invoiceItems, eq(invoiceItems.invoiceId, invoices.id))
     .where(
       and(
+        isNull(invoiceItems.removedAt),
+        gte(invoiceItems.createdAt, since),
         inArray(invoices.patientId, patientIds),
         inArray(invoices.status, [...OPEN]),
         isNull(invoices.deletedAt),
@@ -231,9 +292,12 @@ async function openInvoices(tx: Tx, patientId: string): Promise<OpenInvoice[]> {
     .select()
     .from(invoiceItems)
     .where(
-      inArray(
-        invoiceItems.invoiceId,
-        rows.map((r) => r.id),
+      and(
+        isNull(invoiceItems.removedAt),
+        inArray(
+          invoiceItems.invoiceId,
+          rows.map((r) => r.id),
+        ),
       ),
     )
     .orderBy(asc(invoiceItems.createdAt));
@@ -348,6 +412,8 @@ export async function addVisitService(
     unitPriceFils: service.priceFils,
     extra: true,
   });
+  // Something new to pay: back to «للدفع».
+  await tx.update(appointments).set({ checkedOutAt: null }).where(eq(appointments.id, visit.id));
   return { ok: true };
 }
 
@@ -400,6 +466,7 @@ export async function collectPayment(
   a: Actor,
   input: CollectInput,
   dateKey: string,
+  now = new Date(),
 ): Promise<CollectResult> {
   if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
   const list = await openInvoices(tx, input.patientId);
@@ -495,6 +562,22 @@ export async function collectPayment(
       });
     }
   }
+  // The desk is done with today's finished visits, even if part of the bill stays as a debt. `now()` is the same
+  // instant as the payment's `received_at`, which is how deleting the receipt finds them again.
+  const { start, end } = dayBounds(dateKeyOf(now));
+  await tx
+    .update(appointments)
+    .set({ checkedOutAt: sql`now()` })
+    .where(
+      and(
+        eq(appointments.patientId, input.patientId),
+        eq(appointments.status, "completed"),
+        isNull(appointments.deletedAt),
+        isNull(appointments.checkedOutAt),
+        gte(appointments.endedAt, start),
+        lt(appointments.endedAt, end),
+      ),
+    );
   return {
     ok: true,
     paidFils: input.amountFils,
@@ -508,6 +591,9 @@ export type CashBoxView = {
   closed: boolean;
   totals: Record<PaymentMethod, number>;
   collectedFils: number;
+  /** Cash taken out of the box for expenses that day. */
+  cashSpentFils: number;
+  /** Cash collected less cash spent. */
   expectedCashFils: number;
   countedCashFils: number | null;
   differenceFils: number | null;
@@ -516,6 +602,34 @@ export type CashBoxView = {
 
 function assertCashbox(a: Actor) {
   if (!can(asMember(a), "cashbox.manage", { mode: "write" })) throw new ForbiddenError();
+}
+
+/** What a day's box should hold: cash collected less the (live) expenses paid from it. */
+async function cashInBox(tx: Tx, branchId: string, dateKey: string) {
+  const [got] = await tx
+    .select({ fils: sql<number>`coalesce(sum(${payments.amountFils}), 0)` })
+    .from(payments)
+    .innerJoin(cashBoxes, eq(cashBoxes.id, payments.cashBoxId))
+    .where(
+      and(
+        eq(cashBoxes.branchId, branchId),
+        eq(cashBoxes.date, dateKey),
+        eq(payments.method, "cash"),
+        isNull(payments.deletedAt),
+      ),
+    );
+  const [spent] = await tx
+    .select({ fils: sql<number>`coalesce(sum(${expenses.amountFils}), 0)` })
+    .from(expenses)
+    .where(
+      and(
+        eq(expenses.branchId, branchId),
+        eq(expenses.date, dateKey),
+        eq(expenses.fromCash, true),
+        isNull(expenses.voidedAt),
+      ),
+    );
+  return { spentFils: Number(spent.fils), expectedFils: Number(got.fils) - Number(spent.fils) };
 }
 
 /** Takings for a day, by method, and the close state. Doesn't create the box. */
@@ -539,15 +653,17 @@ export async function getCashBox(tx: Tx, a: Actor, dateKey: string): Promise<Cas
   }
   const collected = Object.values(totals).reduce((s, v) => s + v, 0);
   const counted = box?.countedCashFils ?? null;
+  const cash = branch ? await cashInBox(tx, branch.id, dateKey) : { spentFils: 0, expectedFils: 0 };
   return {
     date: dateKey,
     closed: Boolean(box?.closedAt),
     totals,
     collectedFils: collected,
     // Always what the books say now: a receipt deleted after the day closed shows up as a difference.
-    expectedCashFils: totals.cash,
+    cashSpentFils: cash.spentFils,
+    expectedCashFils: cash.expectedFils,
     countedCashFils: counted,
-    differenceFils: counted === null ? null : counted - totals.cash,
+    differenceFils: counted === null ? null : counted - cash.expectedFils,
     closedAt: box?.closedAt ?? null,
   };
 }
@@ -562,7 +678,7 @@ export type CloseResult =
   | { ok: true; differenceFils: number }
   | { ok: false; error: "already_closed" | "invalid_amount" | "no_branch" };
 
-/** Closes the day's cash box once: counted vs expected cash, audited with the difference. */
+/** Closes the day's cash box: counted vs expected cash, audited with the difference. */
 export async function closeCashBox(
   tx: Tx,
   a: Actor,
@@ -574,11 +690,7 @@ export async function closeCashBox(
   const box = await getOrCreateCashBox(tx, a.clinicId, dateKey);
   if (!box) return { ok: false, error: "no_branch" };
   if (box.closedAt) return { ok: false, error: "already_closed" };
-  const [{ cash }] = await tx
-    .select({ cash: sql<number>`coalesce(sum(${payments.amountFils}), 0)` })
-    .from(payments)
-    .where(and(eq(payments.cashBoxId, box.id), eq(payments.method, "cash"), isNull(payments.deletedAt)));
-  const expected = Number(cash);
+  const { expectedFils: expected } = await cashInBox(tx, box.branchId, dateKey);
   await tx
     .update(cashBoxes)
     .set({
@@ -597,6 +709,82 @@ export async function closeCashBox(
     reason: `difference ${difference} fils (expected ${expected}, counted ${countedFils})`,
   });
   return { ok: true, differenceFils: difference };
+}
+
+export type ReopenResult = { ok: true } | { ok: false; error: "not_closed" | "reason_required" };
+
+/**
+ * Opens a closed day again so payments can be taken and the cash recounted. Only `settings.manage` (owner, co-owner),
+ * never whoever counted the cash, with a reason. The audit row keeps the count being replaced.
+ */
+export async function reopenCashBox(
+  tx: Tx,
+  a: Actor,
+  dateKey: string,
+  reason: string,
+): Promise<ReopenResult> {
+  assertCashbox(a);
+  if (!can(asMember(a), "settings.manage", { mode: "write" })) throw new ForbiddenError();
+  const why = reason.trim().slice(0, 200);
+  if (!why) return { ok: false, error: "reason_required" };
+  const branch = await mainBranch(tx);
+  const [box] = branch
+    ? await tx
+        .select()
+        .from(cashBoxes)
+        .where(and(eq(cashBoxes.branchId, branch.id), eq(cashBoxes.date, dateKey)))
+        .for("update")
+    : [];
+  if (!box?.closedAt) return { ok: false, error: "not_closed" };
+  await tx
+    .update(cashBoxes)
+    .set({ expectedCashFils: null, countedCashFils: null, closedBy: null, closedAt: null })
+    .where(eq(cashBoxes.id, box.id));
+  await audit(tx, {
+    ...base(a),
+    action: "cashbox.reopen",
+    entity: "cash_box",
+    entityId: box.id,
+    reason: `was counted ${box.countedCashFils} of ${box.expectedCashFils} fils: ${why}`,
+  });
+  return { ok: true };
+}
+
+export type CashBoxEntry = {
+  /** A payment of the receipt, for the link to it. */
+  paymentId: string;
+  at: Date;
+  patientNameAr: string;
+  patientNameEn: string | null;
+  method: PaymentMethod;
+  amountFils: number;
+  receivedByName: string;
+};
+
+/** Every receipt taken on a day, newest first (one receipt may be several payment rows). */
+export async function cashBoxReceipts(tx: Tx, a: Actor, dateKey: string): Promise<CashBoxEntry[]> {
+  assertCashbox(a);
+  const branch = await mainBranch(tx);
+  if (!branch) return [];
+  const rows = await tx
+    .select({
+      paymentId: sql<string>`(array_agg(${payments.id}))[1]`,
+      at: payments.receivedAt,
+      patientNameAr: patients.nameAr,
+      patientNameEn: patients.nameEn,
+      method: payments.method,
+      amountFils: sql<number>`sum(${payments.amountFils})`,
+      receivedByName: users.name,
+    })
+    .from(payments)
+    .innerJoin(cashBoxes, eq(cashBoxes.id, payments.cashBoxId))
+    .innerJoin(patients, eq(patients.id, payments.patientId))
+    .innerJoin(members, eq(members.id, payments.receivedBy))
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(and(eq(cashBoxes.branchId, branch.id), eq(cashBoxes.date, dateKey), isNull(payments.deletedAt)))
+    .groupBy(payments.receivedAt, payments.method, patients.id, members.id, users.id)
+    .orderBy(desc(payments.receivedAt));
+  return rows.map((r) => ({ ...r, amountFils: Number(r.amountFils) }));
 }
 
 export type VoidResult =
@@ -736,7 +924,7 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
         })
         .from(invoiceItems)
         .leftJoin(appointments, eq(appointments.id, invoiceItems.appointmentId))
-        .where(inArray(invoiceItems.invoiceId, ids))
+        .where(and(inArray(invoiceItems.invoiceId, ids), isNull(invoiceItems.removedAt)))
         .orderBy(asc(invoiceItems.createdAt))
     : [];
   const pays = ids.length
@@ -902,9 +1090,12 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     .select()
     .from(invoiceItems)
     .where(
-      inArray(
-        invoiceItems.invoiceId,
-        invs.map((i) => i.id),
+      and(
+        isNull(invoiceItems.removedAt),
+        inArray(
+          invoiceItems.invoiceId,
+          invs.map((i) => i.id),
+        ),
       ),
     )
     .orderBy(asc(invoiceItems.createdAt));
@@ -1035,6 +1226,16 @@ export async function deleteReceipt(
       ),
     );
   const amountFils = rows.reduce((s, r) => s + r.amountFils, 0);
+  // The visit this receipt checked out is waiting to pay again.
+  await tx
+    .update(appointments)
+    .set({ checkedOutAt: null })
+    .where(
+      and(
+        eq(appointments.patientId, first.patientId),
+        sql`${appointments.checkedOutAt} = (select received_at from payments where id = ${paymentId})`,
+      ),
+    );
   await tx
     .update(payments)
     .set({ deletedAt: new Date(), deletedBy: a.memberId, deleteReason: why })

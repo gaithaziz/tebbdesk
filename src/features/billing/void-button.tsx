@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { formatMoney } from "@/lib/format";
+import { formatFileNo, formatMoney } from "@/lib/format";
 import { useLocale } from "next-intl";
 import type { Locale } from "@/i18n/routing";
 import { voidInvoiceAction } from "./actions";
@@ -33,7 +33,7 @@ export function VoidInvoiceButton({
         onClick={() => setOpen(true)}
         className="text-[14px] text-muted hover:text-red-text-2 hover:underline"
       >
-        {t("start", { n: number })}
+        {t("start", { n: formatFileNo(number, locale) })}
       </button>
     );
   }
@@ -50,7 +50,7 @@ export function VoidInvoiceButton({
       }}
     >
       <p className="text-[14px] font-medium">
-        {t("title", { n: number, amount: formatMoney(outstandingFils, locale) })}
+        {t("title", { n: formatFileNo(number, locale), amount: formatMoney(outstandingFils, locale) })}
       </p>
       <p className="text-[13px] text-muted">{t("body")}</p>
       <input

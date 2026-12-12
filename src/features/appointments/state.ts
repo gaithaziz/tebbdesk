@@ -1,7 +1,8 @@
 import type { AppointmentStatus } from "@/server/db/schema";
 
 /** docs/DOMAIN.md › State machines › Appointment. The only place transitions are defined. */
-export type AppointmentAction = "confirm" | "arrive" | "call_in" | "end_session" | "cancel" | "no_show";
+export type AppointmentAction =
+  "confirm" | "arrive" | "call_in" | "end_session" | "cancel" | "no_show" | "leave" | "undo";
 
 const TRANSITIONS: Record<AppointmentAction, Partial<Record<AppointmentStatus, AppointmentStatus>>> = {
   confirm: { booked: "confirmed" },
@@ -10,6 +11,10 @@ const TRANSITIONS: Record<AppointmentAction, Partial<Record<AppointmentStatus, A
   end_session: { in_session: "completed" },
   cancel: { booked: "cancelled", confirmed: "cancelled" },
   no_show: { booked: "no_show", confirmed: "no_show" },
+  // The patient checked in, then left without being seen.
+  leave: { arrived: "cancelled" },
+  // One step back after a mistake, the same day only (`undoFlow`; a confirmed visit goes back to confirmed).
+  undo: { arrived: "booked", in_session: "arrived", completed: "in_session", no_show: "booked" },
 };
 
 /** The status after `action`, or null when the transition isn't allowed. */

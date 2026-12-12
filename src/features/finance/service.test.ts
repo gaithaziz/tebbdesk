@@ -317,6 +317,23 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     }
   });
 
+  it("compares a month still running with the same days of the month before, and a finished one in full", async () => {
+    const on = (month: string, now: string) =>
+      as(clinicA, (tx) => financeMonth(tx, actor("own"), month, new Date(now)));
+    // February took 20 JD on the 5th and 50 JD on the 7th.
+    expect(await on("2030-03", "2030-03-05T09:00:00Z")).toMatchObject({
+      prevIsPartial: true,
+      prevIncomeFils: 20_000,
+    });
+    expect(await on("2030-03", "2030-03-07T09:00:00Z")).toMatchObject({ prevIncomeFils: 70_000 });
+    // The 31st has no match in February: the whole month counts.
+    expect(await on("2030-03", "2030-03-31T09:00:00Z")).toMatchObject({ prevIncomeFils: 70_000 });
+    expect(await on("2030-03", "2030-04-02T09:00:00Z")).toMatchObject({
+      prevIsPartial: false,
+      prevIncomeFils: 70_000,
+    });
+  });
+
   it("shows a doctor only the value of their own visits", async () => {
     const d1 = await as(clinicA, (tx) => ownIncome(tx, actor("d1"), "2030-02"));
     const d2 = await as(clinicA, (tx) => ownIncome(tx, actor("d2"), "2030-02"));

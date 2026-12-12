@@ -16,6 +16,7 @@ export async function FormsTab({
   memberId,
   canWrite,
   removable = [],
+  sex,
   locale,
 }: {
   patientId: string;
@@ -24,6 +25,8 @@ export async function FormsTab({
   canWrite: boolean;
   /** Entries this person may remove. */
   removable?: string[];
+  /** The patient's, so forms skip questions that don't apply. */
+  sex?: string | null;
   locale: Locale;
 }) {
   const t = await getTranslations("Forms");
@@ -76,13 +79,13 @@ export async function FormsTab({
             body: (
               <>
                 {draft && canWrite && mine ? (
-                  <FormEditor entryId={e.id} template={template} initial={e.values} />
+                  <FormEditor entryId={e.id} template={template} initial={e.values} sex={sex} />
                 ) : (
                   <>
                     <FormView template={template} values={e.values} locale={locale} />
                     {!draft && canWrite && (
                       <div className="mt-3">
-                        <FormEditor entryId={e.id} template={template} initial={e.values} amend />
+                        <FormEditor entryId={e.id} template={template} initial={e.values} sex={sex} amend />
                       </div>
                     )}
                   </>

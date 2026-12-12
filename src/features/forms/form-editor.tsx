@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { amendFormAction, createFormAction, saveFormAction, signFormAction } from "./actions";
-import type { Field, FormTemplate, FormValues } from "./template";
+import { asks, type Field, type FormTemplate, type FormValues } from "./template";
 
 const input = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
 const primary =
@@ -143,11 +143,14 @@ export function FormEditor({
   entryId,
   template,
   initial,
+  sex,
   amend,
 }: {
   entryId: string;
   template: FormTemplate;
   initial: FormValues;
+  /** The patient's, to leave out questions that don't apply. */
+  sex?: string | null;
   amend?: boolean;
 }) {
   const t = useTranslations("Forms");
@@ -185,36 +188,38 @@ export function FormEditor({
           <legend className="mb-1 text-[14px] font-semibold text-muted">
             {lab({ labelAr: s.titleAr, labelEn: s.titleEn }, locale)}
           </legend>
-          {s.fields.map((f) => (
-            <div key={f.key} className="flex flex-col gap-1">
-              <span className="text-[14px] font-medium">
-                {lab(f, locale)}
-                {f.required && (
-                  <span aria-hidden className="text-red-text-2">
-                    {" "}
-                    *
-                  </span>
+          {s.fields
+            .filter((f) => asks(f, sex, initial[f.key]))
+            .map((f) => (
+              <div key={f.key} className="flex flex-col gap-1">
+                <span className="text-[14px] font-medium">
+                  {lab(f, locale)}
+                  {f.required && (
+                    <span aria-hidden className="text-red-text-2">
+                      {" "}
+                      *
+                    </span>
+                  )}
+                </span>
+                <FieldInput
+                  f={f}
+                  value={values[f.key]}
+                  locale={locale}
+                  onChange={(v) => {
+                    setSaved(false);
+                    setValues((p) => {
+                      const n = { ...p };
+                      if (v === undefined) delete n[f.key];
+                      else n[f.key] = v;
+                      return n;
+                    });
+                  }}
+                />
+                {(locale === "en" ? f.hintEn : f.hintAr) && (
+                  <span className="text-[13px] text-muted">{locale === "en" ? f.hintEn : f.hintAr}</span>
                 )}
-              </span>
-              <FieldInput
-                f={f}
-                value={values[f.key]}
-                locale={locale}
-                onChange={(v) => {
-                  setSaved(false);
-                  setValues((p) => {
-                    const n = { ...p };
-                    if (v === undefined) delete n[f.key];
-                    else n[f.key] = v;
-                    return n;
-                  });
-                }}
-              />
-              {(locale === "en" ? f.hintEn : f.hintAr) && (
-                <span className="text-[13px] text-muted">{locale === "en" ? f.hintEn : f.hintAr}</span>
-              )}
-            </div>
-          ))}
+              </div>
+            ))}
         </fieldset>
       ))}
       {error && (

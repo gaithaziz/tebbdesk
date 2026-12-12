@@ -12,6 +12,7 @@ export async function PrescriptionsTab({
   clinicName,
   items,
   canWrite,
+  startNew = false,
   locale,
 }: {
   patientId: string;
@@ -19,6 +20,7 @@ export async function PrescriptionsTab({
   clinicName: string;
   items: PrescriptionView[];
   canWrite: boolean;
+  startNew?: boolean;
   locale: Locale;
 }) {
   const t = await getTranslations("Prescriptions");
@@ -26,7 +28,7 @@ export async function PrescriptionsTab({
     <section className="mt-5 flex flex-col gap-5">
       {canWrite && (
         <div className="print:hidden">
-          <NewPrescription patientId={patientId} />
+          <NewPrescription patientId={patientId} startOpen={startNew} />
         </div>
       )}
       {items.length === 0 && <p className="text-muted print:hidden">{t("none")}</p>}

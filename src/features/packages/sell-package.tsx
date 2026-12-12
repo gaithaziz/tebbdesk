@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatNumber } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/routing";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { sellPlanAction } from "./actions";
@@ -17,6 +19,7 @@ type Line = { key: number; serviceId: string; sessions: number; price: string };
  */
 export function SellPackage({ patientId, services }: { patientId: string; services: Svc[] }) {
   const t = useTranslations("Packages");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const fresh = (key: number): Line => ({
@@ -90,7 +93,9 @@ export function SellPackage({ patientId, services }: { patientId: string; servic
         {lines.map((l, i) => (
           <li key={l.key} className="flex flex-col gap-2 rounded-control bg-surface-2 p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-muted">{t("lineN", { n: i + 1 })}</span>
+              <span className="text-[13px] font-medium text-muted">
+                {t("lineN", { n: formatNumber(i + 1, locale) })}
+              </span>
               {lines.length > 1 && (
                 <button
                   type="button"

@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { PACK_KEYS, getPack } from "@/features/packs";
-import { templateSchema, validateValues } from "./template";
+import { asks, templateSchema, validateValues, type Field } from "./template";
 import { TEMPLATES, getTemplate } from "./templates";
 
 const physio = getTemplate("physio_initial")!;
+
+describe("questions for one sex", () => {
+  const pregnant = {
+    key: "p",
+    type: "boolean",
+    labelAr: "حامل",
+    labelEn: "Pregnant",
+    forSex: "female",
+  } as Field;
+  it("skips the question for the other sex, but never hides an answer already written", () => {
+    expect(asks(pregnant, "male", undefined)).toBe(false);
+    expect(asks(pregnant, "female", undefined)).toBe(true);
+    expect(asks(pregnant, null, undefined)).toBe(true);
+    expect(asks(pregnant, "male", true)).toBe(true);
+  });
+});
 
 describe("templates", () => {
   it("every built-in template is valid and every pack only references templates that exist", () => {

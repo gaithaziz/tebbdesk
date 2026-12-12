@@ -19,7 +19,7 @@ What Tebbak's data is and how it behaves. This file is normative: code follows i
 | package | باقة | Prepaid N sessions (physio, laser…) |
 | invoice | فاتورة | What a patient owes for one or more visits |
 | payment | دفعة | Money received against invoices |
-| cash box | الصندوق | Today's collected money per method, closed at the end of day |
+| cash box | الصندوق | Today's collected money per method, with each payment listed, closed at the end of day. Expected cash = cash collected − expenses marked «دُفع من الصندوق» (`expenses.from_cash`; off by default, also for debts and monthly bills) |
 | reminder | تذكير | A WhatsApp message sent before an appointment |
 
 ## Tenancy
@@ -82,9 +82,14 @@ booked ──(confirm via WhatsApp button / staff)──▶ confirmed
 booked|confirmed ──(وصل, check-in)──▶ arrived ──(استدعاء, call in)──▶ in_session ──(إنهاء, end session)──▶ completed
 booked|confirmed ──▶ cancelled        (by staff, or the patient's WhatsApp "cancel" button)
 booked|confirmed ──(not arrived N min after start, staff marks it)──▶ no_show
+arrived ──(غادر دون كشف, left without being seen)──▶ cancelled        (`appointments.move_cancel`, nothing billed)
+
+undo, one step, same day: arrived → booked|confirmed · in_session → arrived · completed → in_session · no_show → booked|confirmed
 ```
 
-- UI columns on Today: **قادمون** (coming) = booked + confirmed · **ينتظرون** (waiting) = arrived · **عند الطبيب** (with the doctor) = in_session · **للدفع** (to pay) = completed with an unpaid invoice.
+- UI columns on Today: **قادمون** (coming) = booked + confirmed · **ينتظرون** (waiting) = arrived · **عند الطبيب** (with the doctor) = in_session · **للدفع** (to pay) = completed, with an unpaid invoice line added today, and not yet checked out. An older debt alone does not put a patient here.
+- **Checked out** (`appointments.checked_out_at`, 2026-12-12): taking any payment or discount stamps the patient's completed visits of today, so someone who pays part leaves the queue and the rest is a debt on their account. Adding a service to the visit or deleting the receipt clears the stamp.
+- **Undo** (2026-12-12): whoever may run that doctor's flow can take back the last step, from the toast right after it or from the appointment window, on the same Amman day. Undoing «إنهاء» takes the visit's line off the invoice (`invoice_items.removed_at`; an invoice left with no lines is voided), gives a package session back (`package_uses.undone_at`) and reopens the plan items. It is refused once the bill was paid, discounted or added to (delete the receipt first), and a no-show can't come back if the slot was given to someone else. Rows are marked, never deleted.
 - "Unconfirmed" means `booked` and less than 24h before start. It shows amber in the UI.
 - Waiting minutes = now − `arrived_at`. Amber after **15 min** (clinic setting).
 - Completing a visit creates or extends the patient's open invoice from the service price, and uses a package session if the patient has an active package for that service.
@@ -134,7 +139,7 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 | `payments.collect` | ✓ | ✓ | — | ✓ | ✓ | — |
 | `payments.discount` | ✓ | ✓ | up to 20% | up to 10% | ✓ | — |
 | `payments.delete` (delete a receipt) | ✓ | ✓ | — | — | — | — |
-| `cashbox.manage` (today, close) | ✓ | ✓ | — | ✓ | ✓ | — |
+| `cashbox.manage` (today, its payments, close; **reopening** a closed day needs `settings.manage` and a reason) | ✓ | ✓ | — | ✓ | ✓ | — |
 | `finance.view` (reports, expenses) | ✓ | ✓ | own income only | — | ✓ | — |
 | `team.manage` | ✓ | ✓ | — | — | — | — |
 | `settings.manage` (clinic, booking, WhatsApp) | ✓ | ✓ | — | — | — | — |
@@ -210,4 +215,4 @@ Anything on a patient's record can be removed except prescriptions, which keep t
 
 ## Audit events (must be written)
 
-Viewing a patient's panel or record · viewing a patient's account (`patient.account.view`) · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · record entry removed or restored · invoice void · discounts · payment collected or refunded · receipt deleted (`payment.delete`) · cash box closed (with any difference) · role or permission changes (`role.default_update`, `role.default_reset` for a clinic's edit of a default role; `member.role`) · member invited/disabled · settings changes · data export · clinic status transitions · a test clinic's data cleared (`clinic.data_cleared`, by the operator script; counts only) · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.
+Viewing a patient's panel or record · viewing a patient's account (`patient.account.view`) · creating/editing/signing clinical notes, chart entries and treatment plans · uploading or viewing files · record entry removed or restored · invoice void · discounts · payment collected or refunded · receipt deleted (`payment.delete`) · cash box closed (with any difference) or reopened (`cashbox.reopen`, reason and the old count) · a step undone (`appointment.undo`) · role or permission changes (`role.default_update`, `role.default_reset` for a clinic's edit of a default role; `member.role`) · member invited/disabled · settings changes · data export · clinic status transitions · a test clinic's data cleared (`clinic.data_cleared`, by the operator script; counts only) · super-admin support access (with reason and mode: `support.start` view, `support.start_edit` edit, `support.enter`, `support.end`; changes made under an edit grant carry `actor_role = platform_support`) · WhatsApp connect/disconnect.

@@ -7,18 +7,13 @@ import { ClinicsView } from "@/features/admin/clinics-view";
 import { listClinics } from "@/features/admin/service";
 import { platformDb } from "@/server/db/platform";
 import { Suspense } from "react";
-import { collectedOn, patientsWithBalance } from "@/features/billing/service";
-import {
-  getBookingOptions,
-  firstFreeSlot,
-  getWorkingHours,
-  listDay,
-  type Actor,
-} from "@/features/appointments/service";
+import { collectedOn, patientsToPay } from "@/features/billing/service";
+import { getBookingOptions, firstFreeSlot, listDay, type Actor } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { setupProgress } from "@/features/settings/clinic";
 import { SetupChecklist } from "@/features/settings/setup-checklist";
 import { StaffGate } from "@/features/staff/staff-gate";
+import { DoctorToday } from "@/features/today/doctor-today";
 import { TodayView } from "@/features/today/today-view";
 import { PendingApprovals } from "@/features/booking/approvals";
 import { pendingApprovals } from "@/features/booking/service";
@@ -26,10 +21,10 @@ import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { savedReminderText } from "@/features/reminders/custom-text";
 import { hasFeature } from "@/features/subscription/catalog";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
-import { addDays, dateKeyOf, weekdayOf } from "@/lib/tz";
+import { addDays, dateKeyOf, dayBounds } from "@/lib/tz";
 import { redirect } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
-import { can } from "@/server/permissions/can";
+import { can, grantOf } from "@/server/permissions/can";
 import { ClinicFinder } from "@/features/auth/clinic-finder";
 import { getEnv } from "@/server/env";
 import { getHostTarget } from "@/server/tenant";
@@ -77,12 +72,15 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         };
         const data = await withTenant(ctx.clinic.id, async (tx) => ({
           options: await getBookingOptions(tx, actor),
-          hours: await getWorkingHours(tx, actor),
           appointments: await listDay(tx, actor, dateKey),
           firstFree: await firstFreeSlot(tx, actor, now),
         }));
         const billing = await withTenant(ctx.clinic.id, async (tx) => ({
-          unpaid: await patientsWithBalance(tx, [...new Set(data.appointments.map((a) => a.patient.id))]),
+          unpaid: await patientsToPay(
+            tx,
+            [...new Set(data.appointments.map((a) => a.patient.id))],
+            dayBounds(dateKey).start,
+          ),
           collected: await collectedOn(
             tx,
             { ...actor, discountLimitPct: ctx.member.discountLimitPct },
@@ -111,6 +109,25 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
           ? await withTenant(ctx.clinic.id, (tx) => setupProgress(tx, actor))
           : null;
         const showSetup = setup && !setup.dismissed && setup.steps.some((s) => !s.done);
+        // A doctor sees only their own patients, so they get their own screen rather than the desk's.
+        const ownOnly = grantOf(ctx.member, "appointments.view_book")?.level === "own";
+        const tab = sp.tab === "reminders" ? ("reminders" as const) : ("coming" as const);
+        const reminderCount = reminderRows.filter((r) => r.status === "pending_manual").length;
+        const approvalsCard = approvals.length > 0 && (
+          <PendingApprovals rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))} />
+        );
+        const remindersCard = (
+          <RemindersToSend
+            rows={reminderRows}
+            clinicNameAr={ctx.clinic.nameAr}
+            customText={
+              hasFeature(ctx.clinic.plan, "custom_whatsapp_text")
+                ? savedReminderText(ctx.clinic.settings)
+                : null
+            }
+            locale={locale}
+          />
+        );
         return (
           <>
             {showSetup && (
@@ -118,39 +135,40 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 <SetupChecklist steps={setup.steps} />
               </div>
             )}
-            <TodayView
-              dateKey={dateKey}
-              now={now}
-              appointments={data.appointments}
-              practitioners={data.options.practitioners}
-              ranges={data.hours[weekdayOf(dateKey)] ?? []}
-              firstFree={data.firstFree}
-              canFlow={canFlow}
-              approvals={
-                <PendingApprovals
-                  rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
-                />
-              }
-              tab={sp.tab === "reminders" ? "reminders" : "coming"}
-              reminderCount={reminderRows.filter((r) => r.status === "pending_manual").length}
-              reminders={
-                <RemindersToSend
-                  rows={reminderRows}
-                  clinicNameAr={ctx.clinic.nameAr}
-                  customText={
-                    hasFeature(ctx.clinic.plan, "custom_whatsapp_text")
-                      ? savedReminderText(ctx.clinic.settings)
-                      : null
-                  }
-                  locale={locale}
-                />
-              }
-              unpaid={billing.unpaid}
-              collected={billing.collected}
-              canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
-              canWalkIn={can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })}
-              locale={locale}
-            />
+            {ownOnly ? (
+              <DoctorToday
+                now={now}
+                appointments={data.appointments}
+                canFlow={canFlow[ctx.member.id] ?? false}
+                approvals={approvalsCard}
+                reminders={remindersCard}
+                reminderCount={reminderCount}
+                tab={tab}
+                locale={locale}
+              />
+            ) : (
+              <TodayView
+                opensRecord={grantOf(ctx.member, "clinical.view_edit") !== undefined}
+                dateKey={dateKey}
+                now={now}
+                appointments={data.appointments}
+                practitioners={data.options.practitioners}
+                firstFree={data.firstFree}
+                canFlow={canFlow}
+                approvals={approvalsCard}
+                tab={tab}
+                reminderCount={reminderCount}
+                reminders={remindersCard}
+                unpaid={billing.unpaid}
+                collected={billing.collected}
+                canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
+                canWalkIn={can(ctx.member, "appointments.view_book", {
+                  mode: "write",
+                  ownedByMember: true,
+                })}
+                locale={locale}
+              />
+            )}
           </>
         );
       }}

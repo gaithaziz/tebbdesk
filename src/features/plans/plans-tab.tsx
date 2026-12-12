@@ -1,3 +1,4 @@
+import { AddFold } from "@/components/ui/add-fold";
 import { getTranslations } from "next-intl/server";
 import { PrintButton } from "@/features/billing/print-button";
 import type { Locale } from "@/i18n/routing";
@@ -38,7 +39,9 @@ export async function PlansTab({
     <section className="mt-5 flex flex-col gap-6">
       {canWrite && (
         <div className="print:hidden">
-          <NewPlan patientId={patientId} />
+          <AddFold label={t("newPlan")}>
+            <NewPlan patientId={patientId} />
+          </AddFold>
         </div>
       )}
       {plans.length === 0 && <p className="text-muted">{t("none")}</p>}

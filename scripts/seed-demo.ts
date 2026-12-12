@@ -11,7 +11,7 @@
  *
  * Where:
  * - Local: `pnpm db:seed-demo`. Staff sign in as `<role>@demo-<pack>.test` (role = owner, doctor, assistant, reception,
- *   accounts) with the local demo password from scripts/seed.ts. Owners skip two-step login only locally.
+ *   accounts) with the local demo password from scripts/seed.ts. Owners must set up two-step login first.
  * - Production: only through the manual GitHub workflow "Seed demo clinics" (approval required), which sets
  *   SEED_DEMO_PRODUCTION=1. There the staff get NO password: the platform admin enters each clinic with a support visit,
  *   and can give a staff account a one-time password from the console to try a role. Files and photos are added only

@@ -1,3 +1,4 @@
+import { AddFold } from "@/components/ui/add-fold";
 import { getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
 import type { Locale } from "@/i18n/routing";
@@ -39,7 +40,11 @@ export async function ProgressTab({
     }));
   return (
     <section className="mt-5 flex flex-col gap-4">
-      {canWrite && options.length > 0 && <AddMeasurement patientId={patientId} options={options} />}
+      {canWrite && options.length > 0 && (
+        <AddFold label={t("add")}>
+          <AddMeasurement patientId={patientId} options={options} />
+        </AddFold>
+      )}
       {keys.length === 0 && <p className="text-muted">{t("none")}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {keys.map((k) => {
