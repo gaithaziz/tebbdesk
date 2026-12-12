@@ -185,6 +185,10 @@ export async function FinanceView({
         </Tile>
       </div>
 
+      {data.prevIsPartial && (data.prevIncomeFils > 0 || data.prevExpensesFils > 0) && (
+        <p className="-mt-5 mb-6 text-[13px] text-muted">{t("comparedNote")}</p>
+      )}
+
       <nav
         aria-label={t("tabs.tabsLabel")}
         className="mb-6 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
@@ -209,6 +213,7 @@ export async function FinanceView({
             <DailyChart
               month={data.month}
               days={data.days}
+              today={data.month === today.slice(0, 7) ? Number(today.slice(8, 10)) : undefined}
               locale={locale}
               labels={chartLabels}
               ariaLabel={t("daily")}
@@ -218,7 +223,9 @@ export async function FinanceView({
             <section className={section} aria-label={t("cashToday")}>
               <h2 className={h2}>{t("cashToday")}</h2>
               <p className="num mt-3 text-[24px] font-semibold">{m(data.cashToday.expectedFils)}</p>
-              <p className="mt-1 text-[14px] text-muted">{data.cashToday.closed ? t("closed") : t("open")}</p>
+              <p className="mt-1 text-[14px] text-muted">
+                {t("cashExpected")} · {data.cashToday.closed ? t("closed") : t("open")}
+              </p>
               <Link
                 href="/cashbox"
                 className="mt-3 inline-block text-[15px] font-medium text-brand hover:underline"
@@ -396,7 +403,9 @@ export async function FinanceView({
                         {formatDate(new Date(`${e.date}T12:00:00Z`), locale)}
                       </span>
                       <span className="w-28 font-medium">{te(`categories.${e.category}`)}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted">{e.note}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted">
+                        {[e.fromCash ? te("fromCashTag") : null, e.note].filter(Boolean).join(" · ")}
+                      </span>
                       {!e.voided && <ReceiptControl expenseId={e.id} receiptFileId={e.receiptFileId} />}
                       {e.voided ? (
                         <span className="text-[13px] text-faint">{te("voided")}</span>
@@ -456,7 +465,8 @@ export async function FinanceView({
               </dl>
             </div>
             <div className={section}>
-              <h3 className="mb-3 font-medium">{t("reports.byService")}</h3>
+              <h3 className="mb-1 font-medium">{t("reports.byService")}</h3>
+              <p className="mb-3 text-[13px] text-muted">{t("byDoctorNote")}</p>
               {reports.byService.length === 0 ? (
                 <p className="text-muted">{t("none")}</p>
               ) : (

@@ -498,6 +498,13 @@
       "when": 1796747289353,
       "tag": "0070_mixed_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797105095632,
+      "tag": "0071_undo_and_cashbox",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatNumber } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/routing";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { createPrescriptionAction, voidPrescriptionAction } from "./actions";
@@ -8,10 +10,17 @@ import { createPrescriptionAction, voidPrescriptionAction } from "./actions";
 const input = "w-full rounded-button border border-line-strong bg-surface px-3 py-2 focus:border-brand";
 const blank = { drug: "", dose: "", frequency: "", duration: "", instructions: "" };
 
-export function NewPrescription({ patientId }: { patientId: string }) {
+export function NewPrescription({
+  patientId,
+  startOpen = false,
+}: {
+  patientId: string;
+  startOpen?: boolean;
+}) {
   const t = useTranslations("Prescriptions");
+  const locale = useLocale() as Locale;
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [items, setItems] = useState([{ ...blank }]);
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
@@ -47,7 +56,7 @@ export function NewPrescription({ patientId }: { patientId: string }) {
     >
       {items.map((it, i) => (
         <fieldset key={i} className="grid gap-2 border-b border-line-soft pb-4 last:border-0 sm:grid-cols-4">
-          <legend className="sr-only">{t("item", { n: i + 1 })}</legend>
+          <legend className="sr-only">{t("item", { n: formatNumber(i + 1, locale) })}</legend>
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-[14px] font-medium">{t("drug")}</span>
             <input

@@ -11,6 +11,8 @@ import {
   createAppointment,
   createSchedule,
   createWalkIn,
+  leaveWithoutVisit,
+  undoFlow,
   findSlots,
   flowAppointment,
   getBookingOptions,
@@ -158,6 +160,21 @@ export async function flowAction(id: unknown, action: unknown) {
   return run((a) =>
     withTenant(a.clinicId, (tx) => flowAppointment(tx, a, parsed.data.id, parsed.data.action)),
   );
+}
+
+/** Takes the last flow step back; `from` is the status the person saw. */
+export async function undoFlowAction(id: unknown, from: unknown) {
+  const parsed = z
+    .object({ id: z.uuid(), from: z.enum(["arrived", "in_session", "completed", "no_show"]) })
+    .safeParse({ id, from });
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => undoFlow(tx, a, parsed.data.id, parsed.data.from)));
+}
+
+export async function leaveWithoutVisitAction(id: unknown) {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return run((a) => withTenant(a.clinicId, (tx) => leaveWithoutVisit(tx, a, parsed.data)));
 }
 
 export async function confirmAppointmentAction(id: unknown) {

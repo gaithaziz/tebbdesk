@@ -46,7 +46,8 @@
       "open": "Open"
     },
     "bannerEdit": "The TebbDesk support team is working in this clinic and can make changes until {time}. Every change is logged.",
-    "editing": "Support access: editing until {time}. Every change is logged as TebbDesk support and visible to the clinic's team."
+    "editing": "Support access: editing until {time}. Every change is logged as TebbDesk support and visible to the clinic's team.",
+    "close": "Close"
   },
   "Login": {
     "title": "Sign in",
@@ -129,7 +130,6 @@
     "firstFree": "First free slot",
     "collectedToday": "Collected today",
     "flow": "Patient flow",
-    "timeline": "Doctors through the day",
     "columnEmpty": "Nobody",
     "waiting": "Waiting {n} min",
     "unconfirmed": "Unconfirmed",
@@ -156,17 +156,34 @@
       "signed_out": "Your session ended. Sign in again.",
       "invalid": "Couldn't do that.",
       "unknown": "Couldn't do that. Try again.",
-      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "undo_too_late": "You can only undo on the same day.",
+      "undo_billed": "A payment was taken or a service was added on this visit's bill. Delete the receipt first, then undo.",
+      "overlap": "This time has been booked for someone else."
     },
     "appointmentsToday": "appointments today",
     "queue": "In the clinic now",
     "queueEmpty": "Nobody is in the clinic right now.",
     "noFree": "No free slot soon",
-    "toPayCount": "{n} waiting to pay",
     "nowWith": "With {name}",
     "nextAt": "Next {time}",
     "noMoreToday": "Nothing more today",
-    "lists": "Lists"
+    "lists": "Lists",
+    "undo": "Undo",
+    "done_arrive": "{name} marked as arrived.",
+    "done_call_in": "{name} is with the doctor.",
+    "done_end_session": "{name}'s session ended.",
+    "doctorsNow": "Doctors now",
+    "doctor": {
+      "title": "My day",
+      "now": "With you now",
+      "waitingForYou": "Waiting for you",
+      "next": "Next patient",
+      "openRecord": "Open record",
+      "finished": "Your appointments for today are done.",
+      "day": "My appointments",
+      "progress": "{done} of {total} done"
+    }
   },
   "Security": {
     "title": "Security",
@@ -287,7 +304,11 @@
     "emergencyName": "Name",
     "emergencyPhone": "Phone",
     "emergencyRelation": "Relation",
-    "emergencyRelationExample": "e.g. husband, mother"
+    "emergencyRelationExample": "e.g. husband, mother",
+    "lastVisit": "Last visit",
+    "nextVisit": "Next visit",
+    "balance": "Owes",
+    "owes": "Owes {amount}"
   },
   "Settings": {
     "title": "Settings",
@@ -714,7 +735,9 @@
       "blocked": "This time is blocked.",
       "room_busy": "The room is busy at this time.",
       "room_not_found": "The room isn't available.",
-      "no_free_practitioner": "No practitioner is free right now."
+      "no_free_practitioner": "No practitioner is free right now.",
+      "undo_too_late": "You can only undo on the same day.",
+      "undo_billed": "A payment was taken or a service was added on this visit's bill. Delete the receipt first, then undo."
     },
     "closedDay": "The clinic is closed this day (see working hours).",
     "dayEmpty": "No appointments.",
@@ -744,6 +767,18 @@
       "doctor": "Practitioner",
       "anyDoctor": "First free practitioner",
       "ok": "Arrival registered with {name}."
+    },
+    "leave": {
+      "button": "Left without being seen",
+      "title": "Did the patient leave without seeing the doctor?",
+      "body": "The appointment is cancelled and nothing is billed.",
+      "confirm": "Yes, they left"
+    },
+    "undo": {
+      "arrived": "Undo: not here yet",
+      "in_session": "Undo: still waiting",
+      "completed": "Undo: session not over",
+      "no_show": "Undo: not a no-show"
     }
   },
   "Calendar": {
@@ -782,7 +817,8 @@
       "cash": "Cash",
       "card": "Card",
       "cliq": "CliQ",
-      "insurance": "Insurance"
+      "insurance": "Insurance",
+      "bank": "Bank transfer"
     },
     "payNow": "Paying now",
     "received": "Cash handed over",
@@ -826,7 +862,7 @@
       "invalid_amount": "The amount isn't valid or is more than owed.",
       "discount_over_limit": "The discount is above your limit.",
       "discount_reason_required": "Enter the reason for the discount.",
-      "cash_box_closed": "Today's cash box is closed. Payments can't be taken after closing.",
+      "cash_box_closed": "Today's cash box is closed. The owner can reopen it from the cash box screen.",
       "no_branch": "There is no branch.",
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
       "invalid_discount": "Enter the discount as a number.",
@@ -882,7 +918,7 @@
     "closeTitle": "Close today's cash box",
     "close": "Close cash box",
     "confirmClose": "Confirm closing",
-    "confirmBody": "After closing, no payments can be taken today and it can't be reopened.",
+    "confirmBody": "After closing, no more payments can be taken today unless the owner reopens the box.",
     "closedTitle": "Today's cash box is closed",
     "closedAt": "Closed at {time}",
     "errors": {
@@ -893,8 +929,18 @@
       "invalid": "Enter a valid amount.",
       "no_branch": "There is no branch.",
       "unknown": "Couldn't close. Try again.",
-      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-    }
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "not_closed": "The cash box is already open.",
+      "reason_required": "Write the reason."
+    },
+    "spentNote": "{collected} in cash, less {spent} spent from the box",
+    "receipts": "Today's payments",
+    "receiptsEmpty": "No payments yet today.",
+    "receivedBy": "taken by {name}",
+    "cancel": "Cancel",
+    "reopen": "Reopen the cash box",
+    "reopenBody": "The previous count is cleared, payments can be taken again, and the box is closed once more afterwards. The previous count and the reason stay in the log.",
+    "reopenReason": "Why reopen it"
   },
   "Clinical": {
     "title": "Patient record",
@@ -1016,6 +1062,23 @@
       "last": "Last visit",
       "balance": "Balance owed",
       "none": "—"
+    },
+    "groups": {
+      "overview": "Overview",
+      "treatment": "Treatment",
+      "notes": "Notes",
+      "orders": "Prescriptions and tests",
+      "info": "Details and account"
+    },
+    "overview": {
+      "all": "See all",
+      "lastNotes": "Latest notes",
+      "planLeft": "Left in the plan",
+      "planDone": "The plan is complete.",
+      "lastPrescription": "Last prescription",
+      "noPrescription": "No prescriptions yet.",
+      "newPrescription": "New prescription",
+      "openTests": "Open tests"
     }
   },
   "Reminders": {
@@ -1832,11 +1895,11 @@
       "shares": "Doctor shares"
     },
     "title": "Finance",
-    "ownTitle": "My income",
+    "ownTitle": "Value of my visits",
     "ownIncome": "Value of my visits this month",
     "ownVisits": "{n} visits",
     "export": "Export CSV",
-    "income": "Income",
+    "income": "Collected",
     "expensesTotal": "Expenses",
     "net": "Net",
     "trend": "Net over the last 12 months",
@@ -1847,7 +1910,7 @@
     "open": "Open",
     "openCashbox": "Open cash box",
     "closeCashbox": "Close cash box",
-    "byDoctor": "Income by doctor",
+    "byDoctor": "Visit value by doctor",
     "byDoctorNote": "Value of billed visits before discounts, voided invoices left out.",
     "otherLines": "Lines without a visit (packages)",
     "none": "No data this month.",
@@ -1904,7 +1967,10 @@
       },
       "attachReceipt": "Attach receipt",
       "viewReceipt": "View receipt",
-      "uploading": "Uploading…"
+      "uploading": "Uploading…",
+      "fromCash": "Paid in cash from the clinic's cash box",
+      "fromCashHint": "Taken off the expected cash for that day's box.",
+      "fromCashTag": "From the cash box"
     },
     "reports": {
       "title": "Month reports",
@@ -1912,7 +1978,7 @@
       "completed": "Completed",
       "noShowRate": "No-shows",
       "newPatients": "New patients",
-      "byService": "Income by service",
+      "byService": "Value of services billed",
       "closes": "Cash box closes",
       "balanced": "Balanced"
     },
@@ -2006,7 +2072,7 @@
       "cancelled": "Cancelled",
       "due": "Due {date}",
       "overdueSince": "Overdue since {date}",
-      "note": "Money received from non-patients is tracked here only and isn't added to the month's income. Payments on what the clinic owes are added to expenses.",
+      "note": "Money received from non-patients is tracked here only and isn't added to what the month collected. Payments on what the clinic owes are added to expenses.",
       "errors": {
         "invalid": "Check the fields and try again.",
         "too_much": "That's more than what's left.",
@@ -2029,7 +2095,7 @@
       "next": "Next month",
       "current": "This month"
     },
-    "daily": "Income and expenses by day",
+    "daily": "Collected and spent, day by day",
     "hoverHint": "Hover the columns (or use the arrow keys) for details",
     "runningNet": "Running net",
     "billed": "Billed {amount}",
@@ -2042,7 +2108,9 @@
       "cliq": "CliQ",
       "insurance": "Insurance",
       "bank": "Bank transfer"
-    }
+    },
+    "comparedNote": "Changes compare with the same days of last month.",
+    "cashExpected": "Expected cash"
   },
   "Book": {
     "title": "Book an appointment",
@@ -2457,7 +2525,8 @@
   },
   "FoldedList": {
     "filter": "Filter by type",
-    "all": "All"
+    "all": "All",
+    "closeForm": "Hide form"
   },
   "Records": {
     "remove": "Delete",

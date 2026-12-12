@@ -35,6 +35,7 @@ export function ExpenseForm({ today }: { today: string }) {
   const [tax, setTax] = useState("");
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
+  const [fromCash, setFromCash] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -55,12 +56,20 @@ export function ExpenseForm({ today }: { today: string }) {
         e.preventDefault();
         setError(null);
         start(async () => {
-          const res = await addExpenseAction({ category, amount, tax, date, note: note.trim() || null });
+          const res = await addExpenseAction({
+            category,
+            amount,
+            tax,
+            date,
+            note: note.trim() || null,
+            fromCash,
+          });
           if (res.ok) {
             setOpen(false);
             setAmount("");
             setTax("");
             setNote("");
+            setFromCash(false);
             router.refresh();
           } else setError(t(`errors.${res.error}`));
         });
@@ -134,6 +143,18 @@ export function ExpenseForm({ today }: { today: string }) {
       <label className="flex flex-col gap-1.5">
         <span className="text-[14px] font-medium">{t("note")}</span>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={field} />
+      </label>
+      <label className="flex items-start gap-2 sm:col-span-2">
+        <input
+          type="checkbox"
+          checked={fromCash}
+          onChange={(e) => setFromCash(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          <span className="block text-[15px]">{t("fromCash")}</span>
+          <span className="block text-[13px] text-muted">{t("fromCashHint")}</span>
+        </span>
       </label>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2 sm:col-span-2">

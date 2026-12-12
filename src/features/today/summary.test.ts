@@ -20,6 +20,7 @@ const appt = (
   patient: { id: "p" + id, nameAr: id, nameEn: null, phone: "+962790000000", fileNo: 1, allergies: [] },
   service: { id: "s", nameAr: "خدمة", nameEn: null },
   note: null,
+  checkedOutAt: null,
   arrivedAt: arrivedMinAgo === undefined ? null : new Date(now.getTime() - arrivedMinAgo * 60_000),
 });
 
@@ -63,6 +64,14 @@ describe("buildToday with billing", () => {
     const t = buildToday(list, now, 15, new Set(["pb"]));
     expect(t.columns.toPay.map((x) => x.id)).toEqual(["b"]);
     expect(t.counts.done).toBe(2); // both visits are finished
+  });
+});
+
+describe("buildToday after checkout", () => {
+  it("drops a visit reception has already dealt with, even when part of the bill stays as a debt", () => {
+    const list = [{ ...appt("a", "completed", -60), checkedOutAt: now }, appt("b", "completed", -30)];
+    const t = buildToday(list, now, 15, new Set(["pa", "pb"]));
+    expect(t.columns.toPay.map((x) => x.id)).toEqual(["b"]);
   });
 });
 

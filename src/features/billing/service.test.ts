@@ -1,5 +1,5 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -8,6 +8,7 @@ import {
   branches,
   cashBoxes,
   clinics,
+  expenses,
   invoiceItems,
   invoices,
   members,
@@ -21,6 +22,7 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import {
   addVisitService,
   addVisitToInvoice,
+  cashBoxReceipts,
   closeCashBox,
   collectPayment,
   discountLimitFor,
@@ -31,6 +33,7 @@ import {
   listOpenInvoices,
   patientAccount,
   patientBalance,
+  reopenCashBox,
   leftPerLine,
   voidInvoice,
   type Actor,
@@ -53,6 +56,8 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
   >;
   const patientId = uuidv7();
   const patient2 = uuidv7();
+  /** The cash box tests pay for this one, so the account test's totals stay put. */
+  const boxPatient = uuidv7();
   const serviceId = uuidv7();
   let branchId = "";
   const as = <T>(clinicId: string, fn: Parameters<typeof runAsTenant<T>>[2]) =>
@@ -132,7 +137,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
       })),
     );
     await owner.insert(patients).values(
-      [patientId, patient2].map((id, i) => ({
+      [patientId, patient2, boxPatient].map((id, i) => ({
         id,
         clinicId: clinicA,
         fileNo: i + 1,
@@ -151,6 +156,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     const c = sql`clinic_id in (${clinicA}, ${clinicB})`;
     await owner.delete(auditLog).where(c);
     await owner.execute(sql`delete from payments where clinic_id in (${clinicA}, ${clinicB})`);
+    await owner.execute(sql`delete from expenses where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.execute(sql`delete from cash_boxes where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.execute(sql`delete from invoice_items where clinic_id in (${clinicA}, ${clinicB})`);
     await owner.execute(sql`delete from invoices where clinic_id in (${clinicA}, ${clinicB})`);
@@ -438,6 +444,82 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     expect(boxes).toHaveLength(1); // one per branch per day
   });
 
+  it("expects less cash after an expense paid from the box, and ignores other or voided expenses", async () => {
+    const day = "2030-02-04";
+    await visit(boxPatient);
+    await collect(rec, input({ patientId: boxPatient, amountFils: 20_000, method: "cash" }), day);
+    const spend = async (over: object) => {
+      const [row] = await owner
+        .insert(expenses)
+        .values({
+          clinicId: clinicA,
+          branchId,
+          category: "materials",
+          amountFils: 6_000,
+          date: day,
+          fromCash: true,
+          createdBy: ids.own,
+          ...over,
+        })
+        .returning({ id: expenses.id });
+      return row.id;
+    };
+    await spend({});
+    await spend({ fromCash: false });
+    await spend({ voidedAt: new Date() });
+    await spend({ date: "2030-02-05" });
+    expect(await as(clinicA, (tx) => getCashBox(tx, rec, day))).toMatchObject({
+      collectedFils: 20_000,
+      cashSpentFils: 6_000,
+      expectedCashFils: 14_000,
+    });
+    expect(await as(clinicA, (tx) => closeCashBox(tx, rec, day, 14_000))).toEqual({
+      ok: true,
+      differenceFils: 0,
+    });
+  });
+
+  it("only the owner reopens a closed box, with a reason; payments work again and the old count is logged", async () => {
+    const day = "2030-02-06";
+    await visit(boxPatient);
+    await collect(rec, input({ patientId: boxPatient, amountFils: 1_000, method: "cash" }), day);
+    const reopen = (a: Actor, why = "دفعة متأخرة") => as(clinicA, (tx) => reopenCashBox(tx, a, day, why));
+    expect(await reopen(own)).toEqual({ ok: false, error: "not_closed" });
+    await as(clinicA, (tx) => closeCashBox(tx, rec, day, 900));
+    await expect(reopen(rec)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(reopen(acc)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await reopen(own, " ")).toEqual({ ok: false, error: "reason_required" });
+    expect(await reopen(own)).toEqual({ ok: true });
+    expect((await collect(rec, input({ patientId: boxPatient, amountFils: 1_000 }), day)).ok).toBe(true);
+    expect(await as(clinicA, (tx) => closeCashBox(tx, rec, day, 2_000))).toEqual({
+      ok: true,
+      differenceFils: 0,
+    });
+    const [log] = await owner
+      .select()
+      .from(auditLog)
+      .where(sql`action = 'cashbox.reopen' and clinic_id = ${clinicA}`);
+    expect(log.reason).toContain("was counted 900 of 1000");
+  });
+
+  it("lists the day's receipts: one row per receipt, none deleted, none from another day or clinic", async () => {
+    const day = "2030-02-07";
+    await visit(boxPatient);
+    await collect(rec, input({ patientId: boxPatient, amountFils: 3_000, method: "cash" }), day);
+    await collect(rec, input({ patientId: boxPatient, amountFils: 2_000, method: "cliq" }), day);
+    const rows = await as(clinicA, (tx) => cashBoxReceipts(tx, rec, day));
+    expect(rows.map((r) => [r.method, r.amountFils])).toEqual([
+      ["cliq", 2_000],
+      ["cash", 3_000],
+    ]);
+    await owner.update(payments).set({ deletedAt: new Date() }).where(eq(payments.id, rows[0].paymentId));
+    expect(await as(clinicA, (tx) => cashBoxReceipts(tx, rec, day))).toHaveLength(1);
+    expect(await as(clinicB, (tx) => cashBoxReceipts(tx, { ...rec, clinicId: clinicB }, day))).toEqual([]);
+    await expect(
+      as(clinicA, (tx) => cashBoxReceipts(tx, actor("doc", "doctor"), day)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("only cash-box roles may see or close it", async () => {
     await expect(as(clinicA, (tx) => getCashBox(tx, actor("doc", "doctor"), DAY))).rejects.toBeInstanceOf(
       ForbiddenError,
@@ -472,7 +554,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     await owner.insert(patients).values({
       id: p3,
       clinicId: clinicA,
-      fileNo: 3,
+      fileNo: 33,
       nameAr: "للإلغاء",
       phone: "+962791000303",
       phoneKey: "791000303",

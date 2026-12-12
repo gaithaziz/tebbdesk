@@ -39,6 +39,7 @@ const expense = z.object({
     }),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   note: z.string().max(300).nullable(),
+  fromCash: z.boolean().default(false),
 });
 
 export async function addExpenseAction(raw: unknown) {

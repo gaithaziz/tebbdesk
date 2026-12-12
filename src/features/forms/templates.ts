@@ -284,7 +284,14 @@ const RAW = [
               { value: "asthma", labelAr: "ربو", labelEn: "Asthma" },
             ],
           },
-          { key: "pregnant", type: "select", labelAr: "حامل", labelEn: "Pregnant", options: yesNo },
+          {
+            key: "pregnant",
+            type: "select",
+            labelAr: "حامل",
+            labelEn: "Pregnant",
+            options: yesNo,
+            forSex: "female",
+          },
           {
             key: "blood_thinners",
             type: "select",

@@ -10,7 +10,7 @@ export type TodayColumns = {
   waiting: AppointmentView[];
   /** عند الطبيب: in session */
   withDoctor: AppointmentView[];
-  /** للدفع: completed. Until billing exists every completed visit is listed here. */
+  /** للدفع: completed today, billed, and reception hasn't taken the money yet. */
   toPay: AppointmentView[];
 };
 
@@ -24,7 +24,7 @@ export function buildToday(
   appointments: AppointmentView[],
   now: Date,
   amberMin = DEFAULT_AMBER_MIN,
-  /** Patients who still owe money. When given, only their completed visits are «للدفع»; others are done. */
+  /** Patients with something from today still unpaid (`patientsToPay`). Without it every unchecked visit counts. */
   unpaidPatientIds?: Set<string>,
 ) {
   const byStart = (a: AppointmentView, b: AppointmentView) => a.startsAt.getTime() - b.startsAt.getTime();
@@ -35,7 +35,12 @@ export function buildToday(
       .sort((a, b) => (a.arrivedAt?.getTime() ?? 0) - (b.arrivedAt?.getTime() ?? 0)),
     withDoctor: appointments.filter((a) => a.status === "in_session").sort(byStart),
     toPay: appointments
-      .filter((a) => a.status === "completed" && (!unpaidPatientIds || unpaidPatientIds.has(a.patient.id)))
+      .filter(
+        (a) =>
+          a.status === "completed" &&
+          !a.checkedOutAt &&
+          (!unpaidPatientIds || unpaidPatientIds.has(a.patient.id)),
+      )
       .sort(byStart),
   };
   const noShow = appointments.filter((a) => a.status === "no_show").length;

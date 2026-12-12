@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate, formatPhone, formatTime } from "@/lib/format";
+import { formatDate, formatNumber, formatPhone, formatTime } from "@/lib/format";
 import { decideBookingAction, verifyOnlinePatientAction } from "./actions";
 
 export type PendingDto = {
@@ -37,7 +37,7 @@ export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
   return (
     <section aria-label={t("title")} className="rounded-card border border-amber-fill/60 bg-amber-bg/40 p-5">
       <h2 className="mb-3 text-[17px] font-semibold">
-        {t("title")} <span className="num text-muted">({rows.length})</span>
+        {t("title")} <span className="num text-muted">({formatNumber(rows.length, locale)})</span>
       </h2>
       <ul className="divide-y divide-line-soft">
         {rows.map((r) => {

@@ -78,7 +78,16 @@ export async function RemindersToSend({
   return (
     <section>
       <h2 className="sr-only">{t("title")}</h2>
-      <Card>{list}</Card>
+      <Card
+        title={t("tomorrow")}
+        aside={
+          rows[0] && (
+            <span className="num text-muted">{formatDate(rows[0].startsAt, locale, { weekday: true })}</span>
+          )
+        }
+      >
+        {list}
+      </Card>
     </section>
   );
 }

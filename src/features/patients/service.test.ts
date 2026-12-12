@@ -7,6 +7,7 @@ import {
   auditLog,
   branches,
   clinics,
+  invoices,
   members,
   patients,
   services,
@@ -22,6 +23,7 @@ import {
   listPatients,
   listPractitioners,
   openPatient,
+  patientListExtras,
   softDeletePatient,
   updatePatient,
   type Actor,
@@ -317,5 +319,43 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
         ),
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
+
+    // The list's extra columns: own appointments only for a doctor, money only for who handles it.
+    await owner.insert(appointments).values({
+      clinicId: clinicA,
+      branchId: branch.id,
+      patientId: booked.id,
+      practitionerId: docB.id,
+      serviceId: service.id,
+      status: "completed",
+      startsAt: new Date("2029-01-01T08:00:00Z"),
+      endsAt: new Date("2029-01-01T08:20:00Z"),
+    });
+    await owner.insert(invoices).values({
+      clinicId: clinicA,
+      number: 1,
+      patientId: booked.id,
+      status: "partially_paid",
+      subtotalFils: 10_000,
+      totalFils: 10_000,
+      paidFils: 4_000,
+      issuedAt: new Date("2029-01-01T08:20:00Z"),
+    });
+    const extras = async (who: Actor, clinicId = clinicA) =>
+      (
+        await as(clinicId, (tx) =>
+          patientListExtras(tx, who, [booked.id, mine.id], new Date("2029-06-01T00:00:00Z")),
+        )
+      ).get(booked.id);
+    const last = new Date("2029-01-01T08:00:00Z");
+    const next = new Date("2030-01-01T08:00:00Z");
+    expect(await extras(a)).toEqual({ last, next, balanceFils: 6_000 });
+    const doctorA = { ...actor(clinicA, "doctor"), memberId: docA.id };
+    expect(await extras(doctorA)).toEqual({ last: null, next, balanceFils: null });
+    expect(await extras(actor(clinicB, "receptionist"), clinicB)).toEqual({
+      last: null,
+      next: null,
+      balanceFils: 0,
+    });
   });
 });

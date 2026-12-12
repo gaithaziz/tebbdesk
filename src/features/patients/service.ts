@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, exists, gte, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { phoneQueryKey, phoneSearchKey, toAsciiDigits } from "@/lib/format";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
-import { appointments, auditLog, members, patients, users } from "@/server/db/schema";
-import { can } from "@/server/permissions/can";
+import { appointments, auditLog, invoices, members, patients, users } from "@/server/db/schema";
+import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import type { ValidPatient } from "./schemas";
 
@@ -102,6 +102,78 @@ export async function listPatients(
     .limit(PAGE_SIZE + 1)
     .offset((page - 1) * PAGE_SIZE);
   return { rows: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE, page };
+}
+
+export type PatientListExtra = { last: Date | null; next: Date | null; balanceFils: number | null };
+
+/**
+ * What the list shows beside each name: the last finished visit, the next booked one and what is owed. Whoever sees
+ * only their own appointments gets dates from those alone; the balance is null for roles that don't handle money.
+ */
+export async function patientListExtras(
+  tx: Tx,
+  actor: Actor,
+  patientIds: string[],
+  now = new Date(),
+): Promise<Map<string, PatientListExtra>> {
+  assertCan(actor, "read");
+  if (patientIds.length === 0) return new Map();
+  const member = { id: actor.memberId, role: actor.role };
+  const scope = grantOf(member, "appointments.view_book")?.level;
+  const seesMoney =
+    can(member, "payments.collect", { mode: "read" }) || grantOf(member, "finance.view")?.level === "full";
+  const visits = scope
+    ? await tx
+        .select({
+          patientId: appointments.patientId,
+          last: sql<
+            string | null
+          >`max(${appointments.startsAt}) filter (where ${appointments.status} = 'completed')`,
+          next: sql<
+            string | null
+          >`min(${appointments.startsAt}) filter (where ${appointments.status} in ('booked', 'confirmed') and ${appointments.startsAt} > ${now.toISOString()}::timestamptz)`,
+        })
+        .from(appointments)
+        .where(
+          and(
+            inArray(appointments.patientId, patientIds),
+            isNull(appointments.deletedAt),
+            scope === "own" ? eq(appointments.practitionerId, actor.memberId) : undefined,
+          ),
+        )
+        .groupBy(appointments.patientId)
+    : [];
+  const owed = seesMoney
+    ? await tx
+        .select({
+          patientId: invoices.patientId,
+          fils: sql<number>`sum(${invoices.totalFils} - ${invoices.paidFils})`,
+        })
+        .from(invoices)
+        .where(
+          and(
+            inArray(invoices.patientId, patientIds),
+            inArray(invoices.status, ["issued", "partially_paid"]),
+            isNull(invoices.deletedAt),
+          ),
+        )
+        .groupBy(invoices.patientId)
+    : [];
+  const visitOf = new Map(visits.map((v) => [v.patientId, v]));
+  const owedBy = new Map(owed.map((o) => [o.patientId, Number(o.fils)]));
+  return new Map(
+    patientIds.map((id) => {
+      const v = visitOf.get(id);
+      return [
+        id,
+        {
+          last: v?.last ? new Date(v.last) : null,
+          next: v?.next ? new Date(v.next) : null,
+          balanceFils: seesMoney ? (owedBy.get(id) ?? 0) : null,
+        },
+      ];
+    }),
+  );
 }
 
 /** Another live patient with this phone (any file), if one exists. */

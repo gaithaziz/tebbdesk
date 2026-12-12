@@ -16,6 +16,7 @@ import { listAssignments, listLibrary } from "@/features/exercises/service";
 import { listPrescriptions } from "@/features/prescriptions/service";
 import { listFindings } from "@/features/body/service";
 import { listPhotos } from "@/features/body/photos";
+import { getPack } from "@/features/packs";
 import { RecordView } from "@/features/clinical/record-view";
 import { listFolders } from "@/features/files/folders";
 import { listRemoved, removableIds, type RemovableKind } from "@/features/records/removal";
@@ -49,10 +50,12 @@ async function Record({
   const { id } = await params;
   const patientId = z.uuid().safeParse(id);
   if (!patientId.success) notFound();
-  const { tab } = z
+  const { tab, new: startNew } = z
     .object({
+      new: z.literal("1").optional().catch(undefined),
       tab: z
         .enum([
+          "overview",
           "notes",
           "tests",
           "files",
@@ -67,7 +70,7 @@ async function Record({
           "account",
           "details",
         ])
-        .catch("notes"),
+        .catch("overview"),
     })
     .parse(await searchParams);
 
@@ -81,6 +84,8 @@ async function Record({
           memberId: ctx.member.id,
           role: ctx.member.role,
         };
+        const widgets = getPack(ctx.clinic.specialtyPack).widgets;
+        const seesChart = can(ctx.member, "chart.view_edit", { mode: "read" });
         const t = await getTranslations("Clinical");
         const td = await getTranslations("PatientDetails");
         // The patient's money: whoever takes payments, or sees the full finance (owner, accountant).
@@ -130,6 +135,17 @@ async function Record({
             balance: can(ctx.member, "payments.collect", { mode: "write" })
               ? await patientBalance(tx, patientId.data)
               : null,
+            overview:
+              tab === "overview"
+                ? {
+                    chart:
+                      seesChart && widgets.includes("tooth_chart")
+                        ? await listChartEntries(tx, actor, patientId.data)
+                        : null,
+                    plans: seesChart ? await listPlans(tx, actor, patientId.data) : null,
+                    prescriptions: await listPrescriptions(tx, actor, patientId.data),
+                  }
+                : null,
             findings: tab === "body" ? await listFindings(tx, actor, patientId.data) : null,
             photos: tab === "photos" ? await listPhotos(tx, actor, patientId.data) : null,
             folders: tab === "files" ? await listFolders(tx, actor) : null,
@@ -183,6 +199,7 @@ async function Record({
           ["plan_item", (data.plans ?? []).flatMap((p) => p.items.map((i) => i.id))],
         ];
         const REMOVED_KINDS: Record<typeof tab, RemovableKind[]> = {
+          overview: [],
           notes: ["note"],
           tests: ["order"],
           files: ["file"],
@@ -205,6 +222,8 @@ async function Record({
         });
         return (
           <RecordView
+            startNew={startNew === "1"}
+            overview={data.overview}
             record={data.record}
             tab={tab}
             locale={locale}

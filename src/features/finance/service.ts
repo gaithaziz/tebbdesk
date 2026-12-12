@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { getCashBox } from "@/features/billing/service";
 import { addMonths, dateKeyOf, dayBounds, daysInMonth, isDateKey } from "@/lib/tz";
 import { audit } from "@/server/audit";
@@ -67,6 +67,8 @@ export type ExpenseInput = {
   taxFils?: number;
   date: string;
   note: string | null;
+  /** Paid with cash from that day's cash box: the box expects that much less. */
+  fromCash?: boolean;
 };
 export type ExpenseResult =
   { ok: true; id: string } | { ok: false; error: "invalid" | "no_branch" | "future_date" };
@@ -102,6 +104,7 @@ export async function addExpense(
       taxFils,
       date: input.date,
       note,
+      fromCash: input.fromCash ?? false,
       recurringId,
       createdBy: a.memberId,
     })
@@ -164,6 +167,7 @@ async function billedByPractitioner(tx: Tx, month: string, only?: string): Promi
     .where(
       and(
         isNull(invoices.deletedAt),
+        isNull(invoiceItems.removedAt),
         sql`${invoices.status} <> 'void'`,
         // A visit counts in the month it happened; a loose line (package) in the month it was invoiced.
         sql`coalesce(${appointments.startsAt}, ${invoices.issuedAt}) >= ${ts(from)} and coalesce(${appointments.startsAt}, ${invoices.issuedAt}) < ${ts(to)}`,
@@ -197,8 +201,11 @@ export type FinanceMonth = {
   expensesFils: number;
   /** Sales tax included in this month's (non-voided) expenses. */
   expensesTaxFils: number;
+  /** The month before. While `month` is still running, only its first days up to today's date (like with like). */
   prevIncomeFils: number;
   prevExpensesFils: number;
+  /** The comparison above covers only part of the previous month. */
+  prevIsPartial: boolean;
   /** The 12 months ending with `month`, oldest first. */
   series: MonthPoint[];
   debts: { totalFils: number; overdueFils: number; recentFils: number; list: DebtRow[] };
@@ -220,6 +227,7 @@ export type FinanceMonth = {
     taxFils: number;
     date: string;
     note: string | null;
+    fromCash: boolean;
     voided: boolean;
   }[];
   cashToday: { expectedFils: number; closed: boolean };
@@ -232,7 +240,6 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
   assertFull(a);
   const series = await monthSeries(tx, month);
   const cur = series[series.length - 1];
-  const prev = series[series.length - 2];
   const { from, to } = instants(month);
   const days = daysInMonth(monthStart(month));
 
@@ -297,7 +304,13 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     .orderBy(desc(expenses.date), desc(expenses.createdAt))
     .limit(8);
 
-  const box = await getCashBox(tx, { ...a, discountLimitPct: null }, dateKeyOf(now));
+  const today = dateKeyOf(now);
+  const prevIsPartial = today.slice(0, 7) === month;
+  const prev = prevIsPartial
+    ? await upToDay(tx, month, Number(today.slice(8, 10)))
+    : series[series.length - 2];
+
+  const box = await getCashBox(tx, { ...a, discountLimitPct: null }, today);
 
   return {
     month,
@@ -306,6 +319,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     expensesTaxFils: spentByDay.reduce((s, r) => s + Number(r.tax), 0),
     prevIncomeFils: prev.incomeFils,
     prevExpensesFils: prev.expensesFils,
+    prevIsPartial,
     series,
     debts: await debts(tx, now),
     days: perDay,
@@ -325,6 +339,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
       taxFils: e.taxFils,
       date: e.date,
       note: e.note,
+      fromCash: e.fromCash,
       voided: Boolean(e.voidedAt),
     })),
     cashToday: { expectedFils: box.expectedCashFils, closed: box.closed },
@@ -359,6 +374,27 @@ async function monthSeries(tx: Tx, month: string): Promise<MonthPoint[]> {
     incomeFils: sumFils(paid.filter((r) => r.m === k)),
     expensesFils: sumFils(spent.filter((r) => r.m === k)),
   }));
+}
+
+/** The month before `month`, from its first day through the same day number (or its last day, if it is shorter). */
+async function upToDay(tx: Tx, month: string, day: number) {
+  const first = addMonths(monthStart(month), -1);
+  const last = `${first.slice(0, 7)}-${String(Math.min(day, daysInMonth(first))).padStart(2, "0")}`;
+  const [paid] = await tx
+    .select({ fils: sql<number>`coalesce(sum(${payments.amountFils}), 0)` })
+    .from(payments)
+    .where(
+      and(
+        gte(payments.receivedAt, dayBounds(first).start),
+        lt(payments.receivedAt, dayBounds(last).end),
+        isNull(payments.deletedAt),
+      ),
+    );
+  const [spent] = await tx
+    .select({ fils: sql<number>`coalesce(sum(${expenses.amountFils}), 0)` })
+    .from(expenses)
+    .where(and(isNull(expenses.voidedAt), gte(expenses.date, first), lte(expenses.date, last)));
+  return { incomeFils: Number(paid.fils), expensesFils: Number(spent.fils) };
 }
 
 /** Money patients still owe on open invoices, split by whether the invoice is older than 30 days. */
@@ -605,6 +641,7 @@ export async function reports(tx: Tx, a: Actor, month: string): Promise<Reports>
     .where(
       and(
         isNull(invoices.deletedAt),
+        isNull(invoiceItems.removedAt),
         sql`${invoices.status} <> 'void'`,
         sql`${when} >= ${ts(from)} and ${when} < ${ts(to)}`,
       ),

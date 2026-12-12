@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatNumber } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/i18n/routing";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { applyPackAction } from "./actions";
@@ -16,6 +18,7 @@ export function PackPicker({
   drafts?: string[];
 }) {
   const t = useTranslations("Packs");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const [value, setValue] = useState(keys.includes(current) ? current : "general");
   const [pending, start] = useTransition();
@@ -29,7 +32,9 @@ export function PackPicker({
         start(async () => {
           const res = await applyPackAction(value);
           if (res.ok && "added" in res) {
-            setMessage(res.added > 0 ? t("added", { n: res.added }) : t("nothingToAdd"));
+            setMessage(
+              res.added > 0 ? t("added", { n: formatNumber(res.added, locale) }) : t("nothingToAdd"),
+            );
             router.refresh();
           } else setMessage(t("error"));
         });

@@ -63,6 +63,7 @@ async function visitLines(tx: Tx, month: string, only?: string): Promise<Line[]>
     .where(
       and(
         isNull(invoices.deletedAt),
+        isNull(invoiceItems.removedAt),
         sql`${invoices.status} <> 'void'`,
         sql`${appointments.startsAt} >= ${from.toISOString()}::timestamptz and ${appointments.startsAt} < ${to.toISOString()}::timestamptz`,
         only ? eq(appointments.practitionerId, only) : undefined,

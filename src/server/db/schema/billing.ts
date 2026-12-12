@@ -74,6 +74,8 @@ export const invoiceItems = pgTable(
     unitPriceFils: bigint("unit_price_fils", { mode: "number" }).notNull(),
     /** A service added at checkout to a visit already billed (same appointment, its own service and price). */
     extra: boolean("extra").notNull().default(false),
+    /** The session was un-ended (docs/DOMAIN.md › Undo): the line no longer counts anywhere. Never hard-deleted. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -81,12 +83,12 @@ export const invoiceItems = pgTable(
     // A visit's own service is billed once; services added at checkout are extra lines on the same visit.
     uniqueIndex("invoice_items_visit_uq")
       .on(t.appointmentId)
-      .where(sql`not ${t.extra}`),
+      .where(sql`not ${t.extra} and ${t.removedAt} is null`),
     tenantIsolation(),
   ],
 );
 
-/** One per branch per day. Closing it (counted cash vs expected) is audited and happens once. */
+/** One per branch per day. Closing it (counted cash vs expected) and an owner reopening it are audited. */
 export const cashBoxes = pgTable(
   "cash_boxes",
   {
@@ -198,9 +200,16 @@ export const packageUses = pgTable(
     appointmentId: uuid("appointment_id")
       .notNull()
       .references(() => appointments.id),
+    /** The session was un-ended and went back to the package. */
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [unique("package_uses_appointment_uq").on(t.appointmentId), tenantIsolation()],
+  (t) => [
+    uniqueIndex("package_uses_appointment_uq")
+      .on(t.appointmentId)
+      .where(sql`${t.undoneAt} is null`),
+    tenantIsolation(),
+  ],
 );
 
 export const EXPENSE_CATEGORIES = ["rent", "salaries", "materials", "lab", "utilities", "other"] as const;
@@ -252,6 +261,8 @@ export const expenses = pgTable(
     /** Local (Asia/Amman) calendar day the money was spent. */
     date: date("date").notNull(),
     note: text("note"),
+    /** Paid with cash taken out of that day's cash box, so the box expects that much less. */
+    fromCash: boolean("from_cash").notNull().default(false),
     /** Set when it was recorded from a recurring bill; at most one live entry per bill per month. */
     recurringId: uuid("recurring_id").references((): AnyPgColumn => recurringExpenses.id),
     /** A photo or PDF of the receipt (a `files` row without a patient). */

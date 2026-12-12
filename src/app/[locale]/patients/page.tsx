@@ -21,6 +21,7 @@ import { services } from "@/server/db/schema";
 import { PatientList, PatientPanel } from "@/features/patients/patients-view";
 import {
   listPatients,
+  patientListExtras,
   listPractitioners,
   openPatient,
   ForbiddenError,
@@ -110,47 +111,57 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   };
   let data;
   try {
-    data = await withTenant(ctx.clinic.id, async (tx) => ({
-      list: await listPatients(tx, actor, { q, page, doctor }),
-      practitioners: await listPractitioners(tx),
-      open: p ? await openPatient(tx, actor, p) : null,
-      balance: p ? await patientBalance(tx, p) : 0,
-      account:
-        p &&
-        (can(ctx.member, "payments.collect", { mode: "read" }) ||
-          grantOf(ctx.member, "finance.view")?.level === "full")
-          ? await patientAccount(tx, actor, p)
-          : null,
-      appointments:
-        p && can(ctx.member, "appointments.view_book", { ownedByMember: true })
-          ? await listPatientAppointments(tx, apptActor, p)
+    data = await withTenant(ctx.clinic.id, async (tx) => {
+      const list = await listPatients(tx, actor, { q, page, doctor });
+      return {
+        list,
+        extras: await patientListExtras(
+          tx,
+          actor,
+          list.rows.map((r) => r.id),
+        ),
+        practitioners: await listPractitioners(tx),
+        open: p ? await openPatient(tx, actor, p) : null,
+        balance: p ? await patientBalance(tx, p) : 0,
+        account:
+          p &&
+          (can(ctx.member, "payments.collect", { mode: "read" }) ||
+            grantOf(ctx.member, "finance.view")?.level === "full")
+            ? await patientAccount(tx, actor, p)
+            : null,
+        appointments:
+          p && can(ctx.member, "appointments.view_book", { ownedByMember: true })
+            ? await listPatientAppointments(tx, apptActor, p)
+            : [],
+        openInvoices:
+          p && can(ctx.member, "settings.manage", { mode: "read" })
+            ? await listOpenInvoices(tx, actor, p)
+            : [],
+        pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
+        dental:
+          p && ctx.clinic.specialtyPack === "dental" && can(ctx.member, "chart.view_edit")
+            ? { entries: await listChartEntries(tx, actor, p), next: await nextPlannedItem(tx, actor, p) }
+            : null,
+        measure:
+          p &&
+          getPack(ctx.clinic.specialtyPack).summary === "measurement" &&
+          getPack(ctx.clinic.specialtyPack).measurements[0] &&
+          (await clinicalAccess(tx, clinicalActor, p, "read"))
+            ? {
+                key: getPack(ctx.clinic.specialtyPack).measurements[0],
+                trend: await readingTrend(tx, p, getPack(ctx.clinic.specialtyPack).measurements[0]),
+              }
+            : null,
+        packages: p ? await listPackages(tx, p) : [],
+        sellable: p
+          ? await tx
+              .select({ id: services.id, name: services.nameAr, priceFils: services.priceFils })
+              .from(services)
+              .where(eq(services.active, true))
+              .orderBy(services.nameAr)
           : [],
-      openInvoices:
-        p && can(ctx.member, "settings.manage", { mode: "read" }) ? await listOpenInvoices(tx, actor, p) : [],
-      pending: p && grantOf(ctx.member, "orders.results") ? await pendingOrdersForUpload(tx, actor, p) : [],
-      dental:
-        p && ctx.clinic.specialtyPack === "dental" && can(ctx.member, "chart.view_edit")
-          ? { entries: await listChartEntries(tx, actor, p), next: await nextPlannedItem(tx, actor, p) }
-          : null,
-      measure:
-        p &&
-        getPack(ctx.clinic.specialtyPack).summary === "measurement" &&
-        getPack(ctx.clinic.specialtyPack).measurements[0] &&
-        (await clinicalAccess(tx, clinicalActor, p, "read"))
-          ? {
-              key: getPack(ctx.clinic.specialtyPack).measurements[0],
-              trend: await readingTrend(tx, p, getPack(ctx.clinic.specialtyPack).measurements[0]),
-            }
-          : null,
-      packages: p ? await listPackages(tx, p) : [],
-      sellable: p
-        ? await tx
-            .select({ id: services.id, name: services.nameAr, priceFils: services.priceFils })
-            .from(services)
-            .where(eq(services.active, true))
-            .orderBy(services.nameAr)
-        : [],
-    }));
+      };
+    });
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;
@@ -169,6 +180,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     <StaffShell ctx={ctx} locale={locale} active="patients">
       <PatientList
         rows={list.rows}
+        extras={data.extras}
         q={q}
         page={list.page}
         hasNext={list.hasNext}

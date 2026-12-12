@@ -22,6 +22,7 @@ import { can } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { VerifyOnlinePatient } from "@/features/booking/approvals";
 import { DeletePatientButton } from "./delete-button";
+import type { PatientListExtra } from "./service";
 import { PatientFormDialog, type EditablePatient, type PractitionerChoice } from "./patient-form";
 
 type PatientRow = typeof patients.$inferSelect;
@@ -63,6 +64,7 @@ function hrefFor(q: string, page: number, open?: string, doctor?: string) {
 
 export async function PatientList({
   rows,
+  extras,
   q,
   page,
   hasNext,
@@ -72,6 +74,7 @@ export async function PatientList({
   me,
 }: {
   rows: PatientRow[];
+  extras: Map<string, PatientListExtra>;
   q: string;
   page: number;
   hasNext: boolean;
@@ -95,6 +98,11 @@ export async function PatientList({
             .filter((p) => p.memberId !== me)
             .map((p) => ({ key: p.memberId, label: p.name, doctor: p.memberId })),
         ];
+  // Roles that don't handle money have no balance column at all.
+  const money = [...extras.values()].some((e) => e.balanceFils !== null);
+  const cols = money
+    ? "sm:grid-cols-[4rem_minmax(0,1fr)_8.5rem] lg:grid-cols-[4rem_minmax(0,1fr)_6.5rem_8rem_7rem_8.5rem]"
+    : "sm:grid-cols-[4rem_minmax(0,1fr)_8.5rem] lg:grid-cols-[4rem_minmax(0,1fr)_6.5rem_8rem_8.5rem]";
   const looksLikePhone = /^[\d٠-٩\s+]{6,}$/.test(q);
   return (
     <Page narrow="xl">
@@ -167,43 +175,81 @@ export async function PatientList({
           {/* Column headings only where there are columns (tablet and up). */}
           <div
             aria-hidden
-            className="hidden grid-cols-[4.5rem_minmax(0,1fr)_9rem] gap-x-4 border-b border-line px-4 py-2.5 text-[13px] text-muted sm:grid"
+            className={`hidden gap-x-4 border-b border-line px-4 py-2.5 text-[13px] text-muted sm:grid ${cols}`}
           >
             <span>{t("fileNo")}</span>
             <span>{t("nameCol")}</span>
+            <span className="max-lg:hidden">{t("lastVisit")}</span>
+            <span className="max-lg:hidden">{t("nextVisit")}</span>
+            {money && <span className="max-lg:hidden">{t("balance")}</span>}
             <span className="text-end">{t("phone")}</span>
           </div>
           <ul className="divide-y divide-line-soft">
-            {rows.map((p) => (
-              <li key={p.id}>
-                <Link
-                  href={hrefFor(q, page, p.id, doctor)}
-                  className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]"
-                >
-                  <span className="num text-[14px] text-muted sm:order-none">
-                    {formatFileNo(p.fileNo, locale)}
-                  </span>
-                  <span className="flex min-w-0 flex-1 basis-40 items-center gap-2 sm:basis-auto">
-                    <span className="truncate text-[16px] font-medium">
-                      {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
+            {rows.map((p) => {
+              const x = extras.get(p.id);
+              const next =
+                x?.next &&
+                `${formatDate(x.next, locale, { withYear: false })} · ${formatTime(x.next, locale)}`;
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={hrefFor(q, page, p.id, doctor)}
+                    className={`flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-surface-3 sm:grid ${cols}`}
+                  >
+                    <span className="num text-[14px] text-muted sm:order-none">
+                      {formatFileNo(p.fileNo, locale)}
                     </span>
-                    {p.treatingMemberId && nameOf.has(p.treatingMemberId) && !doctor && (
-                      <span className="hidden shrink-0 truncate text-[13px] text-muted md:inline">
-                        {nameOf.get(p.treatingMemberId)}
+                    <span className="flex min-w-0 flex-1 basis-40 items-center gap-2 sm:basis-auto">
+                      <span className="truncate text-[16px] font-medium">
+                        {locale === "en" && p.nameEn ? p.nameEn : p.nameAr}
+                      </span>
+                      {p.treatingMemberId && nameOf.has(p.treatingMemberId) && !doctor && (
+                        <span className="hidden shrink-0 truncate text-[13px] text-muted md:inline">
+                          {nameOf.get(p.treatingMemberId)}
+                        </span>
+                      )}
+                      {p.alerts.allergies.length > 0 && (
+                        <span className="max-w-[40%] shrink-0 truncate rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                          {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
+                        </span>
+                      )}
+                    </span>
+                    <span className="num text-[14px] text-ink-2 max-lg:hidden">
+                      {x?.last ? formatDate(x.last, locale) : <span className="text-faint">—</span>}
+                    </span>
+                    <span className="num text-[14px] text-ink-2 max-lg:hidden">
+                      {next ?? <span className="text-faint">—</span>}
+                    </span>
+                    {money && (
+                      <span className="num text-[14px] max-lg:hidden">
+                        {x?.balanceFils ? (
+                          <span className="font-medium text-amber-text">
+                            {formatMoney(x.balanceFils, locale)}
+                          </span>
+                        ) : (
+                          <span className="text-faint">—</span>
+                        )}
                       </span>
                     )}
-                    {p.alerts.allergies.length > 0 && (
-                      <span className="max-w-[40%] shrink-0 truncate rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
-                        {t("allergyChip", { list: p.alerts.allergies.join("، ") })}
+                    <span dir="ltr" className="num text-start text-[15px] text-ink-2 sm:text-end">
+                      {formatPhone(p.phone)}
+                    </span>
+                    {/* No room for columns: only what is there, on a line of its own. */}
+                    {(next || Boolean(x?.balanceFils)) && (
+                      <span className="num basis-full text-[13px] text-muted sm:col-span-2 sm:col-start-2 lg:hidden">
+                        {next && `${t("nextVisit")}: ${next}`}
+                        {next && Boolean(x?.balanceFils) && " · "}
+                        {Boolean(x?.balanceFils) && (
+                          <span className="text-amber-text">
+                            {t("owes", { amount: formatMoney(x!.balanceFils!, locale) })}
+                          </span>
+                        )}
                       </span>
                     )}
-                  </span>
-                  <span dir="ltr" className="num text-start text-[15px] text-ink-2 sm:text-end">
-                    {formatPhone(p.phone)}
-                  </span>
-                </Link>
-              </li>
-            ))}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           {(page > 1 || hasNext) && (
             <nav

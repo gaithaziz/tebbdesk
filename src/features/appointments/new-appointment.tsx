@@ -45,6 +45,7 @@ export function NewAppointment({ className, children }: { className: string; chi
   const locale = useLocale() as Locale;
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [options, setOptions] = useState<BookingOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -119,6 +120,8 @@ export function NewAppointment({ className, children }: { className: string; chi
         setManualDoc(detail?.practitionerId ?? "");
       }
       dialog.current?.showModal();
+      // The first thing to fill in, not the close button (nothing to focus when the patient is already chosen).
+      requestAnimationFrame(() => searchInput.current?.focus());
       getBookingOptionsAction().then((res) => {
         if (res.ok && "services" in res) {
           setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
@@ -373,6 +376,7 @@ export function NewAppointment({ className, children }: { className: string; chi
               ) : (
                 <>
                   <input
+                    ref={searchInput}
                     value={query}
                     onChange={(e) => {
                       setQuery(e.target.value);

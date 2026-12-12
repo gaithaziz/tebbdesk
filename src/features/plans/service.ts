@@ -247,13 +247,14 @@ export async function addItemToLatestPlan(
 
 /**
  * Keeps plan items in step with their appointment, with no permission check because it is the system reacting to a
- * visit: finishing the visit marks its booked item done; cancelling it puts the item back to planned.
+ * visit: finishing the visit marks its booked item done; cancelling it puts the item back to planned; un-ending the
+ * session (`booked`) reopens the items that ending it had marked done at `now`.
  */
 export async function syncItemsWithAppointment(
   tx: Tx,
   a: Actor,
   appointmentId: string,
-  to: "done" | "planned",
+  to: "done" | "planned" | "booked",
   now = new Date(),
 ): Promise<void> {
   const rows = await tx
@@ -262,14 +263,22 @@ export async function syncItemsWithAppointment(
     .where(
       and(
         eq(planItems.appointmentId, appointmentId),
-        eq(planItems.status, "booked"),
+        to === "booked"
+          ? and(eq(planItems.status, "done"), eq(planItems.doneAt, now))
+          : eq(planItems.status, "booked"),
         isNull(planItems.deletedAt),
       ),
     );
   for (const item of rows) {
     await tx
       .update(planItems)
-      .set(to === "done" ? { status: "done", doneAt: now } : { status: "planned", appointmentId: null })
+      .set(
+        to === "done"
+          ? { status: "done", doneAt: now }
+          : to === "booked"
+            ? { status: "booked", doneAt: null }
+            : { status: "planned", appointmentId: null },
+      )
       .where(eq(planItems.id, item.id));
     await audit(tx, {
       ...base(a),

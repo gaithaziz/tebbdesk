@@ -4,7 +4,15 @@ import { Page } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatAge, formatDate, formatMoney, formatNumber, formatPhone, formatTime } from "@/lib/format";
+import {
+  formatAge,
+  formatDate,
+  formatFileNo,
+  formatMoney,
+  formatNumber,
+  formatPhone,
+  formatTime,
+} from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
 import { BodyChart } from "@/features/body/body-chart";
 import { PhotosTab } from "@/features/body/photos-tab";
@@ -33,6 +41,8 @@ import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
 import { MoveFileSelect } from "@/features/files/move-file";
 import { folderOf, type Folder } from "@/features/files/folders";
+import { AddFold } from "@/components/ui/add-fold";
+import { RecordOverview, type OverviewData } from "./record-overview";
 import { FoldedList } from "@/components/ui/folded-list";
 import type { RemovedEntry } from "@/features/records/removal";
 import { RemoveEntryButton } from "@/features/records/remove-controls";
@@ -70,9 +80,12 @@ export async function RecordView({
   account = null,
   editButton = null,
   details = null,
+  overview = null,
+  startNew = false,
 }: {
   record: Record;
   tab:
+    | "overview"
     | "notes"
     | "tests"
     | "files"
@@ -92,6 +105,10 @@ export async function RecordView({
   editButton?: ReactNode;
   /** The «البيانات» tab's content (every patient detail, with the edit button); loaded only on that tab. */
   details?: ReactNode;
+  /** «نظرة عامة», the first tab; loaded only on that tab. */
+  overview?: OverviewData | null;
+  /** Arrived from a «new …» button: the tab's entry form starts open. */
+  startNew?: boolean;
   locale: Locale;
   memberId: string;
   canWrite: boolean;
@@ -136,7 +153,8 @@ export async function RecordView({
   const alerts = patient.alerts;
   const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
   const base = `/patients/${patient.id}`;
-  const hasPlans = getPack(pack).widgets.includes("treatment_plan") || (plans?.length ?? 0) > 0;
+  const hasPlans =
+    getPack(pack).widgets.includes("treatment_plan") || (plans ?? overview?.plans ?? []).length > 0;
   const tabs = [
     ["notes", t("tabs.notes")],
     ["tests", t("tabs.tests")],
@@ -153,6 +171,22 @@ export async function RecordView({
     ["details", t("tabs.details")],
     ...(account ? ([["account", t("tabs.account")]] as const) : []),
   ] as const;
+  // Five groups instead of up to thirteen tabs, the group's tabs on a second, quieter row.
+  const labels = new Map<string, string>(tabs);
+  const groups = [
+    { key: "overview", label: t("groups.overview"), tabs: ["overview"] },
+    {
+      key: "treatment",
+      label: t("groups.treatment"),
+      tabs: ["dental", "body", "exercises", "photos", "progress", "plan"],
+    },
+    { key: "notes", label: t("groups.notes"), tabs: ["notes", "forms"] },
+    { key: "orders", label: t("groups.orders"), tabs: ["prescriptions", "tests", "files"] },
+    { key: "info", label: t("groups.info"), tabs: ["details", "account"] },
+  ]
+    .map((g) => ({ ...g, tabs: g.tabs.filter((k) => k === "overview" || labels.has(k)) }))
+    .filter((g) => g.tabs.length > 0);
+  const group = groups.find((g) => g.tabs.includes(tab));
   const pendingTests = record.orders.filter(
     (o) => o.status === "requested" || o.status === "scheduled",
   ).length;
@@ -172,7 +206,7 @@ export async function RecordView({
       <header className="mt-2 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] text-muted">
-            {tp("fileNo")} <span className="num">{patient.fileNo}</span>
+            {tp("fileNo")} <span className="num">{formatFileNo(patient.fileNo, locale)}</span>
           </p>
           <h1 className="text-[22px] font-semibold">
             {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
@@ -281,22 +315,48 @@ export async function RecordView({
             aria-label={t("tabsLabel")}
             className="mb-5 flex gap-x-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
           >
-            {tabs.map(([key, label]) => (
+            {groups.map((g) => (
               <Link
-                key={key}
-                href={`${base}?tab=${key}`}
-                aria-current={key === tab ? "page" : undefined}
-                className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[15px] ${key === tab ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                key={g.key}
+                href={`${base}?tab=${g.tabs[0]}`}
+                aria-current={g === group ? "page" : undefined}
+                className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-[15px] ${g === group ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
-                {label}
-                {key === "tests" && pendingTests > 0 && (
+                {g.label}
+                {g.key === "orders" && pendingTests > 0 && (
                   <span className="num ms-1.5 rounded-chip bg-amber-bg px-1.5 text-[13px] text-amber-text">
-                    {pendingTests}
+                    {formatNumber(pendingTests, locale)}
                   </span>
                 )}
               </Link>
             ))}
           </nav>
+          {group && group.tabs.length > 1 && (
+            <nav aria-label={group.label} className="-mt-2 mb-5 flex flex-wrap gap-2">
+              {group.tabs.map((k) => (
+                <Link
+                  key={k}
+                  href={`${base}?tab=${k}`}
+                  aria-current={k === tab ? "page" : undefined}
+                  className={`inline-flex min-h-9 items-center rounded-control px-3 text-[14px] ${k === tab ? "bg-solid text-white" : "bg-surface-2 text-muted hover:text-ink"}`}
+                >
+                  {labels.get(k)}
+                </Link>
+              ))}
+            </nav>
+          )}
+
+          {tab === "overview" && overview && (
+            <RecordOverview
+              record={record}
+              data={overview}
+              base={base}
+              canWrite={canWrite}
+              canSeeResults={canSeeResults}
+              now={now}
+              locale={locale}
+            />
+          )}
 
           {tab === "details" && details}
 
@@ -326,6 +386,7 @@ export async function RecordView({
               patientName={locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
               clinicName={clinicName}
               items={prescriptions}
+              startNew={startNew}
               canWrite={canWrite}
               locale={locale}
             />
@@ -399,6 +460,7 @@ export async function RecordView({
             <FormsTab
               patientId={patient.id}
               forms={forms}
+              sex={patient.sex}
               memberId={memberId}
               canWrite={canWrite}
               removable={removal.ids}
@@ -408,7 +470,11 @@ export async function RecordView({
 
           {tab === "notes" && (
             <section className="mt-5 flex flex-col gap-4">
-              {canWrite && <NoteComposer patientId={patient.id} />}
+              {canWrite && (
+                <AddFold label={t("notes.new")} defaultOpen={startNew}>
+                  <NoteComposer patientId={patient.id} />
+                </AddFold>
+              )}
               <FoldedList
                 empty={<p className="text-muted">{t("notes.empty")}</p>}
                 items={record.notes.map((n, i) => ({
@@ -453,7 +519,11 @@ export async function RecordView({
 
           {tab === "tests" && (
             <section className="mt-5 flex flex-col gap-5">
-              {canWrite && <OrderForm patientId={patient.id} />}
+              {canWrite && (
+                <AddFold label={t("orders.request")} defaultOpen={startNew}>
+                  <OrderForm patientId={patient.id} />
+                </AddFold>
+              )}
               {!canSeeResults ? (
                 <p className="text-muted">{t("orders.hidden")}</p>
               ) : record.orders.length === 0 ? (

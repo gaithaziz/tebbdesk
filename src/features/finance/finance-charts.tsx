@@ -53,6 +53,7 @@ function Columns({
   ariaLabel,
   tickEvery,
   running = false,
+  runningRows = rows.length,
 }: {
   rows: Row[];
   locale: Locale;
@@ -61,6 +62,8 @@ function Columns({
   tickEvery: number;
   /** Add a running-net line (daily chart). */
   running?: boolean;
+  /** Draw that line only over the first n rows: days that haven't happened have no running net. */
+  runningRows?: number;
 }) {
   const { i, setI, ref, at, onKeyDown } = useIndex(rows.length);
   const m = (n: number) => formatMoney(n, locale);
@@ -76,7 +79,10 @@ function Columns({
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
   const cy = (v: number) => PAD.t + ih - ((v - cLo) / (cHi - cLo || 1)) * ih;
   const cx = (k: number) => PAD.l + slot * (k + 0.5);
-  const line = cum.map((v, k) => `${k ? "L" : "M"}${cx(k).toFixed(1)},${cy(v).toFixed(1)}`).join(" ");
+  const line = cum
+    .slice(0, runningRows)
+    .map((v, k) => `${k ? "L" : "M"}${cx(k).toFixed(1)},${cy(v).toFixed(1)}`)
+    .join(" ");
   const grid = [0, 0.25, 0.5, 0.75, 1];
   const cur = i === null ? null : rows[i];
   const pct = i === null ? 0 : Math.min(88, Math.max(12, ((i + 0.5) / rows.length) * 100));
@@ -146,7 +152,9 @@ function Columns({
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {i !== null && <circle cx={cx(i)} cy={cy(cum[i])} r="3.5" fill="var(--amber-text)" />}
+              {i !== null && i < runningRows && (
+                <circle cx={cx(i)} cy={cy(cum[i])} r="3.5" fill="var(--amber-text)" />
+              )}
             </>
           )}
         </svg>
@@ -177,7 +185,7 @@ function Columns({
                 {m(cur.incomeFils - cur.expensesFils)}
               </span>
             </p>
-            {running && (
+            {running && i < runningRows && (
               <p className="flex items-center justify-between gap-4 text-muted">
                 <span>{labels.runningNet}</span>
                 <span className="num" dir="ltr">
@@ -224,12 +232,15 @@ function Columns({
 export function DailyChart({
   month,
   days,
+  today,
   locale,
   labels,
   ariaLabel,
 }: {
   month: string;
   days: { day: number; incomeFils: number; expensesFils: number }[];
+  /** Today's day number when `month` is still running. */
+  today?: number;
   locale: Locale;
   labels: Labels;
   ariaLabel: string;
@@ -247,6 +258,7 @@ export function DailyChart({
       ariaLabel={ariaLabel}
       tickEvery={days.length > 20 ? 3 : 2}
       running
+      runningRows={today}
     />
   );
 }

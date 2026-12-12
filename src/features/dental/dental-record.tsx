@@ -3,6 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
+import { AddFold } from "@/components/ui/add-fold";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format";
@@ -64,6 +66,7 @@ export function DentalRecord({
   });
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [plan, setPlan] = useState<{ key: string; tooth: string; description: string; price: string } | null>(
     null,
@@ -74,7 +77,11 @@ export function DentalRecord({
     : (conditions[0]?.id ?? "");
 
   function writeFor(tooth: string) {
-    setF((v) => ({ ...v, tooth }));
+    // The form has to be on screen before it can take focus.
+    flushSync(() => {
+      setAdding(true);
+      setF((v) => ({ ...v, tooth }));
+    });
     toothInput.current?.focus();
     toothInput.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -82,116 +89,118 @@ export function DentalRecord({
   return (
     <div className="flex flex-col gap-5">
       {canWrite && (
-        <form
-          aria-label={t("addFinding")}
-          className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError(null);
-            start(async () => {
-              const res = await addChartEntryAction({
-                patientId,
-                tooth: f.tooth,
-                conditionId,
-                status: f.status,
-                note: f.note || null,
+        <AddFold label={t("addFinding")} open={adding} onOpenChange={setAdding}>
+          <form
+            aria-label={t("addFinding")}
+            className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError(null);
+              start(async () => {
+                const res = await addChartEntryAction({
+                  patientId,
+                  tooth: f.tooth,
+                  conditionId,
+                  status: f.status,
+                  note: f.note || null,
+                });
+                if (res.ok) {
+                  setF((v) => ({ ...v, tooth: "", note: "" }));
+                  router.refresh();
+                } else setError(t("errors.invalid"));
               });
-              if (res.ok) {
-                setF((v) => ({ ...v, tooth: "", note: "" }));
-                router.refresh();
-              } else setError(t("errors.invalid"));
-            });
-          }}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-medium">{t("toothOrArea")}</span>
+                <input
+                  ref={toothInput}
+                  required
+                  maxLength={40}
+                  list="dental-teeth"
+                  value={f.tooth}
+                  placeholder={t("toothPlaceholder")}
+                  onChange={(e) => setF({ ...f, tooth: e.target.value })}
+                  className={field}
+                />
+                <datalist id="dental-teeth">
+                  {groups.map((g) => (
+                    <option key={g.key} value={g.tooth} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-medium">{t("status")}</span>
+                <select
+                  value={f.status}
+                  onChange={(e) => setF({ ...f, status: e.target.value })}
+                  className={field}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`statuses.${s}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 flex w-full items-center justify-between gap-3 text-[14px] font-medium">
+                {t("condition")}
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="text-[14px] font-normal text-brand hover:underline"
+                >
+                  {t("editList")}
+                </button>
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {conditions.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex min-h-10 cursor-pointer items-center rounded-button border border-line-strong px-3 has-checked:border-ink has-checked:bg-surface-2 has-checked:font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                  >
+                    <input
+                      type="radio"
+                      name="dental-condition"
+                      value={c.id}
+                      checked={conditionId === c.id}
+                      onChange={() => setF({ ...f, conditionId: c.id })}
+                      className="sr-only"
+                    />
+                    <ConditionTag colour={c.colour} name={conditionName(c, tc)} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="flex flex-col gap-1">
-              <span className="text-[14px] font-medium">{t("toothOrArea")}</span>
+              <span className="text-[14px] font-medium">
+                {t("note")} <span className="font-normal text-muted">{t("optional")}</span>
+              </span>
               <input
-                ref={toothInput}
-                required
-                maxLength={40}
-                list="dental-teeth"
-                value={f.tooth}
-                placeholder={t("toothPlaceholder")}
-                onChange={(e) => setF({ ...f, tooth: e.target.value })}
+                maxLength={300}
+                value={f.note}
+                placeholder={t("notePlaceholder")}
+                onChange={(e) => setF({ ...f, note: e.target.value })}
                 className={field}
               />
-              <datalist id="dental-teeth">
-                {groups.map((g) => (
-                  <option key={g.key} value={g.tooth} />
-                ))}
-              </datalist>
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[14px] font-medium">{t("status")}</span>
-              <select
-                value={f.status}
-                onChange={(e) => setF({ ...f, status: e.target.value })}
-                className={field}
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`statuses.${s}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 flex w-full items-center justify-between gap-3 text-[14px] font-medium">
-              {t("condition")}
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="text-[14px] font-normal text-brand hover:underline"
-              >
-                {t("editList")}
-              </button>
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {conditions.map((c) => (
-                <label
-                  key={c.id}
-                  className="flex min-h-10 cursor-pointer items-center rounded-button border border-line-strong px-3 has-checked:border-ink has-checked:bg-surface-2 has-checked:font-medium has-focus-visible:outline-2 has-focus-visible:outline-brand"
-                >
-                  <input
-                    type="radio"
-                    name="dental-condition"
-                    value={c.id}
-                    checked={conditionId === c.id}
-                    onChange={() => setF({ ...f, conditionId: c.id })}
-                    className="sr-only"
-                  />
-                  <ConditionTag colour={c.colour} name={conditionName(c, tc)} />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="flex flex-col gap-1">
-            <span className="text-[14px] font-medium">
-              {t("note")} <span className="font-normal text-muted">{t("optional")}</span>
-            </span>
-            <input
-              maxLength={300}
-              value={f.note}
-              placeholder={t("notePlaceholder")}
-              onChange={(e) => setF({ ...f, note: e.target.value })}
-              className={field}
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-[14px] text-red-text-2">
-              {error}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={pending || !conditionId}
-            className="self-start rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
-          >
-            {t("add")}
-          </button>
-        </form>
+            {error && (
+              <p role="alert" className="text-[14px] text-red-text-2">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pending || !conditionId}
+              className="self-start rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+            >
+              {t("add")}
+            </button>
+          </form>
+        </AddFold>
       )}
 
       {editing && (
