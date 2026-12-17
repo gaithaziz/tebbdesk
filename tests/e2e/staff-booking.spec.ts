@@ -45,7 +45,8 @@ test("reception sees free slots, then books a chosen time", async ({ page }, inf
   await expect(move).toBeVisible();
   await move.press("Escape");
   await expect(move).toBeHidden();
-  await visit.scrollIntoViewIfNeeded();
+  // Centred, so the drop stays on screen: a visit near the bottom edge would be dragged out of the window.
+  await visit.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = await visit.boundingBox();
   if (!box) throw new Error("Missing calendar appointment");
   const x = box.x + box.width / 2,
