@@ -38,6 +38,7 @@ export function BookingSettingsForm({
             : "many";
     return t(`units.${kind}.${form}`, { n: formatNumber(n, locale) });
   };
+  const [configure, setConfigure] = useState(initial.enabled);
   const [s, setS] = useState(initial);
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState(false);
@@ -50,6 +51,19 @@ export function BookingSettingsForm({
   const chosen = s.practitionerIds ?? practitioners.map((p) => p.id);
   const hours = [0, 1, 2, 4, 12, 24, 48];
 
+  if (!configure && !initial.enabled)
+    return (
+      <section className={card}>
+        <p>{t("enabledHint")}</p>
+        <button
+          type="button"
+          className="mt-4 min-h-11 text-brand underline"
+          onClick={() => setConfigure(true)}
+        >
+          {t("configure")}
+        </button>
+      </section>
+    );
   return (
     <div className="flex flex-col gap-5">
       <section className={card}>
@@ -65,24 +79,28 @@ export function BookingSettingsForm({
             <span className="block text-[14px] text-muted">{t("enabledHint")}</span>
           </span>
         </label>
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-[14px]">
-          <span className="text-muted">{t("link")}</span>
-          <code dir="ltr" className="num min-w-0 flex-1 truncate">
-            {link}
-          </code>
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(link);
-                setCopied(true);
-              } catch {}
-            }}
-            className="font-medium text-brand hover:underline"
-          >
-            {copied ? t("copied") : t("copy")}
-          </button>
-        </div>
+        {initial.enabled && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-surface-2 px-3 py-2 text-[14px]">
+            <span className="text-muted">{t("link")}</span>
+            <code dir="ltr" className="num min-w-0 flex-1 truncate">
+              {link}
+            </code>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(link);
+                  setCopied(true);
+                } catch {
+                  setError(t("error"));
+                }
+              }}
+              className="font-medium text-brand hover:underline"
+            >
+              {copied ? t("copied") : t("copy")}
+            </button>
+          </div>
+        )}
       </section>
 
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>

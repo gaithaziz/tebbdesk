@@ -221,14 +221,48 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("rejects stale times, pending approvals and revoked consent after listing", async () => {
+    const [m] = await as(clinicA, (tx) => listReminders(tx, rec, DAY));
+    const confirm = (time = m.startsAt) => as(clinicA, (tx) => markSentManual(tx, rec, m.id, time));
+    expect(await confirm(at("16:00"))).toEqual({ ok: false, error: "not_found" });
+    try {
+      await owner
+        .update(appointments)
+        .set({ pendingApproval: true })
+        .where(sql`id = ${appt.confirmed}`);
+      expect((await as(clinicA, (tx) => listReminders(tx, rec, DAY))).some((r) => r.id === m.id)).toBe(false);
+      expect(await confirm()).toMatchObject({ ok: false });
+      await owner
+        .update(appointments)
+        .set({ pendingApproval: false })
+        .where(sql`id = ${appt.confirmed}`);
+      await owner
+        .update(patients)
+        .set({ whatsappOptIn: false })
+        .where(sql`id = ${patientOk}`);
+      expect(await as(clinicA, (tx) => listReminders(tx, rec, DAY))).toHaveLength(0);
+      expect(await confirm()).toMatchObject({ ok: false });
+    } finally {
+      await owner
+        .update(appointments)
+        .set({ pendingApproval: false })
+        .where(sql`id = ${appt.confirmed}`);
+      await owner
+        .update(patients)
+        .set({ whatsappOptIn: true })
+        .where(sql`id = ${patientOk}`);
+    }
+  });
   it("marks a reminder sent_manual once, audited, and refuses other people's for own-scope doctors", async () => {
     const [m] = await owner
       .select()
       .from(messages)
       .where(sql`appointment_id = ${appt.booked}`);
-    await expect(as(clinicA, (tx) => markSentManual(tx, docA, m.id))).rejects.toBeInstanceOf(ForbiddenError); // docB's appointment
-    expect(await as(clinicA, (tx) => markSentManual(tx, rec, m.id))).toEqual({ ok: true });
-    expect(await as(clinicA, (tx) => markSentManual(tx, rec, m.id))).toEqual({ ok: true }); // idempotent
+    await expect(as(clinicA, (tx) => markSentManual(tx, docA, m.id, at("10:00")))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    ); // docB's appointment
+    expect(await as(clinicA, (tx) => markSentManual(tx, rec, m.id, at("10:00")))).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => markSentManual(tx, rec, m.id, at("10:00")))).toEqual({ ok: true }); // idempotent
     const [after] = await owner
       .select()
       .from(messages)
@@ -240,7 +274,7 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
       .from(auditLog)
       .where(sql`action = 'reminder.sent_manual' and entity_id = ${m.id}`);
     expect(logs).toHaveLength(1);
-    expect(await as(clinicA, (tx) => markSentManual(tx, rec, uuidv7()))).toEqual({
+    expect(await as(clinicA, (tx) => markSentManual(tx, rec, uuidv7(), at("10:00")))).toEqual({
       ok: false,
       error: "not_found",
     });
@@ -296,6 +330,12 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
       .from(messages)
       .where(sql`id = ${m.id}`);
     expect(after).toMatchObject({ status: "pending_manual", sentAt: null, sentBy: null });
+    expect(
+      await owner
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(sql`action = 'reminder.sent_manual' and entity_id = ${m.id}`),
+    ).toHaveLength(1);
   });
 
   it("custom reminder text: Pro only, owner only, validated, and reset to the default", async () => {

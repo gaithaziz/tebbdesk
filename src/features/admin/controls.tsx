@@ -2,7 +2,7 @@
 
 import { PLAN_KEYS } from "@/features/subscription/catalog";
 import { PlanCard } from "@/features/subscription/plan-card";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
 import { PACK_KEYS, getPack } from "@/features/packs";
 import { useRouter } from "@/i18n/navigation";
@@ -89,8 +89,9 @@ export function OneTimePassword({ email, password }: { email: string; password: 
   );
 }
 
-export function NewClinicForm() {
+export function NewClinicForm({ baseDomain }: { baseDomain: string }) {
   const t = useTranslations("Admin.create");
+  const planName = useTranslations("Plans.names");
   const tp = useTranslations("Packs");
   const { run, pending, error } = useRun();
   const [done, setDone] = useState<{ clinicId: string; ownerEmail: string; password: string | null } | null>(
@@ -156,7 +157,8 @@ export function NewClinicForm() {
         );
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-2 font-semibold">{t("clinic")}</legend>
         <Field label={t("nameAr")}>
           <input
             required
@@ -199,7 +201,7 @@ export function NewClinicForm() {
             ))}
           </select>
         </Field>
-      </div>
+      </fieldset>
       <fieldset className="border-t border-line-soft pt-4">
         <legend className="mb-3 text-[15px] font-semibold">{t("plan")}</legend>
         <div className="grid gap-3 md:grid-cols-3">
@@ -220,10 +222,18 @@ export function NewClinicForm() {
                 onChange={() => set("plan", p)}
                 className="sr-only"
               />
-              <PlanCard plan={p} />
+              <PlanCard plan={p} compact />
             </label>
           ))}
         </div>
+        <details>
+          <summary className="cursor-pointer py-3">{t("compare")}</summary>
+          <div className="grid gap-4 md:grid-cols-3">
+            {PLAN_KEYS.map((p) => (
+              <PlanCard key={p} plan={p} />
+            ))}
+          </div>
+        </details>
       </fieldset>
       <fieldset className="grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2">
         <legend className="mb-2 text-[15px] font-semibold">{t("owner")}</legend>
@@ -265,6 +275,15 @@ export function NewClinicForm() {
       </fieldset>
       <Err message={error} />
       <div>
+        {f.slug && (
+          <p className="break-words rounded-card border border-line p-3">
+            {f.nameAr} ·{" "}
+            <bdi dir="ltr">
+              {f.slug}.{baseDomain}
+            </bdi>{" "}
+            · {planName(f.plan)} · <bdi>{f.ownerEmail}</bdi>
+          </p>
+        )}
         <button type="submit" disabled={pending} className={primary}>
           {t("submit")}
         </button>
@@ -352,8 +371,10 @@ export function LimitsForm({
 export function PaymentForm({
   clinicId,
   suggestions,
+  renewals,
 }: {
   clinicId: string;
+  renewals: Record<number, string>;
   suggestions: Record<number, string>;
 }) {
   const t = useTranslations("Admin.payment");
@@ -391,6 +412,9 @@ export function PaymentForm({
             ))}
           </select>
         </Field>
+        <p aria-live="polite">
+          {t("renewal")} · {renewals[months]}
+        </p>
         <Field label={t("amount")}>
           <input
             required
@@ -547,13 +571,28 @@ export function StatusForm({ clinicId, status }: { clinicId: string; status: str
       title={t("status.change")}
       confirm={t("status.confirm")}
       extra={
-        <select value={next} onChange={(e) => setNext(e.target.value)} className={input}>
-          {["active", "past_due", "read_only", "suspended", "archived"].map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </select>
+        <>
+          <p aria-live="polite">
+            {t(`status.${status}`)} → {t(`status.${next}`)}
+          </p>
+          <select
+            aria-label={t("status.change")}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            className={input}
+          >
+            {status === "trial" && (
+              <option value="trial" disabled>
+                {t("status.trial")}
+              </option>
+            )}{" "}
+            {["active", "past_due", "read_only", "suspended", "archived"].map((s) => (
+              <option key={s} value={s}>
+                {t(`status.${s}`)}
+              </option>
+            ))}
+          </select>
+        </>
       }
       onSubmit={(reason) => setStatusAction({ clinicId, status: next, reason })}
     />
@@ -611,6 +650,7 @@ export function SupportControls({ clinicId, active }: { clinicId: string; active
  * ticket is fetched so the browser doesn't block it, and cut off from this page (no `opener`) before it navigates.
  */
 export function OpenClinicButton({ clinicId }: { clinicId: string }) {
+  const locale = useLocale();
   const t = useTranslations("Admin.support");
   const te = useTranslations("Admin.errors");
   const [pending, start] = useTransition();
@@ -628,8 +668,10 @@ export function OpenClinicButton({ clinicId }: { clinicId: string }) {
           start(async () => {
             const res = await supportLinkAction(clinicId);
             if (res.ok && "url" in res) {
-              if (tab) tab.location.href = res.url;
-              else window.location.href = res.url;
+              const target = new URL(res.url);
+              if (locale === "en") target.pathname = "/en/support/enter";
+              if (tab) tab.location.replace(target.href);
+              else window.location.assign(target.href);
             } else {
               tab?.close();
               const code = res.ok ? "unknown" : res.error;

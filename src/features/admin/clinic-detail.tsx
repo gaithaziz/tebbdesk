@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Page, PageHeader } from "@/components/ui/page";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { paymentPeriod } from "./rules";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { StatusBadge } from "./clinics-view";
 import {
@@ -55,6 +56,20 @@ export async function ClinicDetail({
     const fils = suggestedAmountFils(clinic.plan, m, clinic.extraPractitioners, clinic.extraBranches);
     if (fils !== null) suggestions[m] = String(fils / 1000);
   }
+  const paymentRow = (p: (typeof payments)[number]) => (
+    <li
+      key={p.id}
+      className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0"
+    >
+      <span className="num font-medium">{formatMoney(p.amountFils, locale)}</span>
+      <span className="text-muted">{t(`payment.methods.${p.method}`)}</span>
+      <span className="num text-[14px] text-muted">
+        {formatDate(new Date(`${p.periodStart}T12:00:00Z`), locale)} →{" "}
+        {formatDate(new Date(`${p.periodEnd}T12:00:00Z`), locale)}
+      </span>
+      {p.note && <span className="w-full text-[14px] text-muted">{p.note}</span>}
+    </li>
+  );
   return (
     <Page>
       <PageHeader
@@ -107,7 +122,13 @@ export async function ClinicDetail({
         </Card>
 
         <Card title={t("payment.title")} className="lg:col-span-5">
-          <PaymentForm clinicId={clinic.id} suggestions={suggestions} />
+          <PaymentForm
+            clinicId={clinic.id}
+            suggestions={suggestions}
+            renewals={Object.fromEntries(
+              [1, 3, 6, 12].map((m) => [m, formatDate(paymentPeriod(clinic, m, now).paidUntil, locale)]),
+            )}
+          />
         </Card>
         <Card
           title={t("payment.history")}
@@ -117,22 +138,17 @@ export async function ClinicDetail({
           {payments.length === 0 ? (
             <p className="px-5 py-6 text-muted">{t("payment.none")}</p>
           ) : (
-            <ul>
-              {payments.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0"
-                >
-                  <span className="num font-medium">{formatMoney(p.amountFils, locale)}</span>
-                  <span className="text-muted">{t(`payment.methods.${p.method}`)}</span>
-                  <span className="num text-[14px] text-muted">
-                    {formatDate(new Date(`${p.periodStart}T12:00:00Z`), locale)} →{" "}
-                    {formatDate(new Date(`${p.periodEnd}T12:00:00Z`), locale)}
-                  </span>
-                  {p.note && <span className="w-full text-[14px] text-muted">{p.note}</span>}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul>{payments.slice(0, 3).map(paymentRow)}</ul>
+              {payments.length > 3 && (
+                <details>
+                  <summary className="cursor-pointer px-5 py-3">
+                    {t("payment.older")} · {formatNumber(payments.length - 3, locale)}
+                  </summary>
+                  <ul>{payments.slice(3).map(paymentRow)}</ul>
+                </details>
+              )}
+            </>
           )}
         </Card>
 
@@ -165,7 +181,10 @@ export async function ClinicDetail({
               )}
             </dl>
           )}
-          <ContactForm clinicId={clinic.id} contactPhone={clinic.contactPhone} />
+          <details>
+            <summary className="cursor-pointer">{t("contact.phone")}</summary>
+            <ContactForm clinicId={clinic.id} contactPhone={clinic.contactPhone} />
+          </details>
         </Card>
         <Card title={t("usage30.title")} className="lg:col-span-8" bodyClassName="p-5">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
@@ -200,13 +219,16 @@ export async function ClinicDetail({
           <PlanUsageList usage={planUsage} locale={locale} />
         </Card>
         <Card title={t("limits.title")} className="lg:col-span-4">
-          <LimitsForm
-            clinicId={clinic.id}
-            plan={clinic.plan}
-            extraPractitioners={clinic.extraPractitioners}
-            extraBranches={clinic.extraBranches}
-            storageLimitGb={clinic.storageLimitGb}
-          />
+          <details>
+            <summary className="cursor-pointer py-2">{t("limits.edit")}</summary>
+            <LimitsForm
+              clinicId={clinic.id}
+              plan={clinic.plan}
+              extraPractitioners={clinic.extraPractitioners}
+              extraBranches={clinic.extraBranches}
+              storageLimitGb={clinic.storageLimitGb}
+            />
+          </details>
         </Card>
         <Card title={t("member.title")} count={formatNumber(team.length, locale)} className="lg:col-span-8">
           <ul>
@@ -225,7 +247,10 @@ export async function ClinicDetail({
                     {m.twoFactorEnabled ? t("member.twoFactorOn") : t("member.twoFactorOff")}
                   </span>
                 </div>
-                <MemberActions clinicId={clinic.id} userId={m.userId} email={m.email} />
+                <details>
+                  <summary className="cursor-pointer py-2">{t("member.recovery")}</summary>
+                  <MemberActions clinicId={clinic.id} userId={m.userId} email={m.email} />
+                </details>
               </li>
             ))}
           </ul>

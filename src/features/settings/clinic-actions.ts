@@ -2,7 +2,7 @@
 
 import { runStaff, type StaffActor } from "@/server/action";
 import { withTenant } from "@/server/db";
-import { dismissSetup, identitySchema, saveIdentity } from "./clinic";
+import { identitySchema, saveIdentity } from "./clinic";
 import { deleteObject } from "@/server/storage";
 import { LOGO_MAX_BYTES, removeLogo, saveLogo } from "./logo";
 
@@ -19,13 +19,6 @@ export async function saveIdentityAction(input: unknown) {
   }
   return run(async (a) => {
     await withTenant(a.clinicId, (tx) => saveIdentity(tx, a, parsed.data));
-    return { ok: true as const };
-  });
-}
-
-export async function dismissSetupAction() {
-  return run(async (a) => {
-    await withTenant(a.clinicId, (tx) => dismissSetup(tx, a));
     return { ok: true as const };
   });
 }

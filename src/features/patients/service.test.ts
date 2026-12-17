@@ -89,7 +89,12 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
     const a = actor(clinicA, "receptionist");
     const res = await as(clinicA, (tx) => createPatient(tx, a, input({ phone: "٠٧٩١٢٣٤٥٦٧" })));
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toBe("duplicate");
+    expect(res).toMatchObject({
+      error: "duplicate",
+      existing: { alerts: expect.any(Object), whatsappOptIn: expect.any(Boolean) },
+    });
+    if (!res.ok)
+      expect(Object.keys(res.existing).sort()).toEqual(["alerts", "fileNo", "id", "nameAr", "whatsappOptIn"]);
     const res2 = await as(clinicA, (tx) => createPatient(tx, a, input({ phone: "+962 79 123 4567" })));
     expect(res2.ok).toBe(false);
   });

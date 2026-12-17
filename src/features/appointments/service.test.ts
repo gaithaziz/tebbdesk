@@ -17,6 +17,9 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import { localToUtc } from "@/lib/tz";
 import {
   cancelAppointment,
+  previewSchedule,
+  createSchedule,
+  cancelSeriesFrom,
   confirmAppointment,
   createAppointment,
   findSlots,
@@ -408,5 +411,44 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
     await expect(
       as(clinicA, (tx) => listPatientAppointments(tx, actor("acc", "accountant"), patientId)),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("previews a service clash, skips an exception and cancels only the remaining series", async () => {
+    const first = localToUtc("2033-01-02", 600);
+    const clash = localToUtc("2033-01-09", 615);
+    const input = {
+      serviceId,
+      practitionerId: memberIds.docA,
+      startsAt: first,
+      days: [{ day: "sun" as const, minutes: 600 }],
+      end: { kind: "sessions" as const, sessions: 5 },
+    };
+    const separate = await as(clinicA, (tx) =>
+      createAppointment(tx, rec, { patientId, serviceId, practitionerId: memberIds.docA, startsAt: clash }),
+    );
+    expect(separate.ok).toBe(true);
+    const preview = await as(clinicA, (tx) => previewSchedule(tx, rec, input));
+    expect(preview.ok && preview.visits.map((v) => v.problem)).toEqual([null, "overlap", null, null, null]);
+    const saved = await as(clinicA, (tx) =>
+      createSchedule(tx, rec, { ...input, patientId, skip: ["2033-01-16"] }),
+    );
+    if (!saved.ok || !separate.ok) throw new Error("Fixture booking failed");
+    expect(saved.failed).toHaveLength(1);
+    expect(saved.placed.map((x) => x.startsAt)).toEqual([
+      first,
+      localToUtc("2033-01-23", 600),
+      localToUtc("2033-01-30", 600),
+    ]);
+    expect(await as(clinicA, (tx) => cancelSeriesFrom(tx, rec, saved.placed[1].id, first))).toEqual({
+      ok: true,
+      cancelled: 2,
+    });
+    const kept = await as(clinicA, (tx) =>
+      tx
+        .select({ status: appointments.status })
+        .from(appointments)
+        .where(sql`id in (${separate.id},${saved.placed[0].id})`),
+    );
+    expect(kept.map((a) => a.status)).toEqual(["booked", "booked"]);
   });
 });

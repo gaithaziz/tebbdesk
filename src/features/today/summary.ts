@@ -27,6 +27,7 @@ export function buildToday(
   /** Patients with something from today still unpaid (`patientsToPay`). Without it every unchecked visit counts. */
   unpaidPatientIds?: Set<string>,
 ) {
+  appointments = appointments.filter((a) => !a.pendingApproval);
   const byStart = (a: AppointmentView, b: AppointmentView) => a.startsAt.getTime() - b.startsAt.getTime();
   const columns: TodayColumns = {
     coming: appointments.filter((a) => a.status === "booked" || a.status === "confirmed").sort(byStart),
@@ -61,4 +62,14 @@ export function buildToday(
     },
     longestWait: longest ? { ...longest, amber: longest.minutes > amberMin } : null,
   };
+}
+
+export function personalVisit(columns: TodayColumns, memberId: string | undefined, now: Date) {
+  if (!memberId) return;
+  const own = (a: AppointmentView) => a.practitionerId === memberId;
+  return (
+    columns.withDoctor.find(own) ??
+    columns.waiting.find(own) ??
+    columns.coming.find((a) => own(a) && a.endsAt > now)
+  );
 }

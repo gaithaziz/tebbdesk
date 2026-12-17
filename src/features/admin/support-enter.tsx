@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 /** Trades the ticket for a session on this host; rejects when there is none or it's refused. */
@@ -22,6 +22,7 @@ async function enter(ticket: string): Promise<void> {
 export function SupportEnter() {
   const t = useTranslations("SupportEnter");
   const [failed, setFailed] = useState(false);
+  const locale = useLocale();
   const started = useRef(false);
 
   useEffect(() => {
@@ -30,9 +31,9 @@ export function SupportEnter() {
     const ticket = window.location.hash.slice(1);
     window.history.replaceState(null, "", window.location.pathname);
     enter(ticket)
-      .then(() => window.location.replace("/"))
+      .then(() => window.location.replace(locale === "en" ? "/en" : "/"))
       .catch(() => setFailed(true));
-  }, []);
+  }, [locale]);
 
   return (
     <div className="flex flex-col gap-3">

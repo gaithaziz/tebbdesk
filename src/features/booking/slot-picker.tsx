@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatTime } from "@/lib/format";
-import { localToUtc } from "@/lib/tz";
+import { minutesOfDay, localToUtc } from "@/lib/tz";
 
 type Day = { day: string; free: string[]; taken: string[] };
 
@@ -23,7 +23,7 @@ export function SlotPicker({
   practitionerId: string | null;
   branchId?: string | null;
   value: string | null;
-  onPick: (startIso: string) => void;
+  onPick: (startIso: string | null) => void;
 }) {
   const t = useTranslations("Book");
   const locale = useLocale() as Locale;
@@ -97,7 +97,12 @@ export function SlotPicker({
             type="button"
             role="option"
             aria-selected={d === day}
-            onClick={() => setDay(d)}
+            onClick={() => {
+              if (day !== d) {
+                onPick(null);
+                setDay(d);
+              }
+            }}
             className={`flex min-h-16 min-w-16 shrink-0 flex-col items-center justify-center rounded-card border px-3 py-2 ${d === day ? "border-brand bg-brand text-white" : "border-line-strong bg-surface hover:bg-surface-2"}`}
           >
             <span className="text-[13px] opacity-80">
@@ -115,25 +120,42 @@ export function SlotPicker({
         <p className="text-muted">{t("noTimes")}</p>
       ) : (
         <div role="listbox" aria-label={t("pickTime")} className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {all.map(({ s, taken }) => (
-            <button
-              key={s}
-              type="button"
-              role="option"
-              aria-selected={s === value}
-              disabled={taken}
-              onClick={() => onPick(s)}
-              className={`num min-h-11 rounded-button border px-2 py-2 text-[16px] ${
-                taken
-                  ? "cursor-not-allowed border-line text-faint line-through"
-                  : s === value
-                    ? "border-brand bg-brand text-white"
-                    : "border-line-strong bg-surface hover:bg-surface-2"
-              }`}
-            >
-              {formatTime(new Date(s), locale, { suffix: true })}
-            </button>
-          ))}
+          {[true, false].map((morning) => {
+            const times = all.filter(({ s }) => minutesOfDay(new Date(s)) < 720 === morning);
+            return (
+              times.length > 0 && (
+                <div
+                  className="contents"
+                  key={String(morning)}
+                  role="group"
+                  aria-label={t(morning ? "morning" : "afternoon")}
+                >
+                  <span className="col-span-full text-sm text-muted">
+                    {t(morning ? "morning" : "afternoon")}
+                  </span>
+                  {times.map(({ s, taken }) => (
+                    <button
+                      key={s}
+                      type="button"
+                      role="option"
+                      aria-selected={s === value}
+                      disabled={taken}
+                      onClick={() => onPick(s)}
+                      className={`num min-h-11 rounded-button border px-2 py-2 text-[16px] ${
+                        taken
+                          ? "cursor-not-allowed border-line text-faint line-through"
+                          : s === value
+                            ? "border-brand bg-brand text-white"
+                            : "border-line-strong bg-surface hover:bg-surface-2"
+                      }`}
+                    >
+                      {formatTime(new Date(s), locale, { suffix: true })}
+                    </button>
+                  ))}
+                </div>
+              )
+            );
+          })}
         </div>
       )}
     </div>

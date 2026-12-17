@@ -159,35 +159,38 @@ export async function ReportsView({ rows, months, mrrFils, usage, locale, now }:
         </Card>
       </div>
 
-      <Card title={t("usageTitle")} className="mt-4" bodyClassName="grid gap-6 p-5 md:grid-cols-2">
-        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 text-[15px]">
-          <dt className="text-muted">{t("appointments")}</dt>
-          <dd className="num">{n(totals.appointments)}</dd>
-          <dt className="text-muted">{t("online")}</dt>
-          <dd className="num">{n(totals.online)}</dd>
-          <dt className="text-muted">{t("reminders")}</dt>
-          <dd className="num">{n(totals.reminders)}</dd>
-          <dt className="text-muted">{t("newPatients")}</dt>
-          <dd className="num">{n(totals.newPatients)}</dd>
-          <dt className="text-muted">{t("storage")}</dt>
-          <dd className="num">
-            {t("gb", {
-              n: formatNumber(
-                Math.round((live.reduce((s, r) => s + r.storageBytes, 0) / 1024 ** 3) * 10) / 10,
-                locale,
-              ),
-            })}
-          </dd>
-        </dl>
-        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 text-[15px]">
-          {byPlan.map((p) => (
-            <div key={p.plan} className="contents">
-              <dt className="text-muted">{tp(p.plan)}</dt>
-              <dd className="num">{n(p.n)}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
+      <details className="mt-4 rounded-card border border-line bg-surface p-5">
+        <summary className="cursor-pointer font-semibold">{t("usageTitle")}</summary>
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 text-[15px]">
+            <dt className="text-muted">{t("appointments")}</dt>
+            <dd className="num">{n(totals.appointments)}</dd>
+            <dt className="text-muted">{t("online")}</dt>
+            <dd className="num">{n(totals.online)}</dd>
+            <dt className="text-muted">{t("reminders")}</dt>
+            <dd className="num">{n(totals.reminders)}</dd>
+            <dt className="text-muted">{t("newPatients")}</dt>
+            <dd className="num">{n(totals.newPatients)}</dd>
+            <dt className="text-muted">{t("storage")}</dt>
+            <dd className="num">
+              {t("gb", {
+                n: formatNumber(
+                  Math.round((live.reduce((s, r) => s + r.storageBytes, 0) / 1024 ** 3) * 10) / 10,
+                  locale,
+                ),
+              })}
+            </dd>
+          </dl>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-3 text-[15px]">
+            {byPlan.map((p) => (
+              <div key={p.plan} className="contents">
+                <dt className="text-muted">{tp(p.plan)}</dt>
+                <dd className="num">{n(p.n)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </details>
     </Page>
   );
 }

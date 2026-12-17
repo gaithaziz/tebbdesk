@@ -22,6 +22,7 @@ const field = "rounded-button border border-line-strong px-3 py-2.5 text-start f
 
 /** What the staff can do with one appointment: see it, move it, cancel it, mark it a no-show. */
 export function AppointmentDetails({
+  proposal,
   appt,
   rooms = [],
   practitioners,
@@ -29,6 +30,7 @@ export function AppointmentDetails({
   canConfirm,
   onClose,
 }: {
+  proposal?: { startsAt: Date; practitionerId: string };
   appt: AppointmentView;
   rooms?: { id: string; name: string }[];
   practitioners: { memberId: string; name: string }[];
@@ -41,13 +43,13 @@ export function AppointmentDetails({
   const t = useTranslations("Appointments");
   const locale = useLocale() as Locale;
   const router = useRouter();
-  const [mode, setMode] = useState<"view" | "move" | "cancel" | "leave">("view");
-  const [date, setDate] = useState(dateKeyOf(appt.startsAt));
-  const initial = minutesOfDay(appt.startsAt);
+  const [mode, setMode] = useState<"view" | "move" | "cancel" | "leave">(proposal ? "move" : "view");
+  const [date, setDate] = useState(dateKeyOf(proposal?.startsAt ?? appt.startsAt));
+  const initial = minutesOfDay(proposal?.startsAt ?? appt.startsAt);
   const [time, setTime] = useState(
     `${String(Math.floor(initial / 60)).padStart(2, "0")}:${String(initial % 60).padStart(2, "0")}`,
   );
-  const [doc, setDoc] = useState(appt.practitionerId);
+  const [doc, setDoc] = useState(proposal?.practitionerId ?? appt.practitionerId);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const root = useRef<HTMLDivElement>(null);
@@ -55,8 +57,9 @@ export function AppointmentDetails({
 
   const name = locale === "en" && appt.patient.nameEn ? appt.patient.nameEn : appt.patient.nameAr;
   const doctor = practitioners.find((p) => p.memberId === appt.practitionerId)?.name ?? "";
-  const movable = canManage && canMove(appt.status);
+  const movable = !appt.pendingApproval && canManage && canMove(appt.status);
   const noShowAllowed =
+    !appt.pendingApproval &&
     canManage &&
     (appt.status === "booked" || appt.status === "confirmed") &&
     appt.startsAt.getTime() <= openedAt;
@@ -115,7 +118,7 @@ export function AppointmentDetails({
         role="dialog"
         aria-modal="true"
         aria-labelledby="appt-title"
-        className="w-full max-w-sm rounded-dialog border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,.18)]"
+        className="max-h-[90dvh] overflow-y-auto w-full max-w-sm rounded-dialog border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,.18)]"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
@@ -151,7 +154,7 @@ export function AppointmentDetails({
           <p>
             <span className="text-muted">{t("statusLabel")}: </span>
             <span className={appt.status === "no_show" ? "text-red-text-2" : ""}>
-              {t(`status.${appt.status}`)}
+              {appt.pendingApproval ? t("pendingApproval") : t(`status.${appt.status}`)}
             </span>
           </p>
           {appt.seriesPosition && (
@@ -178,7 +181,10 @@ export function AppointmentDetails({
                     type="date"
                     dir="ltr"
                     value={date}
-                    onChange={(e) => setDate(e.target.value)}
+                    onChange={(e) => {
+                      setWarning(null);
+                      setDate(e.target.value);
+                    }}
                     className={`${field} num`}
                   />
                 </label>
@@ -188,7 +194,10 @@ export function AppointmentDetails({
                     type="time"
                     dir="ltr"
                     value={time}
-                    onChange={(e) => setTime(e.target.value)}
+                    onChange={(e) => {
+                      setWarning(null);
+                      setTime(e.target.value);
+                    }}
                     className={`${field} num`}
                   />
                 </label>
@@ -196,7 +205,14 @@ export function AppointmentDetails({
               {practitioners.length > 1 && (
                 <label className="flex flex-col gap-1">
                   <span className="text-[13px] text-muted">{t("new.practitioner")}</span>
-                  <select value={doc} onChange={(e) => setDoc(e.target.value)} className={field}>
+                  <select
+                    value={doc}
+                    onChange={(e) => {
+                      setWarning(null);
+                      setDoc(e.target.value);
+                    }}
+                    className={field}
+                  >
                     {practitioners.map((p) => (
                       <option key={p.memberId} value={p.memberId}>
                         {p.name}
@@ -348,7 +364,7 @@ export function AppointmentDetails({
                   {t("cancelAppt.button")}
                 </button>
               )}
-              {canConfirm && appt.status === "booked" && (
+              {!appt.pendingApproval && canConfirm && appt.status === "booked" && (
                 <button
                   type="button"
                   disabled={pending}

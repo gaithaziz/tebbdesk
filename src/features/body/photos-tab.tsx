@@ -25,6 +25,7 @@ export async function PhotosTab({
   pack: string;
   locale: Locale;
 }) {
+  const history = (await getTranslations("Clinical"))("photoHistory");
   const t = await getTranslations("Body");
   const groups = new Map<string, PhotoRow[]>();
   for (const p of photos) groups.set(p.region ?? "other", [...(groups.get(p.region ?? "other") ?? []), p]);
@@ -60,19 +61,22 @@ export async function PhotosTab({
                 ))}
               </div>
             )}
-            <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-              {rows.map((p) => (
-                <li key={p.id} className="flex flex-col gap-1">
-                  <SignedImage
-                    fileId={p.id}
-                    alt={`${name(region)} ${formatDate(p.uploadedAt, locale)}`}
-                    className="aspect-square w-full rounded-control object-cover"
-                  />
-                  <span className="num text-[12px] text-muted">{formatDate(p.uploadedAt, locale)}</span>
-                  {removable.includes(p.id) && <RemoveEntryButton kind="file" id={p.id} />}
-                </li>
-              ))}
-            </ul>
+            <details open={rows.length === 1}>
+              <summary className="cursor-pointer py-2">{history}</summary>{" "}
+              <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                {rows.map((p) => (
+                  <li key={p.id} className="flex flex-col gap-1">
+                    <SignedImage
+                      fileId={p.id}
+                      alt={`${name(region)} ${formatDate(p.uploadedAt, locale)}`}
+                      className="aspect-square w-full rounded-control object-cover"
+                    />
+                    <span className="num text-[12px] text-muted">{formatDate(p.uploadedAt, locale)}</span>
+                    {removable.includes(p.id) && <RemoveEntryButton kind="file" id={p.id} />}
+                  </li>
+                ))}
+              </ul>
+            </details>
           </div>
         );
       })}

@@ -57,6 +57,7 @@ export function ScheduleEditor({
   const [until, setUntil] = useState(addDays(firstDate, 27));
   const [visits, setVisits] = useState<Visit[] | null>(null);
   const [skip, setSkip] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const days: ScheduleDay[] = Object.entries(times).flatMap(([day, time]) =>
@@ -94,6 +95,7 @@ export function ScheduleEditor({
   }, [rule, start]);
 
   const count = visits ? visits.filter((v) => !skip.includes(dateKeyOf(new Date(v.startsAt)))).length : 0;
+  const needsReview = (v: Visit) => Boolean(v.problem) || skip.includes(dateKeyOf(new Date(v.startsAt)));
   const value = JSON.stringify({ days, end, skip, count });
   useEffect(() => {
     onChange(visits ? (JSON.parse(value) as ScheduleValue) : null);
@@ -223,35 +225,48 @@ export function ScheduleEditor({
           <>
             <p className="text-[13px] text-muted">
               {t("count", { n: formatNumber(count, locale), total: formatNumber(visits.length, locale) })} ·{" "}
+              {t("reviewCount", { n: formatNumber(visits.filter(needsReview).length, locale) })} ·{" "}
               {t("untickHint")}
             </p>
-            <ul className="flex flex-col rounded-control border border-line">
-              {visits.map((v) => {
-                const at = new Date(v.startsAt);
-                const key = dateKeyOf(at);
-                return (
-                  <li key={v.startsAt} className="border-b border-line last:border-b-0">
-                    <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                      <input
-                        type="checkbox"
-                        checked={!skip.includes(key)}
-                        onChange={(e) =>
-                          setSkip((s) => (e.target.checked ? s.filter((k) => k !== key) : [...s, key]))
-                        }
-                        className="size-4"
-                      />
-                      <span className="num flex-1 whitespace-nowrap">
-                        {formatDate(at, locale, { weekday: true })} · {formatTime(at, locale)}
-                      </span>
-                      {v.problem && (
-                        <span className="rounded-chip bg-amber-bg px-2 py-0.5 text-[12px] text-amber-text">
-                          {problemText(v)}
+            {visits.some((v) => !needsReview(v)) && (
+              <button
+                type="button"
+                className="self-start py-2 text-brand underline"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {t("validDates")}
+              </button>
+            )}
+            <ul className="flex flex-col rounded-control border border-line empty:hidden">
+              {visits
+                .filter((v) => expanded || needsReview(v))
+                .map((v) => {
+                  const at = new Date(v.startsAt);
+                  const key = dateKeyOf(at);
+                  return (
+                    <li key={v.startsAt} className="border-b border-line last:border-b-0">
+                      <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={!skip.includes(key)}
+                          onChange={(e) =>
+                            setSkip((s) => (e.target.checked ? s.filter((k) => k !== key) : [...s, key]))
+                          }
+                          className="size-4"
+                        />
+                        <span className="num flex-1 whitespace-nowrap">
+                          {formatDate(at, locale, { weekday: true })} · {formatTime(at, locale)}
                         </span>
-                      )}
-                    </label>
-                  </li>
-                );
-              })}
+                        {v.problem && (
+                          <span className="rounded-chip bg-amber-bg px-2 py-0.5 text-[12px] text-amber-text">
+                            {problemText(v)}
+                          </span>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })}
             </ul>
           </>
         )}

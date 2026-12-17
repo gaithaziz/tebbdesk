@@ -6,7 +6,7 @@ import { BranchEditForm, NewBranchForm } from "@/features/branches/branch-forms"
 import { listBranches } from "@/features/branches/service";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { SALES_WHATSAPP } from "@/features/subscription/catalog";
-import { formatNumber } from "@/lib/format";
+import { formatPhone, formatNumber } from "@/lib/format";
 import { withTenant } from "@/server/db";
 import { can } from "@/server/permissions/can";
 
@@ -59,7 +59,15 @@ export default function BranchesPage() {
                     aside={b.id === currentId ? <span className="text-muted">{t("inUse")}</span> : undefined}
                     bodyClassName="p-5"
                   >
-                    <BranchEditForm branch={b} canArchive={rows.length > 1} />
+                    <p className="wrap-anywhere">
+                      {b.address} {b.phone && <bdi dir="ltr">{formatPhone(b.phone)}</bdi>}
+                    </p>
+                    {can(ctx.member, "settings.manage", { mode: "write" }) && (
+                      <details>
+                        <summary className="cursor-pointer py-2 text-brand">{t("editBranch")}</summary>
+                        <BranchEditForm branch={b} canArchive={rows.length > 1} />
+                      </details>
+                    )}
                   </Card>
                 ))}
                 <Card title={t("new")} bodyClassName="p-5">

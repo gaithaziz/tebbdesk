@@ -303,6 +303,24 @@ describe.skipIf(!appUrl || !ownerUrl)("finance (real Postgres)", () => {
     expect(m.days.reduce((s, w) => s + w.expensesFils, 0)).toBe(600_000);
   });
 
+  it("bounds collections, expenses, own visits and CSV to inclusive Amman dates", async () => {
+    const period = { start: "2030-01-31", end: "2030-02-05" };
+    const m = await as(clinicA, (tx) => financeMonth(tx, actor("acc"), "2030-02", NOW, period));
+    expect(m.days).toHaveLength(6);
+    expect(m.days.at(-1)).toMatchObject({ date: period.end, incomeFils: 20000 });
+    expect(m.incomeFils).toBe(20000);
+    expect(m.expensesFils).toBe(600000);
+    const own = await as(clinicA, (tx) => ownIncome(tx, actor("d1"), "2030-02", period));
+    expect(own.visits).toBe(1);
+    const csv = await as(clinicA, (tx) => exportMonthCsv(tx, actor("acc"), "2030-02", period));
+    expect(csv).toContain("2030-02-05,income");
+    expect(csv).not.toContain("2030-02-07");
+    const long = await as(clinicA, (tx) =>
+      financeMonth(tx, actor("acc"), "2030-03", NOW, { start: "2029-12-01", end: "2030-03-01" }),
+    );
+    expect(long.series.find((p) => p.month === "2030-02")?.incomeFils).toBe(70000);
+  });
+
   it("keeps finance away from reception and doctors", async () => {
     for (const k of ["rec", "d1"] as const) {
       await expect(as(clinicA, (tx) => financeMonth(tx, actor(k), "2030-02", NOW))).rejects.toBeInstanceOf(

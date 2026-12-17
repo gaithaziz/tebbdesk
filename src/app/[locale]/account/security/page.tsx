@@ -65,13 +65,7 @@ async function Security() {
         <StaffShell ctx={ctx} locale={locale}>
           <main className="mx-auto w-full max-w-md px-6 py-10">
             <h1 className="text-[20px] font-semibold">{t("title")}</h1>
-            <section aria-labelledby="password-title" className="mb-8 mt-5 border-b border-line pb-8">
-              <h2 id="password-title" className="text-[17px] font-semibold">
-                {tAccount("password.title")}
-              </h2>
-              <p className="mb-5 mt-1 text-[15px] text-muted">{tAccount("password.body")}</p>
-              <ChangePasswordSettings />
-            </section>
+
             <h2 className="text-[17px] font-semibold">{tAccount("twoStep.title")}</h2>
             {ctx.user.twoFactorEnabled ? (
               <p className="mt-3 rounded-card border border-line px-4 py-3">
@@ -81,9 +75,23 @@ async function Security() {
             ) : (
               <>
                 <p className="mb-6 mt-1 text-muted">{t("optionalBody")}</p>
-                <TwoFactorSetup />
+                <details name="security">
+                  <summary className="cursor-pointer">{t("setupOptional")}</summary>
+                  <TwoFactorSetup />
+                </details>
               </>
             )}
+            <details
+              name="security"
+              aria-labelledby="password-title"
+              className="mb-8 mt-5 border-b border-line pb-8"
+            >
+              <summary id="password-title" className="cursor-pointer text-[17px] font-semibold">
+                {tAccount("password.title")}
+              </summary>
+              <p className="mb-5 mt-1 text-[15px] text-muted">{tAccount("password.body")}</p>
+              <ChangePasswordSettings />
+            </details>
           </main>
         </StaffShell>
       );

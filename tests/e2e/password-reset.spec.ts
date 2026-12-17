@@ -15,6 +15,8 @@ test("forgot password answers the same for any email, and a dead link says so", 
   await page.getByLabel(msg(locale, "Auth.forgot.email")).fill("nobody-e2e@example.test");
   await page.getByRole("button", { name: msg(locale, "Auth.forgot.submit") }).click();
   await expect(page.getByText(msg(locale, "Auth.forgot.sent"))).toBeVisible();
+  await page.getByRole("button", { name: msg(locale, "Auth.forgot.retry") }).click();
+  await expect(page.getByLabel(msg(locale, "Auth.forgot.email"))).toBeVisible();
 
   // A link that was never issued (or has expired) opens no form.
   await page.goto(url(locale, "/set-password/" + "x".repeat(43)));

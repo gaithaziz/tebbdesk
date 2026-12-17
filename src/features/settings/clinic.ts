@@ -1,3 +1,4 @@
+import { currentBranch } from "@/server/branch";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/audit";
@@ -9,7 +10,7 @@ import { normalizePhone } from "@/lib/format";
 import { isHexColor } from "@/lib/brand";
 import type { Actor } from "./service";
 
-/** Clinic identity, first branch details, online-booking switch and the setup checklist (M1.5). Owner only. */
+/** Clinic identity, first branch details, online-booking status and the setup checklist (M1.5). Owner only. */
 
 function assertOwner(actor: Actor, mode: "read" | "write") {
   if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode })) throw new ForbiddenError();
@@ -32,7 +33,6 @@ export const identitySchema = z.object({
     .max(30)
     .nullish()
     .refine((v) => !v || normalizePhone(v) !== null, "invalid_phone"),
-  bookingEnabled: z.boolean(),
 });
 export type IdentityInput = z.output<typeof identitySchema>;
 
@@ -62,18 +62,10 @@ export async function getIdentity(tx: Tx, actor: Actor) {
 
 export async function saveIdentity(tx: Tx, actor: Actor, input: IdentityInput) {
   assertOwner(actor, "write");
-  const [clinic] = await tx
-    .select({ settings: clinics.settings })
-    .from(clinics)
-    .where(eq(clinics.id, actor.clinicId));
-  const settings = {
-    ...clinic.settings,
-    booking: { ...(clinic.settings.booking as object | undefined), enabled: input.bookingEnabled },
-  };
   // Store the colour as picked; the contrast-safe version is derived wherever it is shown.
   await tx
     .update(clinics)
-    .set({ nameAr: input.nameAr, nameEn: input.nameEn || null, brandColor: input.brandColor, settings })
+    .set({ nameAr: input.nameAr, nameEn: input.nameEn || null, brandColor: input.brandColor })
     .where(eq(clinics.id, actor.clinicId));
   const [branch] = await tx
     .select({ id: branches.id })
@@ -123,15 +115,24 @@ export type SetupStep = {
 export async function setupProgress(
   tx: Tx,
   actor: Actor,
-): Promise<{ steps: SetupStep[]; dismissed: boolean }> {
+): Promise<{ steps: SetupStep[]; dismissed: boolean; hasPractitioner: boolean; coreDone: number }> {
   assertOwner(actor, "read");
   const id = await getIdentity(tx, actor);
-  const [branch] = await tx
-    .select({ hours: branches.workingHours })
-    .from(branches)
-    .where(and(eq(branches.clinicId, actor.clinicId), isNull(branches.deletedAt)))
-    .limit(1);
-  const [svc] = await tx.select({ n: count() }).from(services).where(eq(services.clinicId, actor.clinicId));
+  const branch = await currentBranch(tx);
+  const [practitioners] = await tx
+    .select({ n: count() })
+    .from(members)
+    .where(
+      and(
+        eq(members.clinicId, actor.clinicId),
+        eq(members.status, "active"),
+        eq(members.isPractitioner, true),
+      ),
+    );
+  const [svc] = await tx
+    .select({ n: count() })
+    .from(services)
+    .where(and(eq(services.clinicId, actor.clinicId), eq(services.active, true)));
   const [team] = await tx
     .select({ n: count() })
     .from(members)
@@ -144,12 +145,17 @@ export async function setupProgress(
     },
     {
       key: "hours",
-      done: Object.values(branch?.hours ?? {}).some((r) => r.length > 0),
+      done: Object.values(branch?.workingHours ?? {}).some((r) => r.length > 0),
       href: "/settings/hours",
     },
     { key: "services", done: Number(svc?.n ?? 0) > 0, href: "/settings/services" },
     { key: "team", done: Number(team?.n ?? 0) > 1, href: "/settings/team" },
     { key: "booking", done: id.bookingEnabled, href: "/settings/booking" },
   ];
-  return { steps, dismissed: id.setupDismissed };
+  return {
+    steps,
+    hasPractitioner: practitioners.n > 0,
+    coreDone: steps.slice(0, 3).filter((s) => s.done).length,
+    dismissed: id.setupDismissed,
+  };
 }

@@ -17,11 +17,13 @@ export function useFolderName() {
 }
 
 function Row({
+  reorder = false,
   folder,
   first,
   last,
   onError,
 }: {
+  reorder?: boolean;
   folder: Folder;
   first: boolean;
   last: boolean;
@@ -39,10 +41,11 @@ function Row({
       if (res.ok) router.refresh();
       else onError(res.error === "last_folder" ? "lastFolder" : "invalid");
     });
+  const [editing, setEditing] = useState(false);
   const changed = name.trim() !== shown;
   return (
     <li className="flex flex-wrap items-center gap-2 py-2">
-      {!folder.hidden && (
+      {reorder && !folder.hidden && (
         <span className="flex">
           <button
             type="button"
@@ -64,14 +67,30 @@ function Row({
           </button>
         </span>
       )}
-      <input
-        aria-label={t("name")}
-        maxLength={40}
-        value={name}
-        disabled={folder.hidden}
-        onChange={(e) => setName(e.target.value)}
-        className={`${field} min-w-0 flex-1 disabled:bg-surface-2 disabled:text-muted`}
-      />
+      {!editing ? (
+        <span className="flex-1">{shown}</span>
+      ) : (
+        <input
+          aria-label={t("name")}
+          maxLength={40}
+          value={name}
+          disabled={folder.hidden}
+          onChange={(e) => setName(e.target.value)}
+          className={`${field} min-w-0 flex-1 disabled:bg-surface-2 disabled:text-muted`}
+        />
+      )}
+      {!folder.hidden && (
+        <button
+          type="button"
+          className={quiet}
+          onClick={() => {
+            setEditing(!editing);
+            setName(shown);
+          }}
+        >
+          {editing ? t("done") : t("rename")}
+        </button>
+      )}{" "}
       {changed && !folder.hidden && (
         <button
           type="button"
@@ -82,14 +101,16 @@ function Row({
           {t("save")}
         </button>
       )}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => run(() => setFolderHiddenAction({ id: folder.id, hidden: !folder.hidden }))}
-        className={quiet}
-      >
-        {folder.hidden ? t("show") : t("hide")}
-      </button>
+      {(folder.hidden || editing) && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => run(() => setFolderHiddenAction({ id: folder.id, hidden: !folder.hidden }))}
+          className={quiet}
+        >
+          {folder.hidden ? t("show") : t("hide")}
+        </button>
+      )}
     </li>
   );
 }
@@ -101,18 +122,28 @@ export function FolderSettings({ folders }: { folders: Folder[] }) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [reorder, setReorder] = useState(false);
   const shown = folders.filter((f) => !f.hidden);
   const hidden = folders.filter((f) => f.hidden);
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="folders-shown">
         <h2 id="folders-shown" className="mb-1 text-[16px] font-semibold">
-          {t("shown")}
+          {t("shown")}{" "}
+          <button
+            type="button"
+            className="ms-3 text-brand underline"
+            aria-pressed={reorder}
+            onClick={() => setReorder(!reorder)}
+          >
+            {reorder ? t("done") : t("reorder")}
+          </button>
         </h2>
         <ul className="divide-y divide-line-soft">
           {shown.map((f, i) => (
             <Row
               key={`${f.id}:${f.name}:${i}`}
+              reorder={reorder}
               folder={f}
               first={i === 0}
               last={i === shown.length - 1}

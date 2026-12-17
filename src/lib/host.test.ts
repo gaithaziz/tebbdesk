@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidClinicSlug, parseHost } from "./host";
+import { clinicSlugFromInput, isValidClinicSlug, parseHost } from "./host";
 
 describe("parseHost", () => {
   const base = "tebbdesk.com";
@@ -50,4 +50,17 @@ describe("clinicOrigin", () => {
     expect(clinicOrigin("smile", "tebbdesk.com")).toBe("https://smile.tebbdesk.com");
     expect(clinicOrigin("al-shifa", "Staging.Tebbdesk.Com")).toBe("https://al-shifa.staging.tebbdesk.com");
   });
+});
+
+it("only accepts clinic addresses on the configured domain", () => {
+  for (const input of ["smile", "smile.localhost:3000", "https://Smile.localhost:3000/en/login"])
+    expect(clinicSlugFromInput(input, "localhost:3000")).toBe("smile");
+  for (const input of [
+    "admin",
+    "smile.localhost:3001",
+    "https://x@smile.localhost:3000",
+    "smile.localhost:3000.evil",
+    "javascript:alert(1)",
+  ])
+    expect(clinicSlugFromInput(input, "localhost:3000")).toBeNull();
 });

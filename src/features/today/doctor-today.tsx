@@ -1,3 +1,4 @@
+import { DaySummary } from "./day-summary";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
@@ -58,7 +59,10 @@ export async function DoctorToday({
         ? t("doctor.waitingForYou")
         : t("doctor.next");
   const waitingRest = columns.waiting.filter((a) => a.id !== focus?.id);
-  const day = [...appointments].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const earlier = appointments.filter((a) => a.status === "completed" || a.status === "no_show");
+  const day = appointments
+    .filter((a) => !earlier.includes(a) && a !== focus && !waitingRest.includes(a))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const wait = (a: AppointmentView) => {
     const minutes = waitingMinutes(a.arrivedAt, now);
     return (
@@ -68,18 +72,49 @@ export async function DoctorToday({
     );
   };
 
+  const renderList = (day: AppointmentView[]) => (
+    <ul className="divide-y divide-line-soft">
+      {day.map((a) => {
+        const over = a.status === "completed" || a.status === "no_show";
+        return (
+          <li key={a.id}>
+            <Link
+              href={`/patients/${a.patient.id}`}
+              className={`grid min-h-14 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-2.5 hover:bg-surface-3 ${a.id === focus?.id ? "bg-surface-2" : ""}`}
+            >
+              <span className={`num text-[15px] ${over ? "text-muted" : "font-medium"}`}>
+                {formatTime(a.startsAt, locale)}
+              </span>
+              <span className="min-w-0">
+                <span className={`block truncate text-[15px] ${over ? "text-muted" : "font-medium"}`}>
+                  {name(a)}
+                </span>
+                <span className="block truncate text-[13px] text-muted">{service(a)}</span>
+              </span>
+              <span
+                className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : a.status === "in_session" ? "font-medium text-brand" : "text-muted"}`}
+              >
+                {ta(`status.${a.status}`)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <Page>
       <AutoRefresh />
       <PageHeader
         title={t("doctor.title")}
-        meta={`${formatDate(now, locale, { weekday: true })} · ${t("doctor.progress", { done: n(counts.done), total: n(counts.total) })}`}
+        meta={formatDate(now, locale, { weekday: true })}
         actions={
           canFlow ? (
             <WalkIn className="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2" />
           ) : undefined
         }
       />
+      <DaySummary counts={counts} locale={locale} />
       {approvals && <div className="mb-4">{approvals}</div>}
 
       <div className="grid items-start gap-4 lg:grid-cols-12">
@@ -166,38 +201,19 @@ export async function DoctorToday({
           ) : (
             <Card label={t("doctor.day")}>
               {day.length === 0 ? (
-                <p className="px-5 py-6 text-[14px] text-muted">{t("emptyTitle")}</p>
+                focus || earlier.length ? null : (
+                  <p className="px-5 py-6 text-[14px] text-muted">{t("emptyTitle")}</p>
+                )
               ) : (
-                <ul className="divide-y divide-line-soft">
-                  {day.map((a) => {
-                    const over = a.status === "completed" || a.status === "no_show";
-                    return (
-                      <li key={a.id}>
-                        <Link
-                          href={`/patients/${a.patient.id}`}
-                          className={`grid min-h-14 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-2.5 hover:bg-surface-3 ${a.id === focus?.id ? "bg-surface-2" : ""}`}
-                        >
-                          <span className={`num text-[15px] ${over ? "text-muted" : "font-medium"}`}>
-                            {formatTime(a.startsAt, locale)}
-                          </span>
-                          <span className="min-w-0">
-                            <span
-                              className={`block truncate text-[15px] ${over ? "text-muted" : "font-medium"}`}
-                            >
-                              {name(a)}
-                            </span>
-                            <span className="block truncate text-[13px] text-muted">{service(a)}</span>
-                          </span>
-                          <span
-                            className={`text-[13px] ${a.status === "no_show" ? "text-red-text-2" : a.status === "in_session" ? "font-medium text-brand" : "text-muted"}`}
-                          >
-                            {ta(`status.${a.status}`)}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                renderList(day)
+              )}
+              {earlier.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer p-4">
+                    {t("earlierToday")} ({n(earlier.length)})
+                  </summary>
+                  {renderList(earlier)}
+                </details>
               )}
             </Card>
           )}

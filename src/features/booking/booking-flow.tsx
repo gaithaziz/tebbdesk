@@ -27,12 +27,16 @@ export function BookingFlow({
   services,
   doctors,
   turnstileSiteKey,
+  branchName,
+  approval,
   branchId = null,
 }: {
   services: FlowService[];
   doctors: FlowDoctor[];
   turnstileSiteKey: string | null;
   /** Set when the clinic has more than one branch (phase 6): sent with every booking call. */
+  branchName?: string;
+  approval: boolean;
   branchId?: string | null;
 }) {
   const t = useTranslations("Book");
@@ -44,7 +48,8 @@ export function BookingFlow({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
-  const [whatsapp, setWhatsapp] = useState(true);
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [editingService, setEditingService] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,31 +111,44 @@ export function BookingFlow({
             {formatNumber(1, locale)}
           </span>
           {t("service")}
+          {service && services.length > 1 && !editingService && (
+            <button
+              type="button"
+              className="ms-auto text-brand underline"
+              onClick={() => setEditingService(true)}
+            >
+              {t("changeService")}
+            </button>
+          )}
         </h2>
         <ul className="divide-y divide-line-soft overflow-hidden rounded-control border border-line-strong">
-          {services.map((s) => (
-            <li key={s.id}>
-              <button
-                type="button"
-                aria-pressed={s.id === serviceId}
-                onClick={() => {
-                  setServiceId(s.id);
-                  setStart(null);
-                }}
-                className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
-              >
-                <span className="min-w-0 flex-1 text-[16px] font-medium">{label(s)}</span>
-                <span className="num shrink-0 text-[14px] text-muted">
-                  {t("minutes", { n: formatNumber(s.durationMin, locale) })}
-                </span>
-                {s.priceFils !== null && (
-                  <span className="num w-16 shrink-0 text-end text-[15px]">
-                    {formatMoney(s.priceFils, locale)}
+          {services
+            .filter((s) => !service || editingService || service.id === s.id)
+            .map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  aria-pressed={s.id === serviceId}
+                  onClick={() => {
+                    setEditingService(false);
+                    if (serviceId === s.id) return;
+                    setServiceId(s.id);
+                    setStart(null);
+                  }}
+                  className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
+                >
+                  <span className="min-w-0 flex-1 text-[16px] font-medium">{label(s)}</span>
+                  <span className="num shrink-0 text-[14px] text-muted">
+                    {t("minutes", { n: formatNumber(s.durationMin, locale) })}
                   </span>
-                )}
-              </button>
-            </li>
-          ))}
+                  {s.priceFils !== null && (
+                    <span className="num w-16 shrink-0 text-end text-[15px]">
+                      {formatMoney(s.priceFils, locale)}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
         </ul>
       </section>
 
@@ -168,11 +186,19 @@ export function BookingFlow({
             practitionerId={doctorId}
             branchId={branchId}
             value={start}
-            onPick={setStart}
+            onPick={(s) => {
+              setStart(s);
+              setError(null);
+            }}
           />
         </section>
       )}
 
+      {!start && error && (
+        <p role="alert" className="text-red-text">
+          {error}
+        </p>
+      )}
       {service && start && (
         <section className={card} aria-label={t("you")}>
           <h2 className="mb-3 flex items-center gap-2 text-[17px] font-semibold">
@@ -233,9 +259,12 @@ export function BookingFlow({
               </p>
             )}
             <p className="num text-[15px] text-muted">
-              {label(service)} · {formatDate(new Date(start), locale, { weekday: true })} ·{" "}
+              {branchName && branchName + " · "}
+              {label(service)} {service.priceFils !== null && formatMoney(service.priceFils, locale)} ·{" "}
+              {formatDate(new Date(start), locale, { weekday: true })} ·{" "}
               {formatTime(new Date(start), locale, { suffix: true })}
             </p>
+            {approval && <p>{t("requestHint")}</p>}
             <button
               type="submit"
               disabled={!ready || busy}

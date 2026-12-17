@@ -8,6 +8,7 @@ import { formatDate, formatNumber, formatPhone, formatTime } from "@/lib/format"
 import { decideBookingAction, verifyOnlinePatientAction } from "./actions";
 
 export type PendingDto = {
+  branchName: string;
   id: string;
   startsAt: string;
   patientId: string;
@@ -20,7 +21,9 @@ export type PendingDto = {
 };
 
 /** «حجوزات إلكترونية بانتظار الموافقة»: each can be approved or declined; new patients are flagged for verification. */
-export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
+export function PendingApprovals({ rows, canDecide }: { rows: PendingDto[]; canDecide: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? rows : rows.filter((r, i) => i === 0 || r.bookedName || r.newPatient);
   const t = useTranslations("Booking.approvals");
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -37,10 +40,11 @@ export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
   return (
     <section aria-label={t("title")} className="rounded-card border border-amber-fill/60 bg-amber-bg/40 p-5">
       <h2 className="mb-3 text-[17px] font-semibold">
-        {t("title")} <span className="num text-muted">({formatNumber(rows.length, locale)})</span>
+        {t("title")} · {t("allBranches")}{" "}
+        <span className="num text-muted">({formatNumber(rows.length, locale)})</span>
       </h2>
       <ul className="divide-y divide-line-soft">
-        {rows.map((r) => {
+        {visible.map((r) => {
           const at = new Date(r.startsAt);
           return (
             <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -55,7 +59,7 @@ export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
                   <span dir="ltr" className="num">
                     {formatPhone(r.patientPhone)}
                   </span>{" "}
-                  · {r.serviceNameAr} · {r.practitionerName}
+                  · {r.branchName} · {r.serviceNameAr} · {r.practitionerName}
                 </span>
                 {r.bookedName && (
                   <span className="mt-1 me-2 inline-block rounded-chip bg-surface px-2 py-0.5 text-[12px] text-amber-text">
@@ -68,28 +72,35 @@ export function PendingApprovals({ rows }: { rows: PendingDto[] }) {
                   </span>
                 )}
               </span>
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => decide(r.id, true)}
-                  className="rounded-button bg-brand px-4 py-1.5 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
-                >
-                  {t("approve")}
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => decide(r.id, false)}
-                  className="rounded-button border border-line-strong px-4 py-1.5 font-medium hover:bg-surface"
-                >
-                  {t("decline")}
-                </button>
-              </span>
+              {canDecide && (
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => decide(r.id, true)}
+                    className="rounded-button bg-brand px-4 py-1.5 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+                  >
+                    {t("approve")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => decide(r.id, false)}
+                    className="rounded-button border border-line-strong px-4 py-1.5 font-medium hover:bg-surface"
+                  >
+                    {t("decline")}
+                  </button>
+                </span>
+              )}
             </li>
           );
         })}
       </ul>
+      {visible.length < rows.length && (
+        <button type="button" className="py-2 underline" onClick={() => setExpanded(true)}>
+          {t("showAll")}
+        </button>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-[14px] text-red-text-2">
           {error}

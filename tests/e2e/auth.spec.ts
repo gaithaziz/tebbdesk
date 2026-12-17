@@ -42,3 +42,12 @@ test("reception signs in and sees only reception's menu", async ({ page }, info)
   await expect(nav.getByRole("link", { name: msg(locale, "Nav.finance") })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: msg(locale, "Nav.settings") })).toHaveCount(0);
 });
+
+test("direct finance and clinic settings routes deny reception", async ({ page }, info) => {
+  const locale = localeOf(info);
+  for (const path of ["/finance", "/settings/clinic"]) {
+    await page.goto(url(locale, path));
+    await expect(page.getByRole("heading", { name: msg(locale, "Access.noPermission.title") })).toBeVisible();
+    await expect(page.locator("main form")).toHaveCount(0);
+  }
+});

@@ -1,3 +1,5 @@
+import { parsePeriod } from "@/features/finance/period";
+import { dateKeyOf } from "@/lib/tz";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -14,12 +16,19 @@ export async function generateMetadata() {
 }
 
 /** Everyone who still owes, oldest first. Each name opens the patient, where the payment is collected. */
-export default function DebtsPage() {
+export default function DebtsPage({ searchParams }: PageProps<"/[locale]/finance/debts">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="finance" allowed={(ctx) => grantOf(ctx.member, "finance.view")?.level === "full"}>
         {async (ctx, locale) => {
           const t = await getTranslations("Finance");
+          const { month, from, to } = await searchParams;
+          const period = parsePeriod(from, to, dateKeyOf(new Date()));
+          const back = period
+            ? `/finance?from=${period.start}&to=${period.end}`
+            : typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+              ? `/finance?month=${month}`
+              : "/finance";
           const now = new Date();
           const actor = {
             clinicId: ctx.clinic.id,
@@ -33,7 +42,7 @@ export default function DebtsPage() {
           return (
             <Page narrow="lg">
               <PageHeader
-                back={{ href: "/finance", label: t("title") }}
+                back={{ href: back, label: t("title") }}
                 title={t("debtsList")}
                 meta={m(d.totalFils)}
               />

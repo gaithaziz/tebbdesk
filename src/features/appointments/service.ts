@@ -128,6 +128,7 @@ export async function getWorkingHours(tx: Tx, a: Actor): Promise<Hours> {
 }
 
 export type AppointmentView = {
+  pendingApproval: boolean;
   id: string;
   status: (typeof appointments.$inferSelect)["status"];
   startsAt: Date;
@@ -165,6 +166,7 @@ export async function listAppointments(
     .select({
       id: appointments.id,
       status: appointments.status,
+      pendingApproval: appointments.pendingApproval,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       practitionerId: appointments.practitionerId,
@@ -213,6 +215,7 @@ export async function listAppointments(
   return rows.map((r) => ({
     id: r.id,
     status: r.status,
+    pendingApproval: r.pendingApproval,
     startsAt: r.startsAt,
     endsAt: r.endsAt,
     practitionerId: r.practitionerId,
@@ -520,6 +523,7 @@ async function transition(
   const appt = await load(tx, id);
   if (!appt) return { ok: false, error: "not_found" };
   assertCanMoveCancel(a, appt.practitionerId);
+  if (appt.pendingApproval) return { ok: false, error: "invalid_state" };
   const next = nextStatus(appt.status, action);
   if (!next) return { ok: false, error: "invalid_state" };
   if (action === "no_show" && now < appt.startsAt) return { ok: false, error: "too_early" };
@@ -646,6 +650,7 @@ export async function flowAppointment(
   const appt = await load(tx, id);
   if (!appt) return { ok: false, error: "not_found" };
   assertCanBook(a, appt.practitionerId);
+  if (appt.pendingApproval) return { ok: false, error: "invalid_state" };
   const next = nextStatus(appt.status, action);
   if (!next) return { ok: false, error: "invalid_state" };
   await tx
@@ -764,6 +769,7 @@ export async function confirmAppointment(
   const appt = await load(tx, id);
   if (!appt) return { ok: false, error: "not_found" };
   assertCanBook(a, appt.practitionerId);
+  if (appt.pendingApproval) return { ok: false, error: "invalid_state" };
   const next = nextStatus(appt.status, "confirm");
   if (!next) return { ok: false, error: "invalid_state" };
   await tx.update(appointments).set({ status: next, confirmedAt: now }).where(eq(appointments.id, id));

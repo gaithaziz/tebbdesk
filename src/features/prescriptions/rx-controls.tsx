@@ -127,6 +127,20 @@ export function NewPrescription({
         <span className="text-[14px] font-medium">{t("note")}</span>
         <input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={input} />
       </label>
+      {items.some((i) => i.drug.trim()) && (
+        <section className="rounded-card bg-surface-2 p-3">
+          <h3 className="font-medium">{t("reviewItems")}</h3>
+          <ol className="list-inside list-decimal wrap-anywhere">
+            {items.map((item, i) => (
+              <li key={i}>
+                {[item.drug, item.dose, item.frequency, item.duration, item.instructions]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}

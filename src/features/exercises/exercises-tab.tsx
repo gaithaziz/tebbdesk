@@ -72,8 +72,10 @@ export async function ExercisesTab({
         ))}
       </ol>
       {stopped.length > 0 && (
-        <div className="print:hidden">
-          <h3 className="text-[14px] font-semibold text-muted">{t("stopped")}</h3>
+        <details className="print:hidden">
+          <summary className="cursor-pointer py-2">
+            {t("stopped")} ({formatNumber(stopped.length, locale)})
+          </summary>
           <ul className="mt-1 text-[14px] text-muted">
             {stopped.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-x-2">
@@ -88,7 +90,7 @@ export async function ExercisesTab({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
     </section>
   );

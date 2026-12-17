@@ -45,12 +45,6 @@ async function Account() {
           </section>
 
           <section className="mt-6 rounded-card border border-line bg-surface p-6">
-            <h2 className="text-[17px] font-semibold">{t("password.title")}</h2>
-            <p className="mb-5 mt-1 max-w-md text-[15px] text-muted">{t("password.body")}</p>
-            <ChangePasswordSettings />
-          </section>
-
-          <section className="mt-6 rounded-card border border-line bg-surface p-6">
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-[17px] font-semibold">{t("twoStep.title")}</h2>
               <span className="text-[14px] font-medium text-good-text">{t("twoStep.enabled")}</span>
@@ -63,6 +57,11 @@ async function Account() {
               {t("twoStep.manage")}
             </Link>
           </section>
+          <details className="mt-6 rounded-card border border-line bg-surface p-6">
+            <summary className="cursor-pointer text-[17px] font-semibold">{t("password.title")}</summary>
+            <p className="mb-5 mt-1 max-w-md text-[15px] text-muted">{t("password.body")}</p>
+            <ChangePasswordSettings />
+          </details>
         </main>
       )}
     </AdminGate>

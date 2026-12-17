@@ -108,7 +108,14 @@ export function PatientFormDialog({
       ...(creating ? { dataConsent: form.get("dataConsent") === "on" } : {}),
     };
     startTransition(async () => {
-      const res = creating ? await createPatientAction(payload) : await updatePatientAction(payload);
+      let res: ActionResult;
+      try {
+        res = creating ? await createPatientAction(payload) : await updatePatientAction(payload);
+      } catch {
+        setResult({ ok: false, error: "unknown" });
+        body.current?.scrollTo({ top: 0 });
+        return;
+      }
       setResult(res);
       if (!res.ok) body.current?.scrollTo({ top: 0 });
       if (res.ok) {
@@ -189,6 +196,15 @@ export function PatientFormDialog({
                   {duplicate.nameAr} · {t("fileNo")}{" "}
                   <span className="num">{formatFileNo(duplicate.fileNo, locale)}</span>
                 </p>
+                {(["allergies", "conditions", "medications"] as const).map(
+                  (key) =>
+                    duplicate.alerts[key].length > 0 && (
+                      <p key={key} className="break-words font-medium text-red-text">
+                        {t(key)} · {duplicate.alerts[key].join("، ")}
+                      </p>
+                    ),
+                )}
+                <p>{t(duplicate.whatsappOptIn ? "duplicate.optedIn" : "duplicate.notOptedIn")}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -201,7 +217,6 @@ export function PatientFormDialog({
                 </button>
               </div>
             )}
-
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-medium">{t("nameAr")} *</span>
@@ -213,16 +228,6 @@ export function PatientFormDialog({
                   required
                 />
                 {err("nameAr")}
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-medium">{t("nameEn")}</span>
-                <input
-                  name="nameEn"
-                  dir="ltr"
-                  defaultValue={patient?.nameEn ?? ""}
-                  autoComplete="off"
-                  className={input}
-                />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-medium">{t("phone")} *</span>
@@ -237,6 +242,24 @@ export function PatientFormDialog({
                   required
                 />
                 {err("phone")}
+              </label>
+              {creating && (
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" name="dataConsent" className="size-4" />
+                    <span>{t("consent")} *</span>
+                  </label>
+                  {err("dataConsent")}
+                </div>
+              )}
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="whatsappOptIn"
+                  defaultChecked={patient?.whatsappOptIn ?? false}
+                  className="size-4"
+                />
+                <span>{t("whatsappOptIn")}</span>
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-medium">{t("sex")}</span>
@@ -275,58 +298,6 @@ export function PatientFormDialog({
                 </label>
               )}
             </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-medium">{t("insurance")}</span>
-                <input
-                  name="insurance"
-                  maxLength={120}
-                  defaultValue={patient?.insurance ?? ""}
-                  autoComplete="off"
-                  className={input}
-                />
-              </label>
-            </div>
-
-            <fieldset className="grid gap-4 rounded-card border border-line p-4 sm:grid-cols-3">
-              <legend className="px-1 text-[14px] font-medium">{t("emergency")}</legend>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] text-muted">{t("emergencyName")}</span>
-                <input
-                  name="emergencyName"
-                  maxLength={120}
-                  defaultValue={patient?.emergency?.name ?? ""}
-                  autoComplete="off"
-                  className={input}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] text-muted">{t("emergencyPhone")}</span>
-                <input
-                  name="emergencyPhone"
-                  dir="ltr"
-                  inputMode="tel"
-                  defaultValue={patient?.emergency?.phone ?? ""}
-                  placeholder="0791 234 567"
-                  autoComplete="off"
-                  className={`${input} num`}
-                />
-                {err("emergencyPhone")}
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] text-muted">{t("emergencyRelation")}</span>
-                <input
-                  name="emergencyRelation"
-                  maxLength={40}
-                  defaultValue={patient?.emergency?.relation ?? ""}
-                  placeholder={t("emergencyRelationExample")}
-                  autoComplete="off"
-                  className={input}
-                />
-              </label>
-            </fieldset>
-
             <TagInput
               label={t("allergies")}
               value={allergies}
@@ -346,25 +317,80 @@ export function PatientFormDialog({
               removeLabel={t("remove")}
             />
             <p className="-mt-2 text-[13px] text-muted">{t("tagsHint")}</p>
-
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="whatsappOptIn"
-                defaultChecked={patient?.whatsappOptIn ?? true}
-                className="size-4"
-              />
-              <span>{t("whatsappOptIn")}</span>
-            </label>
-            {creating && (
-              <div className="flex flex-col gap-1">
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="dataConsent" className="size-4" />
-                  <span>{t("consent")} *</span>
+            <details
+              open={Boolean(
+                patient?.nameEn ||
+                patient?.insurance ||
+                patient?.emergency ||
+                fields.emergencyPhone ||
+                fields.insurance ||
+                fields.nameEn,
+              )}
+            >
+              <summary className="cursor-pointer py-3">{t("optionalProfile")}</summary>
+              <div className="grid gap-4">
+                {" "}
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[14px] font-medium">{t("nameEn")}</span>
+                  <input
+                    name="nameEn"
+                    dir="ltr"
+                    defaultValue={patient?.nameEn ?? ""}
+                    autoComplete="off"
+                    className={input}
+                  />
                 </label>
-                {err("dataConsent")}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[14px] font-medium">{t("insurance")}</span>
+                    <input
+                      name="insurance"
+                      maxLength={120}
+                      defaultValue={patient?.insurance ?? ""}
+                      autoComplete="off"
+                      className={input}
+                    />
+                  </label>
+                </div>
+                <fieldset className="grid gap-4 rounded-card border border-line p-4 sm:grid-cols-3">
+                  <legend className="px-1 text-[14px] font-medium">{t("emergency")}</legend>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[13px] text-muted">{t("emergencyName")}</span>
+                    <input
+                      name="emergencyName"
+                      maxLength={120}
+                      defaultValue={patient?.emergency?.name ?? ""}
+                      autoComplete="off"
+                      className={input}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[13px] text-muted">{t("emergencyPhone")}</span>
+                    <input
+                      name="emergencyPhone"
+                      dir="ltr"
+                      inputMode="tel"
+                      defaultValue={patient?.emergency?.phone ?? ""}
+                      placeholder="0791 234 567"
+                      autoComplete="off"
+                      className={`${input} num`}
+                    />
+                    {err("emergencyPhone")}
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[13px] text-muted">{t("emergencyRelation")}</span>
+                    <input
+                      name="emergencyRelation"
+                      maxLength={40}
+                      defaultValue={patient?.emergency?.relation ?? ""}
+                      placeholder={t("emergencyRelationExample")}
+                      autoComplete="off"
+                      className={input}
+                    />
+                  </label>
+                </fieldset>
               </div>
-            )}
+            </details>{" "}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-line bg-surface-3 px-6 py-3.5">

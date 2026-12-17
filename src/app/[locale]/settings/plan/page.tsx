@@ -49,15 +49,19 @@ export default function PlanPage() {
                   </Card>
                 </div>
               </div>
-              <h2 className="mb-3 mt-10 text-[17px] font-semibold">{t("compare")}</h2>
-              <p className="mb-4 max-w-2xl text-[15px] text-muted">{t("everyPlan")}</p>
-              <div className="grid gap-4 md:grid-cols-2">
-                {others.map((p) => (
-                  <Card key={p} bodyClassName="p-5">
-                    <PlanCard plan={p} />
-                  </Card>
-                ))}
-              </div>
+              <details>
+                <summary className="mb-3 mt-10 cursor-pointer text-[17px] font-semibold">
+                  {t("compare")}
+                </summary>
+                <p className="mb-4 max-w-2xl text-[15px] text-muted">{t("everyPlan")}</p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {others.map((p) => (
+                    <Card key={p} bodyClassName="p-5">
+                      <PlanCard plan={p} />
+                    </Card>
+                  ))}
+                </div>
+              </details>
             </Page>
           );
         }}

@@ -1,3 +1,4 @@
+import { fixtureDb } from "./fixture-db";
 import postgres from "postgres";
 import { expect, test, type Page } from "@playwright/test";
 import { financeChartsAndPlans } from "./finance-plans";
@@ -74,6 +75,7 @@ async function walkInAndPay(page: Page, locale: Locale) {
 }
 
 async function deleteFromReceipt(page: Page, locale: Locale, optionKey: "reopen" | "withBill") {
+  await page.getByText(msg(locale, "Receipt.actionsMenu"), { exact: true }).click();
   await page.getByRole("button", { name: msg(locale, "Billing.deleteReceipt.start") }).click();
   await page.getByRole("radio", { name: msg(locale, `Billing.deleteReceipt.${optionKey}`) }).check();
   await page.getByLabel(msg(locale, "Billing.deleteReceipt.reason")).fill("اختبار آلي");
@@ -88,6 +90,17 @@ test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone w
 }, info) => {
   const locale = localeOf(info);
   await signInAsOwner(page, locale);
+  await expect(
+    page.getByRole("button", { name: msg(locale, "Appointments.walkIn.button") }).first(),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phoneNav = page.getByRole("navigation", { name: msg(locale, "Shell.navLabel") });
+  await expect(phoneNav.getByRole("link")).toHaveCount(5);
+  await expect(phoneNav.getByRole("link", { name: msg(locale, "Nav.finance") })).toBeInViewport();
+  await page.getByRole("button", { name: msg(locale, "Shell.account"), exact: true }).click();
+  await expect(page.getByRole("link", { name: msg(locale, "Nav.settings") })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1366, height: 844 });
 
   // 1. Delete the receipt and reopen the bill: the patient owes the money again.
   await walkInAndPay(page, locale);
@@ -124,4 +137,68 @@ test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone w
 
   // 3. Same owner session: finance charts and mixed plans (see finance-plans.ts).
   await financeChartsAndPlans(page, locale);
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(url(locale, "/settings"));
+    await expect(
+      page.locator('section[id],section[aria-labelledby^="settings-"]').locator('li a[href*="/settings/"]'),
+    ).toHaveCount(12);
+    await page.getByRole("link", { name: msg(locale, "Settings.setup.start"), exact: true }).click();
+    await expect(page).toHaveURL(/settings\/setup/);
+    await page.goto(url(locale, "/settings/clinic"));
+    await expect(page.locator('a[href$="/settings/booking"]')).toBeVisible();
+    await expect(page.getByLabel(msg(locale, "Settings.clinic.bookingOn"))).toHaveCount(0);
+    await page.getByText(msg(locale, "Packs.changeSpecialty"), { exact: true }).click();
+    await page.locator("input[value=physio]").check();
+    await expect(page.getByText(msg(locale, "Packs.newServices"), { exact: false })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: msg(locale, "Clinical.tabs.exercises") }),
+    ).toBeVisible();
+    if (width === 390) {
+      await page.goto(url(locale, "/settings/services"));
+      await expect(
+        page.getByRole("button", { name: msg(locale, "Settings.services.deactivate") }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("button", { name: msg(locale, "Settings.services.edit"), exact: true })
+        .first()
+        .click();
+      await expect(
+        page.getByRole("dialog").getByRole("button", { name: msg(locale, "Settings.services.deactivate") }),
+      ).toBeVisible();
+    }
+    await page.goto(url(locale, "/settings/hours"));
+    await page.getByText(msg(locale, "Settings.hours.copyHours"), { exact: true }).click();
+    await expect(page.getByRole("button", { name: msg(locale, "Settings.hours.applyDays") })).toBeDisabled();
+  }
+
+  // Restore a removed synthetic lab request without changing any active clinical record.
+  const fixture = fixtureDb();
+  try {
+    const [removed] =
+      await fixture`insert into orders (id,clinic_id,patient_id,type,name,requested_by,deleted_at,deleted_by,delete_reason)
+ select gen_random_uuid(),p.clinic_id,p.id,'lab','Fixture restore',m.id,now(),m.id,'test' from patients p join members m on p.clinic_id=m.clinic_id and m.role='owner' where p.id=${id} returning id`;
+    await page.goto(url(locale, `/patients/${id}?tab=tests`));
+    const deleted = page
+      .locator("details")
+      .filter({
+        has: page.getByRole("button", { name: msg(locale, "Records.restore"), includeHidden: true }),
+      })
+      .first();
+    await deleted.locator("summary").first().click();
+    await deleted
+      .getByRole("button", { name: msg(locale, "Records.restore") })
+      .first()
+      .click();
+    await expect
+      .poll(
+        async () =>
+          (await fixture`select deleted_at is null as restored from orders where id=${removed.id}`)[0]
+            .restored,
+      )
+      .toBe(true);
+    await expect(page.getByText("Fixture restore", { exact: true })).toBeVisible();
+  } finally {
+    await fixture.end();
+  }
 });

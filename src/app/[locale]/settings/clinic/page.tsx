@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { PACK_KEYS, getPack } from "@/features/packs";
+import { getTemplate } from "@/features/forms/templates";
+import { listServices } from "@/features/settings/service";
 import { PackPicker } from "@/features/packs/pack-picker";
 import { ClinicForm } from "@/features/settings/clinic-form";
 import { getIdentity } from "@/features/settings/clinic";
@@ -19,7 +21,7 @@ export default function ClinicSettingsPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
-        {async (ctx) => {
+        {async (ctx, locale) => {
           const t = await getTranslations("Settings.clinic");
           const tp = await getTranslations("Packs");
           const actor = {
@@ -28,7 +30,28 @@ export default function ClinicSettingsPage() {
             memberId: ctx.member.id,
             role: ctx.member.role,
           };
-          const initial = await withTenant(ctx.clinic.id, (tx) => getIdentity(tx, actor));
+          const { initial, existing } = await withTenant(ctx.clinic.id, async (tx) => ({
+            initial: await getIdentity(tx, actor),
+            existing: new Set((await listServices(tx, actor)).map((service) => service.nameAr)),
+          }));
+          const previews = Object.fromEntries(
+            PACK_KEYS.map((key) => {
+              const pack = getPack(key);
+              return [
+                key,
+                {
+                  services: pack.services
+                    .filter((service) => !existing.has(service.nameAr))
+                    .map((service) => (locale === "en" ? service.nameEn : service.nameAr)),
+                  forms: pack.forms.flatMap((key) => {
+                    const form = getTemplate(key);
+                    return form ? [locale === "en" ? form.titleEn : form.titleAr] : [];
+                  }),
+                  widgets: pack.widgets,
+                },
+              ];
+            }),
+          );
           return (
             <Page narrow="lg">
               <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
@@ -38,6 +61,7 @@ export default function ClinicSettingsPage() {
                 </Card>
                 <Card title={tp("title")}>
                   <PackPicker
+                    previews={previews}
                     current={ctx.clinic.specialtyPack}
                     keys={PACK_KEYS}
                     drafts={PACK_KEYS.filter((k) => getPack(k).status === "draft")}

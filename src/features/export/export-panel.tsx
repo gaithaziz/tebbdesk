@@ -37,6 +37,51 @@ export function ExportPanel({ exports, storageReady }: { exports: ExportDto[]; s
   const code = (c: string | undefined) =>
     t.has(`errors.${c}`) ? t(`errors.${c}` as "errors.unknown") : t("errors.unknown");
 
+  const renderExports = (exports: ExportDto[]) => (
+    <ul className="divide-y divide-line-soft">
+      {exports.map((e) => {
+        const at = new Date(e.createdAt);
+        const state = e.expired ? "expired" : e.status;
+        return (
+          <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+            <span className="num text-[15px]">
+              {formatDate(at, locale)} · {formatTime(at, locale, { suffix: true })}
+            </span>
+            <span className={`text-[14px] ${e.status === "failed" ? "text-red-text-2" : "text-muted"}`}>
+              {t(`status.${state}`)}
+            </span>
+            {e.status === "ready" && !e.expired && (
+              <span className="flex flex-wrap items-center gap-3">
+                {e.parts.map((p) => (
+                  <button
+                    key={p.index}
+                    type="button"
+                    className="text-[14px] font-medium text-brand hover:underline"
+                    onClick={async () => {
+                      setError(null);
+                      const res = await exportUrlAction({ id: e.id, part: p.index });
+                      if (res.ok && "url" in res) window.location.assign(res.url);
+                      else setError(code(res.ok ? "unknown" : res.error));
+                    }}
+                  >
+                    {t("part", {
+                      n: formatNumber(p.index, locale),
+                      mb: formatNumber(mb(p.sizeBytes), locale),
+                    })}
+                  </button>
+                ))}
+              </span>
+            )}
+            {e.expiresAt && !e.expired && e.status === "ready" && (
+              <span className="num ms-auto text-[13px] text-muted">
+                {t("expires", { date: formatDate(new Date(e.expiresAt), locale) })}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-5">
       <section className="rounded-card border border-line bg-surface p-5">
@@ -70,49 +115,17 @@ export function ExportPanel({ exports, storageReady }: { exports: ExportDto[]; s
         {exports.length === 0 ? (
           <p className="px-5 py-6 text-muted">{t("none")}</p>
         ) : (
-          <ul className="divide-y divide-line-soft">
-            {exports.map((e) => {
-              const at = new Date(e.createdAt);
-              const state = e.expired ? "expired" : e.status;
-              return (
-                <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                  <span className="num text-[15px]">
-                    {formatDate(at, locale)} · {formatTime(at, locale, { suffix: true })}
-                  </span>
-                  <span className={`text-[14px] ${e.status === "failed" ? "text-red-text-2" : "text-muted"}`}>
-                    {t(`status.${state}`)}
-                  </span>
-                  {e.status === "ready" && !e.expired && (
-                    <span className="flex flex-wrap items-center gap-3">
-                      {e.parts.map((p) => (
-                        <button
-                          key={p.index}
-                          type="button"
-                          className="text-[14px] font-medium text-brand hover:underline"
-                          onClick={async () => {
-                            setError(null);
-                            const res = await exportUrlAction({ id: e.id, part: p.index });
-                            if (res.ok && "url" in res) window.location.assign(res.url);
-                            else setError(code(res.ok ? "unknown" : res.error));
-                          }}
-                        >
-                          {t("part", {
-                            n: formatNumber(p.index, locale),
-                            mb: formatNumber(mb(p.sizeBytes), locale),
-                          })}
-                        </button>
-                      ))}
-                    </span>
-                  )}
-                  {e.expiresAt && !e.expired && e.status === "ready" && (
-                    <span className="num ms-auto text-[13px] text-muted">
-                      {t("expires", { date: formatDate(new Date(e.expiresAt), locale) })}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            {renderExports(exports.slice(0, 1))}
+            {exports.length > 1 && (
+              <details>
+                <summary className="cursor-pointer p-4">
+                  {t("history")} ({formatNumber(exports.length - 1, locale)})
+                </summary>
+                {renderExports(exports.slice(1))}
+              </details>
+            )}
+          </>
         )}
       </section>
     </div>

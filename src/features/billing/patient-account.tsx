@@ -23,21 +23,26 @@ export async function PatientAccountView({ account, locale }: { account: Patient
 
   return (
     <div className="@container flex flex-col gap-5">
-      <dl className="grid grid-cols-2 overflow-hidden rounded-card border border-line @lg:grid-cols-4 [&>div]:border-line-soft">
-        {tiles.map(([k, v], i) => (
-          <div
-            key={k}
-            className={`px-4 py-3 ${i % 2 ? "border-s" : ""} ${i > 1 ? "@max-lg:border-t" : ""} ${i > 0 ? "@lg:border-s" : ""} ${k === "owed" && v > 0 ? "bg-amber-bg" : ""}`}
-          >
-            <dt className="text-[13px] text-muted">{t(`tiles.${k}`)}</dt>
-            <dd
-              className={`num mt-0.5 whitespace-nowrap text-[18px] font-semibold ${k === "owed" && v > 0 ? "text-amber-text" : ""}`}
+      <details>
+        <summary className="cursor-pointer py-2">
+          {t("tiles.owed")} · <strong className="num">{m(account.owedFils)}</strong> · {t("lifetime")}
+        </summary>
+        <dl className="grid grid-cols-2 overflow-hidden rounded-card border border-line @lg:grid-cols-4 [&>div]:border-line-soft">
+          {tiles.map(([k, v], i) => (
+            <div
+              key={k}
+              className={`px-4 py-3 ${i % 2 ? "border-s" : ""} ${i > 1 ? "@max-lg:border-t" : ""} ${i > 0 ? "@lg:border-s" : ""} ${k === "owed" && v > 0 ? "bg-amber-bg" : ""}`}
             >
-              {m(v)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+              <dt className="text-[13px] text-muted">{t(`tiles.${k}`)}</dt>
+              <dd
+                className={`num mt-0.5 whitespace-nowrap text-[18px] font-semibold ${k === "owed" && v > 0 ? "text-amber-text" : ""}`}
+              >
+                {m(v)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
 
       <section aria-labelledby="account-owing">
         <h3 id="account-owing" className="text-[15px] font-semibold">

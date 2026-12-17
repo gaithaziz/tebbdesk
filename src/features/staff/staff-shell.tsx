@@ -9,7 +9,7 @@ import { BranchSwitcher } from "@/features/branches/branch-switcher";
 import { branchChoices } from "@/features/branches/service";
 import { currentBranch } from "@/server/branch";
 import { brandStyle } from "@/lib/brand";
-import { getTranslations } from "next-intl/server";
+import { getNow, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { NewAppointment } from "@/features/appointments/new-appointment";
 import { ClinicMark } from "@/features/settings/clinic-mark";
@@ -17,6 +17,7 @@ import { Icon } from "@/components/ui/icons";
 import { Toaster } from "@/components/ui/toast";
 import { QuickSearch } from "@/features/patients/quick-search";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { SupportExpiry } from "./support-expiry";
 import { Pwa } from "./pwa";
 import { Link } from "@/i18n/navigation";
 import { can, navFor, type NavKey } from "@/server/permissions/can";
@@ -44,7 +45,7 @@ const NAV_HREF: Record<NavKey, string> = {
 /**
  * The app shell (docs/DESIGN.md › Layout): on desktop a fixed sidebar at the start edge with the clinic, the
  * primary action, the role-based menu and the signed-in person; on phones a slim top bar and a bottom tab bar.
- * The person and their role are always visible.
+ * On phones, identity and settings live in the account menu.
  */
 export async function StaffShell({
   ctx,
@@ -69,6 +70,7 @@ export async function StaffShell({
   const tNew = await getTranslations("Appointments.new");
   // Only screens that exist get a menu entry.
   const nav = navFor(ctx.member).filter((key) => BUILT.has(key));
+  const tabs = nav.filter((key) => key !== "settings");
   // Support access is never silent: the support person sees what they may do, everyone else sees who's in and how.
   const supportNow = ctx.support
     ? ctx.support
@@ -105,9 +107,12 @@ export async function StaffShell({
 
   return (
     <div className="min-h-screen bg-surface-3 md:flex" style={brandStyle(ctx.clinic.brandColor)}>
+      {ctx.support && (
+        <SupportExpiry expiresAt={ctx.support.expiresAt.getTime()} serverTime={(await getNow()).getTime()} />
+      )}
       <Toaster closeLabel={t("close")} />
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 print:hidden shrink-0 flex-col border-e border-line bg-surface md:flex">
+      <aside className="sticky top-0 hidden h-screen overflow-y-auto w-64 print:hidden shrink-0 flex-col border-e border-line bg-surface md:flex">
         <div className="flex items-center gap-3 px-5 py-5">
           {mark}
           <span className="min-w-0 text-[16px] font-semibold leading-snug">{clinicName}</span>
@@ -122,12 +127,12 @@ export async function StaffShell({
             </NewAppointment>
           </div>
         )}
-        {canBook && (
+        {canBook && active !== "patients" && (
           <div className="px-4 pb-3">
             <QuickSearch />
           </div>
         )}
-        <nav aria-label={t("navLabel")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3">
+        <nav aria-label={t("navLabel")} className="flex flex-1 shrink-0 flex-col gap-0.5 px-3">
           {nav.map((key) => (
             <Link
               key={key}
@@ -156,28 +161,31 @@ export async function StaffShell({
             </div>
           </div>
           <div className="mt-3 flex flex-col gap-0.5">
-            <Link
-              href="/account/security"
-              className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
-            >
-              <Icon name="shield" size={16} />
-              {t("security")}
-            </Link>
             <SignOutButton
               label={t("signOut")}
               icon={<Icon name="logout" size={16} />}
               className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
             />
-            <LanguageSwitch
-              icon={<Icon name="language" size={16} />}
-              className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
-            />
-            <ThemeToggle
-              label={t("darkMode")}
-              icon={<Icon name="theme" size={16} />}
-              className="flex h-9 items-center gap-3 rounded-control px-3 text-start text-[14px] text-muted hover:bg-surface-3 hover:text-ink aria-pressed:text-ink"
-            />
-            <Pwa />
+            <details>
+              <summary className="cursor-pointer px-3 py-2 text-sm">{t("account")}</summary>{" "}
+              <Link
+                href="/account/security"
+                className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+              >
+                <Icon name="shield" size={16} />
+                {t("security")}
+              </Link>
+              <LanguageSwitch
+                icon={<Icon name="language" size={16} />}
+                className="flex h-9 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+              />
+              <ThemeToggle
+                label={t("darkMode")}
+                icon={<Icon name="theme" size={16} />}
+                className="flex h-9 items-center gap-3 rounded-control px-3 text-start text-[14px] text-muted hover:bg-surface-3 hover:text-ink aria-pressed:text-ink"
+              />
+              <Pwa />
+            </details>
           </div>
           <div className="mt-3 flex justify-center border-t border-line-soft pt-3 opacity-80">
             <BrandWordmark height={22} />
@@ -188,47 +196,62 @@ export async function StaffShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
         <header className="sticky top-0 z-30 border-b border-line bg-surface px-4 pt-[max(env(safe-area-inset-top),0.625rem)] pb-2.5 md:hidden print:hidden">
-          <div className="flex items-center gap-3">
-            {mark}
-            <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{clinicName}</span>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{clinicName}</p>
+              {switcher}
+            </div>
             {canBook && (
               <NewAppointment className="inline-flex size-11 items-center justify-center rounded-button bg-brand text-white">
                 <Icon name="plus" size={20} />
                 <span className="sr-only">{tNew("button")}</span>
               </NewAppointment>
             )}
-          </div>
-          {switcher && <div className="mt-2">{switcher}</div>}
-          <div className="mt-1.5 flex items-center gap-3 text-[13px] text-muted">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium text-ink">{ctx.user.name}</span> · {roleLabel}
-            </span>
-            <LanguageSwitch
-              icon={<Icon name="language" size={16} />}
-              className="inline-flex h-9 items-center gap-1.5 px-2 text-ink-2 hover:text-ink"
-            />
-            <ThemeToggle
-              label=""
-              icon={
-                <>
-                  <Icon name="theme" size={16} />
-                  <span className="sr-only">{t("darkMode")}</span>
-                </>
-              }
-              className="inline-flex size-9 items-center justify-center"
-            />
-            <Link
-              href="/account/security"
-              aria-label={t("security")}
-              className="inline-flex size-9 items-center justify-center"
+            <button
+              popoverTarget="staff-account"
+              aria-label={t("account")}
+              className="size-11 rounded-full bg-surface-2 font-semibold"
             >
-              <Icon name="shield" size={16} />
-            </Link>
-            <SignOutButton
-              label=""
-              icon={<Icon name="logout" size={16} />}
-              className="inline-flex size-9 items-center justify-center"
-            />
+              {personInitial}
+            </button>
+            <div
+              popover="auto"
+              id="staff-account"
+              className="fixed inset-auto end-3 top-[max(4rem,env(safe-area-inset-top))] max-h-[70dvh] w-72 max-w-[92vw] overflow-auto rounded-card border border-line bg-surface p-4 text-ink shadow-lg"
+            >
+              <p className="wrap-anywhere font-medium">
+                {ctx.user.name} · {roleLabel}
+              </p>
+              <SignOutButton
+                label={t("signOut")}
+                icon={<Icon name="logout" />}
+                className="flex min-h-11 items-center gap-3"
+              />
+              {nav.includes("settings") && (
+                <Link href="/settings" className="flex min-h-11 items-center gap-3">
+                  <Icon name="settings" />
+                  {tNav("settings")}
+                </Link>
+              )}
+              <Link
+                href="/account/security"
+                className="flex min-h-11 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+              >
+                <Icon name="shield" size={16} />
+                {t("security")}
+              </Link>
+              <LanguageSwitch
+                icon={<Icon name="language" size={16} />}
+                className="flex min-h-11 items-center gap-3 rounded-control px-3 text-[14px] text-muted hover:bg-surface-3 hover:text-ink"
+              />
+              <ThemeToggle
+                label={t("darkMode")}
+                icon={<Icon name="theme" size={16} />}
+                className="flex min-h-11 items-center gap-3 rounded-control px-3 text-start text-[14px] text-muted hover:bg-surface-3 hover:text-ink aria-pressed:text-ink"
+              />
+              <Pwa />
+              {bookingLink && <BookingLink link={bookingLink} />}
+            </div>
           </div>
         </header>
 
@@ -265,20 +288,20 @@ export async function StaffShell({
             {t("readOnly")}
           </p>
         )}
-        <div className="flex-1 pb-[calc(var(--tabbar)+1rem)] md:pb-0">{children}</div>
+        <div className="flex-1 pb-[var(--tabbar)] md:pb-0">{children}</div>
 
         {/* Phone tab bar */}
         <nav
           aria-label={t("navLabel")}
           className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface px-2 pt-1 pb-[var(--safe-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,.06)] md:hidden print:hidden"
-          style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
         >
-          {nav.map((key) => (
+          {tabs.map((key) => (
             <Link
               key={key}
               href={NAV_HREF[key]}
               aria-current={key === active ? "page" : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-[13px] ${key === active ? "bg-brand-tint font-medium text-brand" : "text-muted"}`}
+              className={`flex min-h-14 wrap-anywhere text-center flex-col items-center justify-center gap-1 rounded-control text-[13px] ${key === active ? "bg-brand-tint font-medium text-brand" : "text-muted"}`}
             >
               <Icon name={key} size={22} />
               {tNav(key)}

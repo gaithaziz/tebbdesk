@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { hasFeature } from "@/features/subscription/catalog";
-import { addMonths, dayBounds } from "@/lib/tz";
+import { dateKeyOf } from "@/lib/tz";
+import { bounds, type Period } from "./period";
 import { audit } from "@/server/audit";
 import { liveBranches } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -33,11 +34,8 @@ export type Actor = { clinicId: string; userId: string; memberId: string; role: 
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
 const monthStart = (month: string) => `${month}-01`;
 
-function range(month: string) {
-  return { from: dayBounds(monthStart(month)).start, to: dayBounds(addMonths(monthStart(month), 1)).start };
-}
-
 type Line = {
+  month: string;
   practitionerId: string;
   serviceId: string | null;
   branchId: string;
@@ -46,10 +44,11 @@ type Line = {
 };
 
 /** Every invoice line of a visit in the month, with its collected value. */
-async function visitLines(tx: Tx, month: string, only?: string): Promise<Line[]> {
-  const { from, to } = range(month);
+async function visitLines(tx: Tx, month: string, only?: string, period?: Period): Promise<Line[]> {
+  const { from, to } = bounds(month, period);
   const rows = await tx
     .select({
+      startsAt: appointments.startsAt,
       practitionerId: appointments.practitionerId,
       serviceId: sql<string | null>`coalesce(${invoiceItems.serviceId}, ${appointments.serviceId})`,
       branchId: appointments.branchId,
@@ -74,6 +73,7 @@ async function visitLines(tx: Tx, month: string, only?: string): Promise<Line[]>
     const subtotal = Number(r.subtotal);
     const collectedFils = subtotal > 0 ? Math.round((lineFils * Number(r.paid)) / subtotal) : 0;
     return {
+      month: dateKeyOf(r.startsAt).slice(0, 7),
       practitionerId: r.practitionerId,
       serviceId: r.serviceId,
       branchId: r.branchId,
@@ -86,20 +86,27 @@ async function visitLines(tx: Tx, month: string, only?: string): Promise<Line[]>
 type Rates = Map<string, { base: number | null; byService: Map<string, number> }>;
 
 /** The rate in force for each practitioner (and service) in `month`: the latest row from on or before it. */
-async function ratesFor(tx: Tx, month: string): Promise<Rates> {
+async function ratesFor(tx: Tx, month: string) {
   const rows = await tx
     .select()
     .from(practitionerShares)
     .where(lte(practitionerShares.effectiveFrom, monthStart(month)))
     .orderBy(asc(practitionerShares.effectiveFrom), asc(practitionerShares.createdAt));
-  const out: Rates = new Map();
-  for (const r of rows) {
-    let m = out.get(r.memberId);
-    if (!m) out.set(r.memberId, (m = { base: null, byService: new Map() }));
-    if (r.serviceId) m.byService.set(r.serviceId, r.shareBp);
-    else m.base = r.shareBp;
-  }
-  return out;
+  const cache = new Map<string, Rates>();
+  return (at = month) => {
+    const cached = cache.get(at);
+    if (cached) return cached;
+    const out: Rates = new Map();
+    for (const r of rows) {
+      if (r.effectiveFrom > monthStart(at)) break;
+      let m = out.get(r.memberId);
+      if (!m) out.set(r.memberId, (m = { base: null, byService: new Map() }));
+      if (r.serviceId) m.byService.set(r.serviceId, r.shareBp);
+      else m.base = r.shareBp;
+    }
+    cache.set(at, out);
+    return out;
+  };
 }
 
 const share = (fils: number, bp: number) => Math.round((fils * bp) / 10_000);
@@ -117,7 +124,7 @@ export type ShareRow = {
 
 function rowsFrom(
   lines: Line[],
-  rates: Rates,
+  rates: (month?: string) => Rates,
   names: Map<string, string>,
   serviceNames: Map<string, string>,
 ) {
@@ -125,7 +132,7 @@ function rowsFrom(
   for (const l of lines) {
     let r = by.get(l.practitionerId);
     if (!r) {
-      const rate = rates.get(l.practitionerId);
+      const rate = rates().get(l.practitionerId);
       by.set(
         l.practitionerId,
         (r = {
@@ -143,7 +150,7 @@ function rowsFrom(
         }),
       );
     }
-    const rate = rates.get(l.practitionerId);
+    const rate = rates(l.month).get(l.practitionerId);
     const serviceBp = l.serviceId ? rate?.byService.get(l.serviceId) : undefined;
     const bp = serviceBp ?? rate?.base ?? 0;
     r.visitsFils += l.lineFils;
@@ -168,10 +175,10 @@ async function serviceNames(tx: Tx) {
 }
 
 /** Every practitioner's collected money and share for the month. Full finance access (owner, accountant). */
-export async function sharesFor(tx: Tx, a: Actor, month: string): Promise<ShareRow[]> {
+export async function sharesFor(tx: Tx, a: Actor, month: string, period?: Period): Promise<ShareRow[]> {
   if (grantOf(asMember(a), "finance.view")?.level !== "full") throw new ForbiddenError();
   const [lines, rates, names, svc] = [
-    await visitLines(tx, month),
+    await visitLines(tx, month, undefined, period),
     await ratesFor(tx, month),
     await practitionerNames(tx),
     await serviceNames(tx),
@@ -180,7 +187,7 @@ export async function sharesFor(tx: Tx, a: Actor, month: string): Promise<ShareR
   // Practitioners with a rate but no visits this month still show (with zero), so the owner can see every rate.
   for (const [id, name] of names) {
     if (by.has(id)) continue;
-    const rate = rates.get(id);
+    const rate = rates().get(id);
     by.set(id, {
       memberId: id,
       name,
@@ -199,11 +206,11 @@ export async function sharesFor(tx: Tx, a: Actor, month: string): Promise<ShareR
 }
 
 /** A practitioner's own share for the month (their `own` finance view). Null when no rate is set. */
-export async function ownShare(tx: Tx, a: Actor, month: string) {
+export async function ownShare(tx: Tx, a: Actor, month: string, period?: Period) {
   const level = grantOf(asMember(a), "finance.view")?.level;
   if (level !== "own" && level !== "full") throw new ForbiddenError();
-  const [lines, rates] = [await visitLines(tx, month, a.memberId), await ratesFor(tx, month)];
-  const rate = rates.get(a.memberId);
+  const [lines, rates] = [await visitLines(tx, month, a.memberId, period), await ratesFor(tx, month)];
+  const rate = rates().get(a.memberId);
   if (!rate || (rate.base === null && rate.byService.size === 0)) return null;
   const row = rowsFrom(lines, rates, new Map(), new Map()).get(a.memberId);
   return { collectedFils: row?.collectedFils ?? 0, shareFils: row?.shareFils ?? 0, baseBp: rate.base };
@@ -262,14 +269,19 @@ export type BranchMoney = {
  * Money per branch for the month (Pro, and only with more than one branch): visit value and collected, by the
  * branch the visit was in. Null when the plan doesn't include it or there is one branch.
  */
-export async function moneyByBranch(tx: Tx, a: Actor, month: string): Promise<BranchMoney[] | null> {
+export async function moneyByBranch(
+  tx: Tx,
+  a: Actor,
+  month: string,
+  period?: Period,
+): Promise<BranchMoney[] | null> {
   if (grantOf(asMember(a), "finance.view")?.level !== "full") throw new ForbiddenError();
   const [clinic] = await tx.select({ plan: clinics.plan }).from(clinics).where(eq(clinics.id, a.clinicId));
   if (!clinic || !hasFeature(clinic.plan, "cross_branch_reports")) return null;
   const live = await liveBranches(tx);
   if (live.length < 2) return null;
-  const lines = await visitLines(tx, month);
-  const { from, to } = range(month);
+  const lines = await visitLines(tx, month, undefined, period);
+  const { from, to } = bounds(month, period);
   const counts = await tx
     .select({ branchId: appointments.branchId, n: sql<number>`count(*)` })
     .from(appointments)

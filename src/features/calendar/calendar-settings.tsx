@@ -57,13 +57,13 @@ export function CalendarSettings({
   const router = useRouter();
   return (
     <div className="flex flex-col gap-6">
-      <RoomsCard rooms={rooms} t={t} refresh={() => router.refresh()} />
       <BlocksCard
         blocks={blocks}
         practitioners={practitioners}
         today={today}
         refresh={() => router.refresh()}
       />
+      <RoomsCard rooms={rooms} t={t} refresh={() => router.refresh()} />
       <PractitionerHours practitioners={practitioners} refresh={() => router.refresh()} />
     </div>
   );
@@ -256,185 +256,188 @@ function BlocksCard({
           </li>
         ))}
       </ul>
-      <form
-        className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <label className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted">{t("reason")}</span>
-          <input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            maxLength={120}
-            required
-            placeholder={t("reasonExample")}
-            className={field}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted">{t("who")}</span>
-          <select value={scope} onChange={(e) => setScope(e.target.value)} className={field}>
-            <option value="">{t("wholeClinic")}</option>
-            {practitioners.map((p) => (
-              <option key={p.memberId} value={p.memberId}>
-                {p.name}
-              </option>
+      <details>
+        <summary className="cursor-pointer py-3 font-medium text-brand">{t("addBlock")}</summary>{" "}
+        <form
+          className="mt-4 grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] text-muted">{t("reason")}</span>
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={120}
+              required
+              placeholder={t("reasonExample")}
+              className={field}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] text-muted">{t("who")}</span>
+            <select value={scope} onChange={(e) => setScope(e.target.value)} className={field}>
+              <option value="">{t("wholeClinic")}</option>
+              {practitioners.map((p) => (
+                <option key={p.memberId} value={p.memberId}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div role="group" aria-label={t("kind")} className="flex gap-4 sm:col-span-2">
+            {(["once", "weekly"] as const).map((k) => (
+              <label key={k} className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="block-kind"
+                  checked={kind === k}
+                  onChange={() => setKind(k)}
+                  className="size-4"
+                />
+                {t(k)}
+              </label>
             ))}
-          </select>
-        </label>
-        <div role="group" aria-label={t("kind")} className="flex gap-4 sm:col-span-2">
-          {(["once", "weekly"] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="block-kind"
-                checked={kind === k}
-                onChange={() => setKind(k)}
-                className="size-4"
-              />
-              {t(k)}
-            </label>
-          ))}
-        </div>
-        {kind === "once" ? (
-          <>
-            <label className="flex items-center gap-2 sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={allDay}
-                onChange={(e) => setAllDay(e.target.checked)}
-                className="size-4"
-              />
-              {t("allDay")}
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("dateFrom")}</span>
-              <input
-                type="date"
-                dir="ltr"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  if (e.target.value > dateTo) setDateTo(e.target.value);
-                }}
-                required
-                className={`${field} num text-start`}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("dateTo")}</span>
-              <input
-                type="date"
-                dir="ltr"
-                value={dateTo}
-                min={dateFrom}
-                onChange={(e) => setDateTo(e.target.value)}
-                required
-                className={`${field} num text-start`}
-              />
-            </label>
-            {!allDay && (
-              <>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[13px] text-muted">{t("timeFrom")}</span>
-                  <input
-                    type="time"
-                    dir="ltr"
-                    value={timeFrom}
-                    onChange={(e) => setTimeFrom(e.target.value)}
-                    required
-                    className={`${field} num text-start`}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[13px] text-muted">{t("timeTo")}</span>
-                  <input
-                    type="time"
-                    dir="ltr"
-                    value={timeTo}
-                    onChange={(e) => setTimeTo(e.target.value)}
-                    required
-                    className={`${field} num text-start`}
-                  />
-                </label>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("weekday")}</span>
-              <select value={weekday} onChange={(e) => setWeekday(e.target.value)} className={field}>
-                {WEEKDAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {t(`days.${d}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span />
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("timeFrom")}</span>
-              <input
-                type="time"
-                dir="ltr"
-                value={timeFrom}
-                onChange={(e) => setTimeFrom(e.target.value)}
-                required
-                className={`${field} num text-start`}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("timeTo")}</span>
-              <input
-                type="time"
-                dir="ltr"
-                value={timeTo}
-                onChange={(e) => setTimeTo(e.target.value)}
-                required
-                className={`${field} num text-start`}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("activeFrom")}</span>
-              <input
-                type="date"
-                dir="ltr"
-                value={activeFrom}
-                onChange={(e) => setActiveFrom(e.target.value)}
-                className={`${field} num text-start`}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">{t("activeUntil")}</span>
-              <input
-                type="date"
-                dir="ltr"
-                value={activeUntil}
-                onChange={(e) => setActiveUntil(e.target.value)}
-                className={`${field} num text-start`}
-              />
-            </label>
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-[14px] text-red-text-2 sm:col-span-2">
-            {error}
-          </p>
-        )}
-        <div className="sm:col-span-2">
-          <button
-            type="submit"
-            disabled={pending || !reason.trim()}
-            className="rounded-button bg-brand px-5 py-2 font-medium text-white disabled:opacity-50"
-          >
-            {t("addBlock")}
-          </button>
-        </div>
-      </form>
+          </div>
+          {kind === "once" ? (
+            <>
+              <label className="flex items-center gap-2 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={allDay}
+                  onChange={(e) => setAllDay(e.target.checked)}
+                  className="size-4"
+                />
+                {t("allDay")}
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("dateFrom")}</span>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={dateFrom}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    if (e.target.value > dateTo) setDateTo(e.target.value);
+                  }}
+                  required
+                  className={`${field} num text-start`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("dateTo")}</span>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={dateTo}
+                  min={dateFrom}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  required
+                  className={`${field} num text-start`}
+                />
+              </label>
+              {!allDay && (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[13px] text-muted">{t("timeFrom")}</span>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={timeFrom}
+                      onChange={(e) => setTimeFrom(e.target.value)}
+                      required
+                      className={`${field} num text-start`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[13px] text-muted">{t("timeTo")}</span>
+                    <input
+                      type="time"
+                      dir="ltr"
+                      value={timeTo}
+                      onChange={(e) => setTimeTo(e.target.value)}
+                      required
+                      className={`${field} num text-start`}
+                    />
+                  </label>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("weekday")}</span>
+                <select value={weekday} onChange={(e) => setWeekday(e.target.value)} className={field}>
+                  {WEEKDAYS.map((d) => (
+                    <option key={d} value={d}>
+                      {t(`days.${d}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span />
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("timeFrom")}</span>
+                <input
+                  type="time"
+                  dir="ltr"
+                  value={timeFrom}
+                  onChange={(e) => setTimeFrom(e.target.value)}
+                  required
+                  className={`${field} num text-start`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("timeTo")}</span>
+                <input
+                  type="time"
+                  dir="ltr"
+                  value={timeTo}
+                  onChange={(e) => setTimeTo(e.target.value)}
+                  required
+                  className={`${field} num text-start`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("activeFrom")}</span>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={activeFrom}
+                  onChange={(e) => setActiveFrom(e.target.value)}
+                  className={`${field} num text-start`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] text-muted">{t("activeUntil")}</span>
+                <input
+                  type="date"
+                  dir="ltr"
+                  value={activeUntil}
+                  onChange={(e) => setActiveUntil(e.target.value)}
+                  className={`${field} num text-start`}
+                />
+              </label>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="text-[14px] text-red-text-2 sm:col-span-2">
+              {error}
+            </p>
+          )}
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={pending || !reason.trim()}
+              className="rounded-button bg-brand px-5 py-2 font-medium text-white disabled:opacity-50"
+            >
+              {t("addBlock")}
+            </button>
+          </div>
+        </form>
+      </details>
     </section>
   );
 }

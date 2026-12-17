@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatMonth, formatMoney, formatNumber } from "@/lib/format";
 import { ShareRateForm } from "./share-rate-form";
 import type { BranchMoney, ShareRow } from "./shares";
 
@@ -25,50 +25,54 @@ export async function SharesPanel({
   const total = rows.reduce((s, r) => s + r.shareFils, 0);
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <section className={`${section} lg:col-span-2`} aria-label={t("title")}>
-        <table className="w-full text-[15px]">
-          <thead>
-            <tr className="border-b border-line-soft text-[13px] text-muted">
-              <th className="px-5 py-3 text-start font-normal">{t("practitioner")}</th>
-              <th className="px-3 py-3 text-end font-normal">{t("collected")}</th>
-              <th className="px-3 py-3 text-end font-normal">{t("rate")}</th>
-              <th className="px-5 py-3 text-end font-normal">{t("share")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line-soft">
-            {rows.map((r) => (
-              <tr key={r.memberId}>
-                <td className="px-5 py-3">
-                  <span className="font-medium">{r.name}</span>
-                  {r.overrides.length > 0 && (
-                    <span className="block text-[13px] text-muted">
-                      {r.overrides.map((o) => `${o.serviceName} ${pct(o.bp, locale)}`).join(" · ")}
-                    </span>
-                  )}
-                </td>
-                <td className="num px-3 py-3 text-end">{m(r.collectedFils)}</td>
-                <td className="num px-3 py-3 text-end text-muted">
-                  {r.baseBp === null ? t("noRate") : pct(r.baseBp, locale)}
-                </td>
-                <td className="num px-5 py-3 text-end font-medium">{m(r.shareFils)}</td>
+      <section className={`${section} min-w-0 lg:col-span-2`} aria-label={t("title")}>
+        <div className="overflow-x-auto rounded-t-card">
+          <table className="w-full text-[15px] max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5">
+            <thead>
+              <tr className="border-b border-line-soft text-[13px] text-muted">
+                <th className="px-5 py-3 text-start font-normal">{t("practitioner")}</th>
+                <th className="px-3 py-3 text-end font-normal">{t("collected")}</th>
+                <th className="px-3 py-3 text-end font-normal">{t("rate")}</th>
+                <th className="px-5 py-3 text-end font-normal">{t("share")}</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-line">
-              <td className="px-5 py-3 text-muted" colSpan={3}>
-                {t("total")}
-              </td>
-              <td className="num px-5 py-3 text-end font-semibold">{m(total)}</td>
-            </tr>
-          </tfoot>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-line-soft">
+              {rows.map((r) => (
+                <tr key={r.memberId}>
+                  <td className="px-5 py-3">
+                    <span className="font-medium">{r.name}</span>
+                    {r.overrides.length > 0 && (
+                      <span className="block text-[13px] text-muted">
+                        {r.overrides.map((o) => `${o.serviceName} ${pct(o.bp, locale)}`).join(" · ")}
+                      </span>
+                    )}
+                  </td>
+                  <td className="num px-3 py-3 text-end">{m(r.collectedFils)}</td>
+                  <td className="num px-3 py-3 text-end text-muted">
+                    {r.baseBp === null ? t("noRate") : pct(r.baseBp, locale)}
+                  </td>
+                  <td className="num px-5 py-3 text-end font-medium">{m(r.shareFils)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-line">
+                <td className="px-5 py-3 text-muted" colSpan={3}>
+                  {t("total")}
+                </td>
+                <td className="num px-5 py-3 text-end font-semibold">{m(total)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
         <p className="border-t border-line-soft px-5 py-3 text-[13px] text-muted">{t("note")}</p>
       </section>
-      <section className={`${section} p-5`}>
-        <h3 className="mb-4 text-[16px] font-semibold">{t("setRate")}</h3>
+      <details className={`${section} p-5`}>
+        <summary className="cursor-pointer mb-4 font-semibold">
+          {t("setRate")} · {formatMonth(new Date(month + "-15T12:00:00Z"), locale)}
+        </summary>
         <ShareRateForm month={month} options={options} />
-      </section>
+      </details>
     </div>
   );
 }

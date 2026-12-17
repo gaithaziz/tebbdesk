@@ -1,21 +1,30 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatDate, formatTime } from "@/lib/format";
+import type { Locale } from "@/i18n/routing";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { SlotPicker } from "./slot-picker";
 
 /** Change or cancel from the patient's link. Both are checked again on the server (notice window, free slot). */
 export function ManageActions({
+  current,
+  branchId,
   token,
   serviceId,
   practitionerId,
 }: {
+  current: string;
+  branchId: string;
   token: string;
   serviceId: string;
   practitionerId: string;
 }) {
   const t = useTranslations("Book.manage");
+  const locale = useLocale() as Locale;
+  const when = (s: string) =>
+    formatDate(new Date(s), locale) + " · " + formatTime(new Date(s), locale, { suffix: true });
   const router = useRouter();
   const [mode, setMode] = useState<"idle" | "change" | "cancel">("idle");
   const [start, setStart] = useState<string | null>(null);
@@ -70,12 +79,20 @@ export function ManageActions({
         <div className="flex flex-col gap-4">
           <h3 className="text-[16px] font-semibold">{t("pickNew")}</h3>
           <SlotPicker
+            branchId={branchId}
             key={`${serviceId}:${practitionerId}`}
             serviceId={serviceId}
             practitionerId={practitionerId}
             value={start}
             onPick={setStart}
           />
+          {start && (
+            <p>
+              {t("when")} · {when(current)}
+              <br />
+              {t("change")} · {when(start)}
+            </p>
+          )}
           <div className="flex gap-3">
             <button
               type="button"

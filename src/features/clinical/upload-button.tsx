@@ -29,8 +29,9 @@ type Kind = "xray" | "photo" | "pdf" | "consent" | "other";
 export function UploadButton({
   patientId,
   orderId,
-  kind,
+  kind: defaultKind,
   folderId,
+  folders,
   region,
   tooth,
   label,
@@ -41,6 +42,7 @@ export function UploadButton({
   kind: Kind;
   /** The clinic folder it goes in (Files tab); the server takes the kind from the folder. */
   folderId?: string;
+  folders?: { id: string; kind: Kind; name: string }[];
   /** Body region for a progress photo. */
   region?: string | null;
   /** The tooth or area an X-ray is of, as written in the dental record. */
@@ -49,6 +51,10 @@ export function UploadButton({
   className: string;
 }) {
   const t = useTranslations("Clinical.upload");
+  const tf = useTranslations("Clinical.files");
+  const [chosen, setChosen] = useState("");
+  const destination = folders?.find((folder) => folder.id === chosen) ?? folders?.[0];
+  const kind = destination?.kind ?? defaultKind;
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +76,7 @@ export function UploadButton({
         originalName: picked.name,
         region: region ?? null,
         tooth: tooth ?? null,
-        folderId: folderId ?? null,
+        folderId: destination?.id ?? folderId ?? null,
       });
       if (!req.ok || !("uploadUrl" in req)) return setError(t(`errors.${req.ok ? "unknown" : req.error}`));
       const put = await fetch(req.uploadUrl, {
@@ -91,8 +97,33 @@ export function UploadButton({
   }
 
   return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={className}>
+    <span className="inline-flex max-w-full flex-col items-start gap-2">
+      {folders && destination && (
+        <label className="flex max-w-full flex-col gap-1 text-sm">
+          {tf("destination")}
+          <select
+            disabled={busy}
+            value={destination.id}
+            onChange={(e) => {
+              setChosen(e.target.value);
+              setError(null);
+            }}
+            className="min-h-11 max-w-full rounded-button border border-line-strong px-3"
+          >
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        disabled={busy || (!!folders && !destination)}
+        onClick={() => input.current?.click()}
+        className={className}
+      >
         {busy ? t("uploading") : label}
       </button>
       <input

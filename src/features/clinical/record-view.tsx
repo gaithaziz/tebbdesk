@@ -35,7 +35,7 @@ import { FormsTab } from "@/features/forms/forms-tab";
 import type { EntryRow } from "@/features/forms/service";
 import type { FormTemplate } from "@/features/forms/template";
 import { OpenFileButton } from "./open-file-button";
-import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
+import { SectionMenu, NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
@@ -188,8 +188,11 @@ export async function RecordView({
     .filter((g) => g.tabs.length > 0);
   const group = groups.find((g) => g.tabs.includes(tab));
   const pendingTests = record.orders.filter(
-    (o) => o.status === "requested" || o.status === "scheduled",
+    (o) => o.status === "requested" || o.status === "scheduled" || o.status === "result_uploaded",
   ).length;
+  const orderPriority = (order: (typeof record.orders)[number]) =>
+    isOverdue(order, now) ? 0 : order.status === "result_uploaded" ? 1 : order.status === "reviewed" ? 3 : 2;
+  const ownDraft = (n: (typeof record.notes)[number]) => !n.signedAt && n.authorId === memberId;
   const fileById = new Map(record.files.map((f) => [f.id, f]));
 
   const removable = new Set(removal.ids);
@@ -207,20 +210,17 @@ export async function RecordView({
         <div className="min-w-0 flex-1">
           <p className="text-[13px] text-muted">
             {tp("fileNo")} <span className="num">{formatFileNo(patient.fileNo, locale)}</span>
+            {patient.sex && <> · {tp(patient.sex)}</>}
+            {patient.dob && <> · {formatAge(patient.dob, now, locale)}</>}
           </p>
-          <h1 className="text-[22px] font-semibold">
+          <h1 className="break-words text-[22px] font-semibold">
             {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
           </h1>
-          {(patient.insurance || patient.emergencyContact) && (
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-muted">
-              {patient.insurance && (
-                <span>
-                  {tp("insurance")}: <span className="text-ink">{patient.insurance}</span>
-                </span>
-              )}
+          {patient.emergencyContact && (
+            <details className="mt-1 text-[14px] text-muted">
+              <summary className="cursor-pointer">{tp("emergency")}</summary>{" "}
               {patient.emergencyContact && (
                 <span>
-                  {tp("emergency")}:{" "}
                   <span className="text-ink">
                     {[patient.emergencyContact.name, patient.emergencyContact.relation]
                       .filter(Boolean)
@@ -233,8 +233,8 @@ export async function RecordView({
                   )}
                 </span>
               )}
-            </p>
-          )}
+            </details>
+          )}{" "}
         </div>
         {editButton}
       </header>
@@ -260,9 +260,9 @@ export async function RecordView({
 
       <section
         aria-label={t("details")}
-        className="mt-5 grid grid-cols-2 rounded-card border border-line bg-surface text-[15px] max-sm:[&>*:nth-child(n+3)]:border-t max-sm:[&>*:nth-child(even)]:border-s max-sm:[&>*]:border-line sm:grid-cols-4 sm:[&>*+*]:border-s sm:[&>*+*]:border-line"
+        className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-surface px-4 py-2 text-[15px]"
       >
-        <div className="p-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
           <p className="text-[13px] text-muted">{t("summary.next")}</p>
           <p className="num font-medium">
             {summary.next
@@ -284,36 +284,62 @@ export async function RecordView({
             />
           )}
         </div>
-        <div className="p-4">
-          <p className="text-[13px] text-muted">{t("summary.last")}</p>
-          <p className="num">{summary.last ? formatDate(summary.last.at, locale) : t("summary.none")}</p>
-        </div>
         {summary.balanceFils !== null && (
-          <div className="p-4">
+          <div className="py-1">
             <p className="text-[13px] text-muted">{t("summary.balance")}</p>
             <p className={`num font-semibold ${summary.balanceFils > 0 ? "text-amber-text" : ""}`}>
-              {formatMoney(summary.balanceFils, locale)}
+              {labels.has("account") && summary.balanceFils > 0 ? (
+                <Link className="underline" href={`${base}?tab=account`}>
+                  {formatMoney(summary.balanceFils, locale)}
+                </Link>
+              ) : (
+                formatMoney(summary.balanceFils, locale)
+              )}
             </p>
           </div>
         )}
-        <div className="p-4">
-          <p className="text-[13px] text-muted">{tp("phone")}</p>
-          <p dir="ltr" className="num text-start">
-            {formatPhone(patient.phone)}
-          </p>
-          <p className="num text-[14px] text-muted">
-            {[patient.sex ? tp(patient.sex) : null, patient.dob ? formatAge(patient.dob, now, locale) : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
       </section>
 
       <div className="mt-6">
         <div className="min-w-0">
+          <nav className="mb-4 flex flex-wrap items-center gap-3 md:hidden" aria-label={t("tabsLabel")}>
+            {groups
+              .filter((g) => ["overview", "treatment", "notes"].includes(g.key))
+              .map((g) => (
+                <Link
+                  className="py-2 aria-current:font-semibold aria-current:underline"
+                  key={g.key}
+                  aria-current={group === g ? "page" : undefined}
+                  href={`${base}?tab=${g.tabs[0]}`}
+                >
+                  {g.label}
+                </Link>
+              ))}
+            <SectionMenu key={tab}>
+              <summary className="cursor-pointer py-2 text-brand">{t("sectionsMenu")}</summary>
+              <div className="grid grid-cols-2">
+                {tabs.map(([key, label]) => (
+                  <Link
+                    key={key}
+                    className="py-3 aria-current:underline"
+                    aria-current={tab === key ? "page" : undefined}
+                    href={`${base}?tab=${key}`}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </SectionMenu>
+            {pendingTests > 0 && (
+              <Link href={`${base}?tab=tests`} className="text-amber-text underline">
+                {t("tabs.tests")} ({formatNumber(pendingTests, locale)})
+              </Link>
+            )}
+            {labels.has(tab) && <h2 className="basis-full font-semibold">{labels.get(tab)}</h2>}
+          </nav>
           <nav
             aria-label={t("tabsLabel")}
-            className="mb-5 flex gap-x-1 overflow-x-auto border-b border-line [scrollbar-width:none]"
+            className="mb-5 hidden md:flex flex-wrap gap-x-1 border-b border-line [scrollbar-width:none]"
           >
             {groups.map((g) => (
               <Link
@@ -332,7 +358,7 @@ export async function RecordView({
             ))}
           </nav>
           {group && group.tabs.length > 1 && (
-            <nav aria-label={group.label} className="-mt-2 mb-5 flex flex-wrap gap-2">
+            <nav aria-label={group.label} className="-mt-2 mb-5 hidden md:flex flex-wrap gap-2">
               {group.tabs.map((k) => (
                 <Link
                   key={k}
@@ -358,7 +384,14 @@ export async function RecordView({
             />
           )}
 
-          {tab === "details" && details}
+          {tab === "details" && (
+            <>
+              <p className="mb-3 text-muted">
+                {t("summary.last")} · {summary.last ? formatDate(summary.last.at, locale) : t("summary.none")}
+              </p>
+              {details}
+            </>
+          )}
 
           {tab === "body" && findings && (
             <BodyChart
@@ -477,42 +510,44 @@ export async function RecordView({
               )}
               <FoldedList
                 empty={<p className="text-muted">{t("notes.empty")}</p>}
-                items={record.notes.map((n, i) => ({
-                  id: n.id,
-                  type: "note",
-                  title: firstLine(n.body),
-                  meta: `${formatDate(localToUtc(n.visitDate, 12 * 60), locale)} · ${formatTime(n.createdAt, locale)} · ${n.authorName}`,
-                  badges: (
-                    <>
-                      {n.amendsNoteId && (
-                        <span className="rounded-chip bg-amber-bg px-2 text-[13px] text-amber-text">
-                          {t("notes.amendment")}
-                        </span>
-                      )}
-                      {!n.signedAt && (
-                        <span className="rounded-chip bg-surface-2 px-2 text-[13px] text-muted">
-                          {t("notes.draft")}
-                        </span>
-                      )}
-                    </>
-                  ),
-                  open: i === 0 || (!n.signedAt && n.authorId === memberId),
-                  body: (
-                    <>
-                      <p className="whitespace-pre-wrap text-[15px]">{n.body}</p>
-                      <div className="mt-2 flex flex-wrap items-start gap-2">
-                        <NoteActions
-                          id={n.id}
-                          body={n.body}
-                          signed={Boolean(n.signedAt)}
-                          isAuthor={n.authorId === memberId}
-                          canWrite={canWrite}
-                        />
-                        {removable.has(n.id) && <RemoveEntryButton kind="note" id={n.id} />}
-                      </div>
-                    </>
-                  ),
-                }))}
+                items={[...record.notes]
+                  .sort((a, b) => Number(ownDraft(b)) - Number(ownDraft(a)))
+                  .map((n, i) => ({
+                    id: n.id,
+                    type: "note",
+                    title: firstLine(n.body),
+                    meta: `${formatDate(localToUtc(n.visitDate, 12 * 60), locale)} · ${formatTime(n.createdAt, locale)} · ${n.authorName}`,
+                    badges: (
+                      <>
+                        {n.amendsNoteId && (
+                          <span className="rounded-chip bg-amber-bg px-2 text-[13px] text-amber-text">
+                            {t("notes.amendment")}
+                          </span>
+                        )}
+                        {!n.signedAt && (
+                          <span className="rounded-chip bg-surface-2 px-2 text-[13px] text-muted">
+                            {t("notes.draft")}
+                          </span>
+                        )}
+                      </>
+                    ),
+                    open: i === 0 || (!n.signedAt && n.authorId === memberId),
+                    body: (
+                      <>
+                        <p className="whitespace-pre-wrap text-[15px]">{n.body}</p>
+                        <div className="mt-2 flex flex-wrap items-start gap-2">
+                          <NoteActions
+                            id={n.id}
+                            body={n.body}
+                            signed={Boolean(n.signedAt)}
+                            isAuthor={n.authorId === memberId}
+                            canWrite={canWrite}
+                          />
+                          {removable.has(n.id) && <RemoveEntryButton kind="note" id={n.id} />}
+                        </div>
+                      </>
+                    ),
+                  }))}
               />
             </section>
           )}
@@ -534,53 +569,55 @@ export async function RecordView({
                     key: type,
                     label: t(`orders.types.${type}`),
                   }))}
-                  items={record.orders.map((o) => {
-                    const overdue = isOverdue(o, now);
-                    const open = o.status === "requested" || o.status === "scheduled";
-                    return {
-                      id: o.id,
-                      type: o.type,
-                      title: o.name,
-                      open: open || o.status === "result_uploaded",
-                      badges: (
-                        <span
-                          className={`rounded-chip px-2 text-[13px] ${overdue ? "bg-amber-bg font-medium text-amber-text" : "bg-surface-2 text-muted"}`}
-                        >
-                          {overdue ? t("orders.overdue") : t(`orders.status.${o.status}`)}
-                        </span>
-                      ),
-                      meta: [
-                        t(`orders.types.${o.type}`),
-                        o.dueAt ? t("orders.dueOn", { date: formatDate(o.dueAt, locale) }) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · "),
-                      body: (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {open && canUpload && (
-                            <UploadButton
-                              patientId={patient.id}
-                              orderId={o.id}
-                              kind="pdf"
-                              label={t("orders.uploadResult")}
-                              className={secondary}
-                            />
-                          )}
-                          {o.resultFileId && fileById.has(o.resultFileId) && (
-                            <OpenFileButton
-                              fileId={o.resultFileId}
-                              label={t("orders.viewResult")}
-                              className={secondary}
-                            />
-                          )}
-                          {o.status === "result_uploaded" && canWrite && (
-                            <ReviewButton id={o.id}>{t("orders.markReviewed")}</ReviewButton>
-                          )}
-                          {removable.has(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
-                        </div>
-                      ),
-                    };
-                  })}
+                  items={[...record.orders]
+                    .sort((a, b) => orderPriority(a) - orderPriority(b))
+                    .map((o) => {
+                      const overdue = isOverdue(o, now);
+                      const open = o.status === "requested" || o.status === "scheduled";
+                      return {
+                        id: o.id,
+                        type: o.type,
+                        title: o.name,
+                        open: open || o.status === "result_uploaded",
+                        badges: (
+                          <span
+                            className={`rounded-chip px-2 text-[13px] ${overdue ? "bg-amber-bg font-medium text-amber-text" : "bg-surface-2 text-muted"}`}
+                          >
+                            {overdue ? t("orders.overdue") : t(`orders.status.${o.status}`)}
+                          </span>
+                        ),
+                        meta: [
+                          t(`orders.types.${o.type}`),
+                          o.dueAt ? t("orders.dueOn", { date: formatDate(o.dueAt, locale) }) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                        body: (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {open && canUpload && (
+                              <UploadButton
+                                patientId={patient.id}
+                                orderId={o.id}
+                                kind="pdf"
+                                label={t("orders.uploadResult")}
+                                className={secondary}
+                              />
+                            )}
+                            {o.resultFileId && fileById.has(o.resultFileId) && (
+                              <OpenFileButton
+                                fileId={o.resultFileId}
+                                label={t("orders.viewResult")}
+                                className={secondary}
+                              />
+                            )}
+                            {o.status === "result_uploaded" && canWrite && (
+                              <ReviewButton id={o.id}>{t("orders.markReviewed")}</ReviewButton>
+                            )}
+                            {removable.has(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
+                          </div>
+                        ),
+                      };
+                    })}
                 />
               )}
             </section>
@@ -591,21 +628,17 @@ export async function RecordView({
           {tab === "files" && (
             <section className="mt-5 flex flex-col gap-5">
               {canWrite && (
-                // One button per shown folder, in the clinic's order (Settings › File folders).
-                <div className="flex flex-wrap gap-2">
-                  {(folders ?? [])
-                    .filter((f) => !f.hidden)
-                    .map((f) => (
-                      <UploadButton
-                        key={f.id}
-                        patientId={patient.id}
-                        folderId={f.id}
-                        kind={f.preset ?? "other"}
-                        label={`+ ${folderName(f)}`}
-                        className={secondary}
-                      />
-                    ))}
-                </div>
+                <AddFold label={t("files.uploadFile")}>
+                  <UploadButton
+                    patientId={patient.id}
+                    kind="other"
+                    label={t("files.chooseFile")}
+                    className={secondary}
+                    folders={(folders ?? [])
+                      .filter((f) => !f.hidden)
+                      .map((f) => ({ id: f.id, name: folderName(f), kind: f.preset ?? "other" }))}
+                  />
+                </AddFold>
               )}
               {record.files.length === 0 ? (
                 <p className="text-muted">{t("files.empty")}</p>
@@ -636,13 +669,18 @@ export async function RecordView({
                               </span>
                             </span>
                             {canWrite && (
-                              <MoveFileSelect
-                                fileId={f.id}
-                                current={folder.id}
-                                folders={(folders ?? [])
-                                  .filter((x) => !x.hidden || x.id === folder.id)
-                                  .map((x) => ({ id: x.id, name: folderName(x), hidden: x.hidden }))}
-                              />
+                              <details>
+                                <summary className="cursor-pointer text-sm text-brand">
+                                  {t("files.moveTo")}
+                                </summary>
+                                <MoveFileSelect
+                                  fileId={f.id}
+                                  current={folder.id}
+                                  folders={(folders ?? [])
+                                    .filter((x) => !x.hidden || x.id === folder.id)
+                                    .map((x) => ({ id: x.id, name: folderName(x), hidden: x.hidden }))}
+                                />
+                              </details>
                             )}
                             <OpenFileButton fileId={f.id} label={t("files.open")} className={secondary} />
                             {removable.has(f.id) && <RemoveEntryButton kind="file" id={f.id} />}

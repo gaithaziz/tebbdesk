@@ -137,6 +137,7 @@ export function DefaultRoleCard({ role }: { role: DefaultRoleRow }) {
   const tr = useTranslations("Roles");
   const { run, pending, error, done } = useRun();
   const [grants, setGrants] = useState<Grants>(role.grants);
+  const changes = PERMISSION_KEYS.filter((k) => JSON.stringify(grants[k]) !== JSON.stringify(role.grants[k]));
   return (
     <details className="group rounded-card border border-line bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-5 py-3.5 [&::-webkit-details-marker]:hidden">
@@ -157,6 +158,12 @@ export function DefaultRoleCard({ role }: { role: DefaultRoleRow }) {
         }}
       >
         <GrantsTable grants={grants} setGrants={setGrants} />
+        {changes.length > 0 && (
+          <p role="status">
+            {t("changes")} · {changes.map((k) => t(`permissions.${k.replace(".", "_")}`)).join(" · ")} ·{" "}
+            {t("members", { n: formatNumber(role.members, locale) })}
+          </p>
+        )}
         <p className="text-[13px] text-muted">{t("clinicOnly")}</p>
         <p className="text-[13px] text-muted">{t("twoStepNote")}</p>
         {error && (

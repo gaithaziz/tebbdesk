@@ -5,7 +5,7 @@ import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate } from "@/lib/format";
+import { formatNumber, formatDate } from "@/lib/format";
 import { createLabOrderAction, setLabDateAction } from "./actions";
 
 export type LabOrderDto = {
@@ -50,10 +50,75 @@ export function LabOrders({
       else setError(t("errors.invalid_state"));
     });
 
+  const active = orders
+    .filter((o) => !o.receivedOn)
+    .sort((a, b) => (a.dueAt ?? "z").localeCompare(b.dueAt ?? "z"));
+  const received = orders.filter((o) => o.receivedOn);
+  const renderOrders = (orders: LabOrderDto[]) => (
+    <ul className="divide-y divide-line-soft">
+      {orders.map((o) => {
+        const overdue = !o.receivedOn && o.dueAt && o.dueAt.slice(0, 10) < today;
+        return (
+          <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+            {o.tooth !== null && (
+              <span className="num rounded-chip border border-line px-1.5 text-[13px]">{o.tooth}</span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{o.name}</span>
+              <span className="block text-[13px] text-muted">{o.labName ?? t("noLab")}</span>
+            </span>
+            <span className="num text-[14px] text-muted">
+              {o.dueAt && (
+                <span className={overdue ? "text-amber-text" : ""}>
+                  {t("dueOn", { date: day(o.dueAt.slice(0, 10), locale) })}
+                </span>
+              )}
+            </span>
+            <span className="flex flex-wrap items-center gap-3 text-[14px]">
+              {o.sentOn ? (
+                <span className="num text-muted">{t("sentOn", { date: day(o.sentOn, locale) })}</span>
+              ) : (
+                canWrite && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => stamp(o.id, "sent")}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {t("markSent")}
+                  </button>
+                )
+              )}
+              {o.receivedOn ? (
+                <span className="num text-good-text">
+                  {t("receivedOn", { date: day(o.receivedOn, locale) })}
+                </span>
+              ) : (
+                o.sentOn &&
+                canWrite && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => stamp(o.id, "received")}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {t("markReceived")}
+                  </button>
+                )
+              )}
+              {removable.includes(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <section className="rounded-card border border-line bg-surface p-5" aria-label={t("title")}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h3 className="text-[16px] font-semibold">{t("title")}</h3>
+        <h3 className="text-[16px] font-semibold">
+          {t("title")} ({formatNumber(active.length, locale)})
+        </h3>
         {canWrite && !open && (
           <button
             type="button"
@@ -152,63 +217,17 @@ export function LabOrders({
       {orders.length === 0 ? (
         <p className="text-muted">{t("none")}</p>
       ) : (
-        <ul className="divide-y divide-line-soft">
-          {orders.map((o) => {
-            const overdue = !o.receivedOn && o.dueAt && o.dueAt.slice(0, 10) < today;
-            return (
-              <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-                {o.tooth !== null && (
-                  <span className="num rounded-chip border border-line px-1.5 text-[13px]">{o.tooth}</span>
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{o.name}</span>
-                  <span className="block text-[13px] text-muted">{o.labName ?? t("noLab")}</span>
-                </span>
-                <span className="num text-[14px] text-muted">
-                  {o.dueAt && (
-                    <span className={overdue ? "text-amber-text" : ""}>
-                      {t("dueOn", { date: day(o.dueAt.slice(0, 10), locale) })}
-                    </span>
-                  )}
-                </span>
-                <span className="flex flex-wrap items-center gap-3 text-[14px]">
-                  {o.sentOn ? (
-                    <span className="num text-muted">{t("sentOn", { date: day(o.sentOn, locale) })}</span>
-                  ) : (
-                    canWrite && (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => stamp(o.id, "sent")}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        {t("markSent")}
-                      </button>
-                    )
-                  )}
-                  {o.receivedOn ? (
-                    <span className="num text-good-text">
-                      {t("receivedOn", { date: day(o.receivedOn, locale) })}
-                    </span>
-                  ) : (
-                    o.sentOn &&
-                    canWrite && (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => stamp(o.id, "received")}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        {t("markReceived")}
-                      </button>
-                    )
-                  )}
-                  {removable.includes(o.id) && <RemoveEntryButton kind="order" id={o.id} />}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {renderOrders(active)}
+          {received.length > 0 && (
+            <details>
+              <summary className="cursor-pointer py-2">
+                {t("receivedHistory")} ({formatNumber(received.length, locale)})
+              </summary>
+              {renderOrders(received)}
+            </details>
+          )}
+        </>
       )}
     </section>
   );

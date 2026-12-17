@@ -27,6 +27,93 @@ export default function ServicesPage() {
             role: ctx.member.role,
           };
           const rows = await withTenant(ctx.clinic.id, (tx) => listServices(tx, actor));
+          type Rows = typeof rows;
+          const renderServices = (rows: Rows) => (
+            <>
+              {" "}
+              {/* Phones: one card per service (a table would scroll sideways). */}
+              <ul className="flex flex-col gap-3 sm:hidden">
+                {rows.map((s) => (
+                  <li
+                    key={s.id}
+                    className={`rounded-card border border-line bg-surface p-4 ${s.active ? "" : "text-faint"}`}
+                  >
+                    <p className="text-[16px] font-medium">
+                      {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                      {!s.active && (
+                        <span className="ms-2 text-[13px] font-normal text-muted">{t("inactive")}</span>
+                      )}
+                    </p>
+                    <p className="num mt-1 text-[14px] text-muted">
+                      {t("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                      {formatMoney(s.priceFils, locale)}
+                      {s.isBookableOnline ? ` · ${t("bookableOnline")}` : ""}
+                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <ServiceFormDialog
+                        active={s.active}
+                        triggerClassName="rounded-button border border-line-strong px-3 py-1.5 text-[14px] font-medium hover:bg-surface-2"
+                        service={{
+                          id: s.id,
+                          nameAr: s.nameAr,
+                          nameEn: s.nameEn,
+                          durationMin: s.durationMin,
+                          price: formatMoney(s.priceFils, "en", { unit: false }).replace(/,/g, ""),
+                          isBookableOnline: s.isBookableOnline,
+                        }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
+                <table className="w-full text-[15px]">
+                  <thead className="border-b border-line text-[13px] text-muted">
+                    <tr className="text-start">
+                      <th className="px-4 py-2.5 text-start font-medium">{t("nameAr")}</th>
+                      <th className="px-4 py-2.5 text-start font-medium">{t("duration")}</th>
+                      <th className="px-4 py-2.5 text-start font-medium">{t("price")}</th>
+                      <th className="px-4 py-2.5 text-start font-medium">{t("bookableOnline")}</th>
+                      <th className="px-4 py-2.5" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line-soft">
+                    {rows.map((s) => (
+                      <tr key={s.id} className={s.active ? "" : "text-faint"}>
+                        <td className="px-4 py-3 text-[16px] font-medium">
+                          {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                          {!s.active && (
+                            <span className="ms-2 text-[13px] font-normal text-muted">{t("inactive")}</span>
+                          )}
+                        </td>
+                        <td className="num px-4">
+                          {t("minutes", { n: formatNumber(s.durationMin, locale) })}
+                        </td>
+                        <td className="num whitespace-nowrap px-4">{formatMoney(s.priceFils, locale)}</td>
+                        <td className="px-4">{s.isBookableOnline ? t("yes") : t("no")}</td>
+                        <td className="px-4 text-end">
+                          <span className="inline-flex items-center gap-1">
+                            <ServiceFormDialog
+                              triggerClassName="rounded-control px-2.5 py-1 text-[14px] hover:bg-surface-2"
+                              service={{
+                                id: s.id,
+                                nameAr: s.nameAr,
+                                nameEn: s.nameEn,
+                                durationMin: s.durationMin,
+                                price: formatMoney(s.priceFils, "en", { unit: false }).replace(/,/g, ""),
+                                isBookableOnline: s.isBookableOnline,
+                              }}
+                            />
+                            <ActiveToggle id={s.id} active={s.active} />
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
           return (
             <Page narrow="xl">
               <PageHeader
@@ -43,89 +130,15 @@ export default function ServicesPage() {
                 </div>
               ) : (
                 <>
-                  {/* Phones: one card per service (a table would scroll sideways). */}
-                  <ul className="flex flex-col gap-3 sm:hidden">
-                    {rows.map((s) => (
-                      <li
-                        key={s.id}
-                        className={`rounded-card border border-line bg-surface p-4 ${s.active ? "" : "text-faint"}`}
-                      >
-                        <p className="text-[16px] font-medium">
-                          {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
-                          {!s.active && (
-                            <span className="ms-2 text-[13px] font-normal text-muted">{t("inactive")}</span>
-                          )}
-                        </p>
-                        <p className="num mt-1 text-[14px] text-muted">
-                          {t("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
-                          {formatMoney(s.priceFils, locale)}
-                          {s.isBookableOnline ? ` · ${t("bookableOnline")}` : ""}
-                        </p>
-                        <div className="mt-3 flex items-center gap-2">
-                          <ServiceFormDialog
-                            triggerClassName="rounded-button border border-line-strong px-3 py-1.5 text-[14px] font-medium hover:bg-surface-2"
-                            service={{
-                              id: s.id,
-                              nameAr: s.nameAr,
-                              nameEn: s.nameEn,
-                              durationMin: s.durationMin,
-                              price: formatMoney(s.priceFils, "en", { unit: false }).replace(/,/g, ""),
-                              isBookableOnline: s.isBookableOnline,
-                            }}
-                          />
-                          <ActiveToggle id={s.id} active={s.active} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="hidden overflow-x-auto rounded-card border border-line bg-surface sm:block">
-                    <table className="w-full text-[15px]">
-                      <thead className="border-b border-line text-[13px] text-muted">
-                        <tr className="text-start">
-                          <th className="px-4 py-2.5 text-start font-medium">{t("nameAr")}</th>
-                          <th className="px-4 py-2.5 text-start font-medium">{t("duration")}</th>
-                          <th className="px-4 py-2.5 text-start font-medium">{t("price")}</th>
-                          <th className="px-4 py-2.5 text-start font-medium">{t("bookableOnline")}</th>
-                          <th className="px-4 py-2.5" />
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line-soft">
-                        {rows.map((s) => (
-                          <tr key={s.id} className={s.active ? "" : "text-faint"}>
-                            <td className="px-4 py-3 text-[16px] font-medium">
-                              {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
-                              {!s.active && (
-                                <span className="ms-2 text-[13px] font-normal text-muted">
-                                  {t("inactive")}
-                                </span>
-                              )}
-                            </td>
-                            <td className="num px-4">
-                              {t("minutes", { n: formatNumber(s.durationMin, locale) })}
-                            </td>
-                            <td className="num whitespace-nowrap px-4">{formatMoney(s.priceFils, locale)}</td>
-                            <td className="px-4">{s.isBookableOnline ? t("yes") : t("no")}</td>
-                            <td className="px-4 text-end">
-                              <span className="inline-flex items-center gap-1">
-                                <ServiceFormDialog
-                                  triggerClassName="rounded-control px-2.5 py-1 text-[14px] hover:bg-surface-2"
-                                  service={{
-                                    id: s.id,
-                                    nameAr: s.nameAr,
-                                    nameEn: s.nameEn,
-                                    durationMin: s.durationMin,
-                                    price: formatMoney(s.priceFils, "en", { unit: false }).replace(/,/g, ""),
-                                    isBookableOnline: s.isBookableOnline,
-                                  }}
-                                />
-                                <ActiveToggle id={s.id} active={s.active} />
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  {renderServices(rows.filter((r) => r.active))}
+                  {rows.some((r) => !r.active) && (
+                    <details className="mt-4">
+                      <summary className="cursor-pointer py-2">
+                        {t("inactive")} ({formatNumber(rows.filter((r) => !r.active).length, locale)})
+                      </summary>
+                      {renderServices(rows.filter((r) => !r.active))}
+                    </details>
+                  )}{" "}
                 </>
               )}
             </Page>

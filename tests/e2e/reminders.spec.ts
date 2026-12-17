@@ -6,7 +6,7 @@ const tomorrow = () => {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(d);
 };
 
-test("tomorrow's appointment shows in the reminder list and sending it by WhatsApp marks it sent", async ({
+test("opening or closing WhatsApp leaves the reminder pending until explicit confirmation", async ({
   page,
   context,
 }, info) => {
@@ -52,19 +52,26 @@ test("tomorrow's appointment shows in the reminder list and sending it by WhatsA
   const row = reminders
     .getByRole("listitem")
     .filter({ hasText: "سارة خليل" })
-    .filter({ has: page.getByRole("link", { name: sendName }) })
+    .filter({ has: page.getByRole("button", { name: sendName }) })
     .first();
   await expect(row).toBeVisible();
   const sentRows = reminders
-    .getByRole("listitem")
+    .locator("details li")
     .filter({ hasText: "سارة خليل" })
     .filter({ hasText: msg(locale, "Reminders.sent") });
   const sentBefore = await sentRows.count();
-  const send = row.getByRole("link", { name: sendName });
-  await expect(send).toHaveAttribute("href", /^https:\/\/wa\.me\/962\d+\?text=/);
-  const popup = context.waitForEvent("page");
-  await send.click();
-  await (await popup).close();
-  // The row switches from the send link to "sent", so it is one more sent row, not the same locator.
+  await context.route("https://wa.me/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>mock</title>" }),
+  );
+  for (const choice of ["leavePending", "markSent"]) {
+    const popup = context.waitForEvent("page");
+    await row.getByRole("button", { name: sendName }).click();
+    const chat = await popup;
+    await chat.waitForFunction(() => document.title === "mock");
+    expect(await chat.evaluate(() => /^https:\/\/wa\.me\/962\d+\?text=/.test(location.href))).toBe(true);
+    await chat.close();
+    await expect(sentRows).toHaveCount(sentBefore);
+    await reminders.getByRole("button", { name: msg(locale, "Reminders." + choice) }).click();
+  }
   await expect(sentRows).toHaveCount(sentBefore + 1);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppointmentView } from "@/features/appointments/service";
-import { buildToday, waitingMinutes } from "./summary";
+import { personalVisit, buildToday, waitingMinutes } from "./summary";
 
 const now = new Date("2026-11-29T08:00:00Z");
 const appt = (
@@ -16,6 +16,7 @@ const appt = (
   practitionerId: "d1",
   roomId: null,
   seriesId: null,
+  pendingApproval: false,
   seriesPosition: null,
   patient: { id: "p" + id, nameAr: id, nameEn: null, phone: "+962790000000", fileNo: 1, allergies: [] },
   service: { id: "s", nameAr: "خدمة", nameEn: null },
@@ -81,4 +82,21 @@ describe("waitingMinutes", () => {
     expect(waitingMinutes(new Date(now.getTime() + 60_000), now)).toBe(0);
     expect(waitingMinutes(null, now)).toBe(0);
   });
+});
+
+it("excludes unapproved bookings and prioritizes only the signed-in practitioner's active and waiting visits", () => {
+  const visits = [
+    { ...appt("pending", "booked", 1), pendingApproval: true },
+    { ...appt("other", "arrived", 0, 35), practitionerId: "d2" },
+    appt("next", "confirmed", 15),
+    appt("short", "arrived", 0, 4),
+    appt("long", "arrived", 0, 20),
+    appt("active", "in_session", -10),
+  ];
+  const { columns } = buildToday(visits, now);
+  expect(columns.coming.map((a) => a.id)).toEqual(["next"]);
+  expect(personalVisit(columns, "d1", now)?.id).toBe("active");
+  expect(personalVisit({ ...columns, withDoctor: [] }, "d1", now)?.id).toBe("long");
+  expect(personalVisit(columns, "d3", now)).toBeUndefined();
+  expect(personalVisit(columns, undefined, now)).toBeUndefined();
 });

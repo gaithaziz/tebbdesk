@@ -1,6 +1,6 @@
 "use client";
 
-import { formatNumber } from "@/lib/format";
+import { formatMoney, parseMoneyToFils, formatNumber } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/routing";
 import { useState, useTransition } from "react";
@@ -42,7 +42,7 @@ export function SellPackage({ patientId, services }: { patientId: string; servic
     const s = services.find((x) => x.id === serviceId);
     if (s) patch(key, { serviceId, sessions, price: String((s.priceFils * sessions) / 1000) });
   };
-  const sum = lines.reduce((s, l) => s + (Number(l.price.replace(",", ".")) || 0), 0);
+  const sum = lines.reduce((n, l) => n + (parseMoneyToFils(l.price) ?? NaN), 0);
 
   if (!open)
     return (
@@ -160,11 +160,13 @@ export function SellPackage({ patientId, services }: { patientId: string; servic
           {t("addLine")}
         </button>
       )}
-      {lines.length > 1 && (
-        <p className="num text-[14px] font-medium">
-          {t("planTotal", { amount: sum.toFixed(3).replace(/\.?0+$/, "") })}
+      {Number.isSafeInteger(sum) && (
+        <p className="num font-medium">
+          {t("totalLabel")} · {formatMoney(sum, locale)}
+          <br />
+          {t("dueToday")} · {formatMoney(billMode === "upfront" ? sum : 0, locale)}
         </p>
-      )}
+      )}{" "}
       <fieldset className="flex flex-col gap-1.5">
         <legend className="text-[14px] font-medium">{t("billMode")}</legend>
         {(["upfront", "per_visit"] as const).map((m) => (

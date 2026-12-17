@@ -55,7 +55,7 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
   const state = cancelled ? "cancelled" : b.pending ? "pending" : "confirmed";
   const service = locale === "en" && b.serviceNameEn ? b.serviceNameEn : b.serviceNameAr;
   return (
-    <PublicShell clinic={clinic}>
+    <PublicShell clinic={{ ...clinic, ...b.branch }}>
       <section className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
         <div>
           <span
@@ -82,16 +82,16 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
               <dd className="num">{formatMoney(b.priceFils, locale)}</dd>
             </>
           )}
-          {clinic.address && (
+          {b.branch.address && (
             <>
               <dt className="text-muted">{t("where")}</dt>
               <dd>
-                {clinic.address}
-                {clinic.mapUrl && (
+                {b.branch.address}
+                {b.branch.mapUrl && (
                   <>
                     {" "}
                     <a
-                      href={clinic.mapUrl}
+                      href={b.branch.mapUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-brand underline"
@@ -103,29 +103,29 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
               </dd>
             </>
           )}
-          {clinic.phone && (
+          {b.branch.phone && (
             <>
               <dt className="text-muted">{t("phone")}</dt>
               <dd dir="ltr" className="num text-start">
-                <a href={`tel:${clinic.phone}`} className="text-brand">
-                  {formatPhone(clinic.phone)}
+                <a href={`tel:${b.branch.phone}`} className="text-brand">
+                  {formatPhone(b.branch.phone)}
                 </a>
               </dd>
             </>
           )}
         </dl>
-        {!cancelled && (
+        {!cancelled && !b.pending && (
           // Two ways, because phones differ: iPhone opens the .ics file in Calendar; Android's Calendar app doesn't
           // open .ics files, so it gets a Google Calendar link (opens the app, or the website) with the visit filled in.
-          <div className="flex flex-col gap-2">
-            <span className="text-[14px] text-muted">{t("addToCalendar")}</span>
+          <details>
+            <summary className="cursor-pointer py-3">{t("addToCalendar")}</summary>
             <div className="flex flex-wrap gap-2">
               <a
                 href={googleCalendarUrl({
                   start: b.startsAt,
                   end: b.endsAt,
                   title: `${clinic.nameAr} · ${b.serviceNameAr}`,
-                  location: clinic.address,
+                  location: b.branch.address,
                   description: b.practitionerName,
                 })}
                 target="_blank"
@@ -141,10 +141,16 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
                 {t("calendarApple")}
               </a>
             </div>
-          </div>
+          </details>
         )}
         {b.canChange ? (
-          <ManageActions token={token} serviceId={b.serviceId} practitionerId={b.practitionerId} />
+          <ManageActions
+            current={b.startsAt.toISOString()}
+            branchId={b.branch.branchId}
+            token={token}
+            serviceId={b.serviceId}
+            practitionerId={b.practitionerId}
+          />
         ) : (
           !cancelled && <p className="text-[14px] text-muted">{t("tooLate")}</p>
         )}

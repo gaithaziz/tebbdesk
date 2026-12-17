@@ -1,8 +1,17 @@
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, or, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import type { Db, Tx } from "@/server/db";
 import { runAsTenant } from "@/server/db";
-import { appointments, clinics, members, messages, patients, services, users } from "@/server/db/schema";
+import {
+  appointments,
+  branches,
+  clinics,
+  members,
+  messages,
+  patients,
+  services,
+  users,
+} from "@/server/db/schema";
 import { dayBounds } from "@/lib/tz";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
@@ -16,6 +25,15 @@ import { ForbiddenError } from "@/server/permissions/errors";
 
 export { ForbiddenError };
 
+const eligible = () =>
+  and(
+    eq(appointments.pendingApproval, false),
+    isNull(appointments.deletedAt),
+    isNull(patients.deletedAt),
+    inArray(appointments.status, ["booked", "confirmed"]),
+    eq(appointments.reminderOptIn, true),
+    eq(patients.whatsappOptIn, true),
+  );
 const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
 
 /**
@@ -29,17 +47,7 @@ export async function ensureReminders(tx: Tx, clinicId: string, dateKey: string)
     .select({ appointmentId: appointments.id, patientId: appointments.patientId })
     .from(appointments)
     .innerJoin(patients, eq(patients.id, appointments.patientId))
-    .where(
-      and(
-        isNull(appointments.deletedAt),
-        isNull(patients.deletedAt),
-        inArray(appointments.status, ["booked", "confirmed"]),
-        eq(appointments.reminderOptIn, true),
-        eq(patients.whatsappOptIn, true),
-        gte(appointments.startsAt, start),
-        lt(appointments.startsAt, end),
-      ),
-    );
+    .where(and(eligible(), gte(appointments.startsAt, start), lt(appointments.startsAt, end)));
   if (due.length === 0) return 0;
   const inserted = await tx
     .insert(messages)
@@ -72,6 +80,7 @@ export async function buildRemindersForAllClinics(database: Db, dateKey: string)
 }
 
 export type ReminderRow = {
+  branchName: string;
   id: string;
   status: (typeof messages.$inferSelect)["status"];
   appointmentStatus: (typeof appointments.$inferSelect)["status"];
@@ -98,6 +107,7 @@ export async function listReminders(tx: Tx, a: Actor, dateKey: string): Promise<
     .select({
       id: messages.id,
       status: messages.status,
+      branchName: branches.name,
       appointmentStatus: appointments.status,
       startsAt: appointments.startsAt,
       practitionerId: appointments.practitionerId,
@@ -111,14 +121,17 @@ export async function listReminders(tx: Tx, a: Actor, dateKey: string): Promise<
     .from(messages)
     .innerJoin(appointments, eq(appointments.id, messages.appointmentId))
     .innerJoin(patients, eq(patients.id, messages.patientId))
+    .innerJoin(branches, eq(branches.id, appointments.branchId))
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .innerJoin(members, eq(members.id, appointments.practitionerId))
     .innerJoin(users, eq(users.id, members.userId))
     .where(
       and(
         eq(messages.templateKey, REMINDER_TEMPLATE_KEY),
-        isNull(appointments.deletedAt),
-        inArray(appointments.status, ["booked", "confirmed"]),
+        eq(appointments.patientId, messages.patientId),
+        isNull(patients.deletedAt),
+        eq(messages.channel, "manual"),
+        or(eq(messages.status, "sent_manual"), and(eq(messages.status, "pending_manual"), eligible())),
         gte(appointments.startsAt, start),
         lt(appointments.startsAt, end),
         grant.level === "own" ? eq(appointments.practitionerId, a.memberId) : undefined,
@@ -128,6 +141,7 @@ export async function listReminders(tx: Tx, a: Actor, dateKey: string): Promise<
   return rows.map((r) => ({
     id: r.id,
     status: r.status,
+    branchName: r.branchName,
     appointmentStatus: r.appointmentStatus,
     startsAt: r.startsAt,
     patient: { id: r.patientId, nameAr: r.nameAr, nameEn: r.nameEn, phone: r.phone },
@@ -138,11 +152,12 @@ export async function listReminders(tx: Tx, a: Actor, dateKey: string): Promise<
 
 export type MarkResult = { ok: true } | { ok: false; error: "not_found" };
 
-/** Staff opened the wa.me link: record it as sent (manual). Idempotent. */
+/** Explicit staff confirmation only. Lock eligibility through the write and audit. */
 export async function markSentManual(
   tx: Tx,
   a: Actor,
   messageId: string,
+  expectedStart: Date,
   now = new Date(),
 ): Promise<MarkResult> {
   const [row] = await tx
@@ -153,7 +168,18 @@ export async function markSentManual(
     })
     .from(messages)
     .innerJoin(appointments, eq(appointments.id, messages.appointmentId))
-    .where(eq(messages.id, messageId));
+    .innerJoin(patients, eq(patients.id, messages.patientId))
+    .where(
+      and(
+        eq(messages.id, messageId),
+        eq(appointments.patientId, messages.patientId),
+        eq(messages.templateKey, REMINDER_TEMPLATE_KEY),
+        eq(messages.channel, "manual"),
+        eq(appointments.startsAt, expectedStart),
+        eligible(),
+      ),
+    )
+    .for("update");
   if (!row) return { ok: false, error: "not_found" };
   if (
     !can(asMember(a), "appointments.view_book", {
@@ -164,6 +190,7 @@ export async function markSentManual(
     throw new ForbiddenError();
   }
   if (row.status === "sent_manual") return { ok: true };
+  if (row.status !== "pending_manual") return { ok: false, error: "not_found" };
   await tx
     .update(messages)
     .set({ status: "sent_manual", sentAt: now, sentBy: a.memberId })

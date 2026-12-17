@@ -64,9 +64,11 @@ export async function PlansTab({
             </header>
             {phases.map((phase) => (
               <div key={phase} className="border-b border-line-soft px-5 py-3 last:border-0">
-                <h4 className="text-[13px] font-semibold text-muted">
-                  {t("phaseN", { n: formatNumber(phase, locale) })}
-                </h4>
+                {phases.length > 1 && (
+                  <h4 className="text-[13px] font-semibold text-muted">
+                    {t("phaseN", { n: formatNumber(phase, locale) })}
+                  </h4>
+                )}
                 <ul className="mt-1">
                   {p.items
                     .filter((i) => i.phase === phase)

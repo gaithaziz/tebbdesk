@@ -4,15 +4,13 @@ import { z } from "zod";
 import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import { createPatientSchema, fieldErrors, updatePatientSchema } from "./schemas";
-import { createPatient, softDeletePatient, updatePatient } from "./service";
-
-type Existing = { id: string; nameAr: string; fileNo: number };
+import { type DuplicateMatch, createPatient, softDeletePatient, updatePatient } from "./service";
 
 export type ActionResult =
   | { ok: true; id?: string }
   | { ok: false; error: "forbidden" | "signed_out" | "read_only" | "not_found" | "unknown" }
   | { ok: false; error: "validation"; fields: Record<string, string> }
-  | { ok: false; error: "duplicate"; existing: Existing };
+  | { ok: false; error: "duplicate"; existing: DuplicateMatch };
 
 const run = <T>(fn: (a: StaffActor) => Promise<T>) => runStaff("patients", fn);
 
