@@ -115,21 +115,24 @@ async function DebtSection({
                     {!d.cancelled && open && <ReasonAction id={d.id} kind="cancelDebt" />}
                   </div>
                   {d.payments.length > 0 && (
-                    <ul className="flex flex-col gap-1 border-s-2 border-line ps-3 text-[13px]">
-                      {d.payments.map((p) => (
-                        <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-                          <span className="num">{day(p.date, locale)}</span>
-                          <span className={`num ${p.voided ? "line-through" : "text-ink"}`}>
-                            {m(p.amountFils)}
-                          </span>
-                          {p.voided ? (
-                            <span className="text-faint">{te("voided")}</span>
-                          ) : (
-                            <ReasonAction id={p.id} kind="voidPayment" />
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                    <details>
+                      <summary className="cursor-pointer py-2">{t("history")}</summary>
+                      <ul className="flex flex-col gap-1 border-s-2 border-line ps-3 text-[13px]">
+                        {d.payments.map((p) => (
+                          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+                            <span className="num">{day(p.date, locale)}</span>
+                            <span className={`num ${p.voided ? "line-through" : "text-ink"}`}>
+                              {m(p.amountFils)}
+                            </span>
+                            {p.voided ? (
+                              <span className="text-faint">{te("voided")}</span>
+                            ) : (
+                              <ReasonAction id={p.id} kind="voidPayment" />
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </li>
               );

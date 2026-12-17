@@ -123,6 +123,20 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                 ? `${formatDate(days[0].date, locale, { withYear: false })} – ${formatDate(days[6].date, locale)}`
                 : formatDate(localToUtc(dateKey, 12 * 60), locale, { weekday: true });
 
+          const roomNav = (
+            <nav aria-label={t("rooms")} className="mb-3 flex flex-wrap gap-2 text-[14px]">
+              {[{ id: undefined, name: t("allRooms") }, ...rooms].map((r) => (
+                <Link
+                  key={r.id ?? "all"}
+                  href={`/calendar?d=${dateKey}${view === "day" ? "" : "&view=" + view}${r.id ? `&room=${r.id}` : ""}`}
+                  aria-current={r.id === roomFilter ? "page" : undefined}
+                  className={`break-words max-w-full rounded-chip border px-3 py-1 ${r.id === roomFilter ? "border-brand bg-surface-2 font-medium" : "border-line text-muted hover:bg-surface-2"}`}
+                >
+                  {r.name}
+                </Link>
+              ))}
+            </nav>
+          );
           return (
             <Page>
               <PageHeader
@@ -154,20 +168,19 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   </>
                 }
               />
-              {view === "day" && rooms.length > 0 && (
-                <nav aria-label={t("rooms")} className="mb-3 flex flex-wrap gap-2 text-[14px]">
-                  {[{ id: undefined, name: t("allRooms") }, ...rooms].map((r) => (
-                    <Link
-                      key={r.id ?? "all"}
-                      href={`/calendar?d=${dateKey}${r.id ? `&room=${r.id}` : ""}`}
-                      aria-current={r.id === roomFilter ? "page" : undefined}
-                      className={`rounded-chip border px-3 py-1 ${r.id === roomFilter ? "border-brand bg-surface-2 font-medium" : "border-line text-muted hover:bg-surface-2"}`}
-                    >
-                      {r.name}
-                    </Link>
-                  ))}
-                </nav>
-              )}
+              {(rooms.length > 1 ||
+                roomFilter ||
+                (rooms.length === 1 && loaded.appointments.some((a) => !a.roomId))) &&
+                (rooms.length > 4 ? (
+                  <details key={roomFilter ?? "all"} className="mb-3">
+                    <summary className="cursor-pointer py-2 text-sm">
+                      {t("rooms")} · {rooms.find((r) => r.id === roomFilter)?.name ?? t("allRooms")}
+                    </summary>
+                    {roomNav}
+                  </details>
+                ) : (
+                  roomNav
+                ))}
               {view === "day" ? (
                 <CalendarDay
                   key={dateKey}
@@ -188,6 +201,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                 />
               ) : view === "month" ? (
                 <CalendarMonth
+                  roomFilter={roomFilter}
                   monthStart={monthStart}
                   todayKey={todayKey}
                   appointments={appointments}
@@ -204,6 +218,8 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                 />
               ) : (
                 <CalendarWeek
+                  selectedKey={dateKey}
+                  roomFilter={roomFilter}
                   days={days}
                   appointments={appointments}
                   practitioners={options.practitioners}

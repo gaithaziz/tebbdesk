@@ -163,7 +163,10 @@ export function BranchEditForm({
           <button
             type="button"
             disabled={pending}
-            onClick={() => run(() => archiveBranchAction(branch.id))}
+            onClick={() => {
+              if (window.confirm(t("confirmArchive", { name: branch.name })))
+                run(() => archiveBranchAction(branch.id));
+            }}
             className="h-10 rounded-button border border-line-strong px-4 text-[15px] hover:bg-surface-3 disabled:opacity-60"
           >
             {t("archive")}

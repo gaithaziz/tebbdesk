@@ -1,3 +1,4 @@
+import { QuickSearch } from "./quick-search";
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { Page, PageHeader } from "@/components/ui/page";
@@ -18,8 +19,8 @@ import {
 } from "@/lib/format";
 import type { Locale } from "@/i18n/routing";
 import type { patients } from "@/server/db/schema";
-import { can } from "@/server/permissions/can";
-import type { RoleKey } from "@/server/permissions/matrix";
+import { can, type MemberForPermissions } from "@/server/permissions/can";
+
 import { VerifyOnlinePatient } from "@/features/booking/approvals";
 import { DeletePatientButton } from "./delete-button";
 import type { PatientListExtra } from "./service";
@@ -63,6 +64,7 @@ function hrefFor(q: string, page: number, open?: string, doctor?: string) {
 }
 
 export async function PatientList({
+  canCreate,
   rows,
   extras,
   q,
@@ -73,6 +75,7 @@ export async function PatientList({
   doctor,
   me,
 }: {
+  canCreate: boolean;
   rows: PatientRow[];
   extras: Map<string, PatientListExtra>;
   q: string;
@@ -110,6 +113,7 @@ export async function PatientList({
         title={t("title")}
         actions={
           <>
+            <QuickSearch directory />
             <form action="/patients" role="search" className="flex min-w-0 flex-1 sm:flex-none">
               {doctor && <input type="hidden" name="doctor" value={doctor} />}
               <input
@@ -121,13 +125,15 @@ export async function PatientList({
                 className="w-full min-w-0 rounded-button border border-line-strong px-3 py-2 text-start focus:border-brand sm:w-72"
               />
             </form>
-            <PatientFormDialog
-              mode="create"
-              triggerClassName={primaryButton}
-              initialPhone={looksLikePhone ? q : undefined}
-              practitioners={practitioners}
-              defaultTreating={me}
-            />
+            {canCreate && (
+              <PatientFormDialog
+                mode="create"
+                triggerClassName={primaryButton}
+                initialPhone={looksLikePhone ? q : undefined}
+                practitioners={practitioners}
+                defaultTreating={me}
+              />
+            )}
           </>
         }
       />
@@ -158,7 +164,7 @@ export async function PatientList({
         <div className="mt-16 text-center">
           <h2 className="text-[18px] font-semibold">{q ? t("noResults.title") : t("empty.title")}</h2>
           <p className="mt-1 text-muted">{q ? t("noResults.body") : t("empty.body")}</p>
-          {q && looksLikePhone && (
+          {canCreate && q && looksLikePhone && (
             <div className="mt-4 flex justify-center">
               <PatientFormDialog
                 mode="create"
@@ -282,8 +288,7 @@ export async function PatientList({
 /** Quick view slid in from the end side (docs/DESIGN.md › Layout, PLAN.md §7 › Patient side panel). */
 export async function PatientPanel({
   patient,
-  role,
-  memberId,
+  member,
   balanceFils,
   appointments,
   openInvoices,
@@ -296,8 +301,7 @@ export async function PatientPanel({
 }: {
   practitioners?: PractitionerChoice[];
   patient: PatientRow;
-  role: RoleKey;
-  memberId: string;
+  member: MemberForPermissions;
   balanceFils: number;
   appointments: { id: string; startsAt: Date; status: string; serviceName: string; doctorName: string }[];
   openInvoices: { id: string; number: number; outstandingFils: number }[];
@@ -314,13 +318,33 @@ export async function PatientPanel({
   const ta = await getTranslations("Account");
   const tAppt = await getTranslations("Appointments");
   const tc = await getTranslations("Clinical");
-  const member = { id: memberId, role };
+
   const canEdit = can(member, "patients.manage", { mode: "write" });
   const canDelete = can(member, "settings.manage", { mode: "write" });
   const clinical = can(member, "clinical.view_edit", { ownedByMember: true });
   const alerts = patient.alerts;
   const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
   const phoneDigits = patient.phone.replace(/\D/g, "");
+  const now = new Date();
+  const upcoming = appointments.filter((a) => a.startsAt >= now).reverse();
+  const past = appointments.filter((a) => a.startsAt < now);
+  const appointmentRow = (a: (typeof appointments)[number]) => (
+    <li key={a.id} className="flex items-center gap-4 py-2.5">
+      <span className="num w-16 shrink-0 text-[14px] leading-tight">
+        <span className="block">{formatDate(a.startsAt, locale, { withYear: false })}</span>
+        <span className="block text-muted">{formatTime(a.startsAt, locale)}</span>
+      </span>
+      <span className="min-w-0 flex-1 text-[15px] leading-tight">
+        <span className="block truncate">{a.serviceName}</span>
+        <span className="block truncate text-[14px] text-muted">{a.doctorName}</span>
+      </span>
+      <span
+        className={`shrink-0 rounded-chip px-2 py-0.5 text-[13px] ${a.status === "no_show" ? "bg-red-bg text-red-text" : "bg-surface-2 text-muted"}`}
+      >
+        {tAppt(`status.${a.status}`)}
+      </span>
+    </li>
+  );
   const treatingName = practitioners.find((p) => p.memberId === patient.treatingMemberId)?.name;
 
   return (
@@ -500,37 +524,25 @@ export async function PatientPanel({
           {appointments.length === 0 ? (
             <p className="mt-1.5 text-muted">{t("appointmentsEmpty")}</p>
           ) : (
-            <ul className="mt-2 divide-y divide-line-soft">
-              {appointments.map((a) => (
-                <li key={a.id} className="flex items-center gap-4 py-2.5">
-                  <span className="num w-16 shrink-0 text-[14px] leading-tight">
-                    <span className="block">{formatDate(a.startsAt, locale, { withYear: false })}</span>
-                    <span className="block text-muted">{formatTime(a.startsAt, locale)}</span>
-                  </span>
-                  <span className="min-w-0 flex-1 text-[15px] leading-tight">
-                    <span className="block truncate">{a.serviceName}</span>
-                    <span className="block truncate text-[14px] text-muted">{a.doctorName}</span>
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-chip px-2 py-0.5 text-[13px] ${a.status === "no_show" ? "bg-red-bg text-red-text" : "bg-surface-2 text-muted"}`}
-                  >
-                    {tAppt(`status.${a.status}`)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              {upcoming.length > 0 && (
+                <ul className="mt-2 divide-y divide-line-soft">{upcoming.map(appointmentRow)}</ul>
+              )}
+              {past.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer py-2">
+                    {t("olderVisits")} · {formatNumber(past.length, locale)}
+                  </summary>
+                  <ul className="divide-y divide-line-soft">{past.map(appointmentRow)}</ul>
+                </details>
+              )}
+            </>
           )}
         </section>
 
-        {clinical && (
-          <section className="border-b border-line px-6 py-4">
-            <h3 className="text-[14px] font-semibold text-muted">{t("history")}</h3>
-            <p className="mt-1.5 text-muted">{t("historyEmpty")}</p>
-          </section>
-        )}
-
         {(patient.nameEn || patient.dob || treatingName) && (
-          <section className="border-b border-line px-6 py-4 text-[14px] text-muted">
+          <details className="border-b border-line px-6 py-4 text-[14px] text-muted">
+            <summary className="cursor-pointer">{t("optionalProfile")}</summary>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {treatingName && (
                 <>
@@ -553,7 +565,7 @@ export async function PatientPanel({
                 </>
               )}
             </dl>
-          </section>
+          </details>
         )}
 
         <footer className="mt-auto flex flex-col gap-3 px-6 pt-4 pb-[max(var(--safe-bottom),1rem)]">
@@ -565,7 +577,12 @@ export async function PatientPanel({
               triggerClassName="self-start rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
             />
           )}
-          {canDelete && <DeletePatientButton id={patient.id} />}
+          {canDelete && (
+            <details>
+              <summary className="cursor-pointer py-2">{t("manageFile")}</summary>
+              <DeletePatientButton id={patient.id} />
+            </details>
+          )}
         </footer>
       </aside>
     </div>

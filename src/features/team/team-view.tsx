@@ -259,7 +259,13 @@ export function MemberRow({
             aria-label={t("role")}
             value={row.customRoleId ? `custom:${row.customRoleId}` : row.role}
             disabled={pending}
-            onChange={(e) => run(() => changeRoleAction({ memberId: row.memberId, role: e.target.value }))}
+            onChange={(e) => {
+              const role = e.target.value;
+              if (
+                window.confirm(t("confirmRole", { name: row.name, role: e.target.selectedOptions[0].text }))
+              )
+                run(() => changeRoleAction({ memberId: row.memberId, role }));
+            }}
             className="rounded-button border border-line-strong bg-surface px-2 py-1 text-[14px]"
           >
             {ASSIGNABLE_ROLES.filter((r) => viewerIsOwner || r !== "co_owner").map((r) => (
@@ -290,30 +296,38 @@ export function MemberRow({
           {t("practitioner")}
         </label>
         {!isOwner && !isSelf && (
-          <button
-            type="button"
-            disabled={pending}
-            className={`${link} ${disabled ? "" : "!text-red-text-2"}`}
-            onClick={() => run(() => setActiveAction({ memberId: row.memberId, active: disabled }))}
-          >
-            {disabled ? t("enable") : t("disable")}
-          </button>
-        )}
-        {!isOwner && !isSelf && row.managed && (
-          <button
-            type="button"
-            disabled={pending}
-            className={link}
-            onClick={() =>
-              run(
-                () => resetPasswordAction(row.memberId),
-                (r) => setPassword((r as unknown as { oneTimePassword: string }).oneTimePassword),
-              )
-            }
-          >
-            {t("newPassword")}
-          </button>
-        )}
+          <details>
+            <summary className="cursor-pointer py-2">{t("manageAccount")}</summary>
+            <div className="flex flex-wrap gap-3">
+              {" "}
+              {!isOwner && !isSelf && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  className={`${link} ${disabled ? "" : "!text-red-text-2"}`}
+                  onClick={() => run(() => setActiveAction({ memberId: row.memberId, active: disabled }))}
+                >
+                  {disabled ? t("enable") : t("disable")}
+                </button>
+              )}
+              {!isOwner && !isSelf && row.managed && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  className={link}
+                  onClick={() =>
+                    run(
+                      () => resetPasswordAction(row.memberId),
+                      (r) => setPassword((r as unknown as { oneTimePassword: string }).oneTimePassword),
+                    )
+                  }
+                >
+                  {t("newPassword")}
+                </button>
+              )}
+            </div>
+          </details>
+        )}{" "}
       </div>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">

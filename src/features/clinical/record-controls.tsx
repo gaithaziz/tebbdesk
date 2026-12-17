@@ -60,6 +60,28 @@ const Err = ({ message }: { message: string | null }) =>
     </p>
   ) : null;
 
+export function SectionMenu({ children }: { children: ReactNode }) {
+  return (
+    <details
+      className="open:basis-full"
+      onClick={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest("a") &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey
+        ) {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+        }
+      }}
+    >
+      {children}
+    </details>
+  );
+}
+
 export function NoteComposer({ patientId }: { patientId: string }) {
   const t = useTranslations("Clinical.notes");
   const [text, setText] = useState("");
@@ -167,7 +189,7 @@ export function NoteActions({
             }}
             className={secondary}
           >
-            {t("edit")}
+            {t("resume")}
           </button>
           <button
             type="button"

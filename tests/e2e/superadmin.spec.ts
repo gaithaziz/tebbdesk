@@ -1,6 +1,9 @@
+import { fixtureDb } from "./fixture-db";
 import postgres from "postgres";
 import { expect, test } from "@playwright/test";
 import { ADMIN_ORIGIN, localeOf, msg, PASSWORD, totp, url } from "./helpers";
+
+test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeAll(async () => {
   // The platform owner's two-step login is set up in this test, so start from "not set up yet" on every run.
@@ -17,10 +20,6 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   page,
 }, info) => {
   const locale = localeOf(info);
-  test.skip(
-    locale !== "ar",
-    "The console is Arabic-first; one pass is enough (English shares the same code paths).",
-  );
   await page.goto(`${ADMIN_ORIGIN}${url(locale, "/login")}`);
   await page.getByLabel(msg(locale, "Login.email")).fill("admin@tebbak.test");
   await page.getByLabel(msg(locale, "Login.password")).fill(PASSWORD);
@@ -63,6 +62,58 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   await back.getByRole("button", { name: msg(locale, "Admin.status.confirm") }).click();
   await expect(page.getByText(msg(locale, "Admin.status.active")).first()).toBeVisible();
 
+  // A reason is required. The default support grant is view-only and ends on the next request.
+  const supportButton = (key: string) =>
+    page.getByRole("button", { name: msg(locale, "Admin.support." + key), exact: true });
+  await supportButton("start").click();
+  await expect(page.locator("input[type=radio][value=view]")).toBeChecked();
+  await page.getByLabel(msg(locale, "Admin.reason")).fill("اختبار صلاحيات الدعم");
+  await supportButton("startConfirm").click();
+  await expect(supportButton("end")).toBeVisible();
+  const opened = page.context().waitForEvent("page");
+  await supportButton("open").click();
+  const clinic = await opened;
+  try {
+    await expect(clinic.getByRole("navigation", { name: msg(locale, "Shell.navLabel") })).toBeVisible();
+    await expect(clinic.getByRole("button", { name: msg(locale, "Appointments.new.button") })).toHaveCount(0);
+    await clinic.goto(url(locale, "/patients"));
+    await expect(clinic.getByRole("searchbox")).toBeVisible();
+    await expect(clinic.getByRole("button", { name: msg(locale, "Patients.new"), exact: true })).toHaveCount(
+      0,
+    );
+    await supportButton("end").click();
+    await expect(supportButton("start")).toBeVisible();
+    await clinic.reload();
+    await expect(clinic.getByRole("heading", { name: msg(locale, "Access.not_member.title") })).toBeVisible();
+  } finally {
+    await clinic.close();
+    if (await supportButton("end").isVisible()) await supportButton("end").click();
+  }
+
+  // Use an abbreviated real grant to test automatic expiry with the tab still open.
+  await supportButton("start").click();
+  await page.getByLabel(msg(locale, "Admin.reason")).fill("Expiry check");
+  await supportButton("startConfirm").click();
+  await expect(supportButton("end")).toBeVisible();
+  const fixture = fixtureDb();
+  try {
+    const expired =
+      await fixture`update support_grants set expires_at=now()+interval '8 seconds' where clinic_id=(select id from clinics where slug='smile') and reason='Expiry check' and ended_at is null and expires_at>now() returning id`;
+    expect(expired).toHaveLength(1);
+  } finally {
+    await fixture.end();
+  }
+  const popup = page.context().waitForEvent("page");
+  await supportButton("open").click();
+  const timed = await popup;
+  try {
+    await expect(timed.getByRole("navigation", { name: msg(locale, "Shell.navLabel") })).toBeVisible();
+    await expect(timed).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 15000 });
+    await expect(timed.getByLabel(msg(locale, "Login.email"))).toBeVisible();
+    await expect(timed.getByRole("navigation")).toHaveCount(0);
+  } finally {
+    await timed.close();
+  }
   // Settings: the owner changes their own password (and back, so the demo login keeps working).
   const NEW_PASSWORD = "A-new-demo-pass-1";
   await page
@@ -81,6 +132,10 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
     await expect(page.getByText(pw("saved"))).toBeVisible();
   }
   // A wrong current password is refused.
+  await page
+    .locator("summary")
+    .filter({ hasText: pw("title") })
+    .click();
   await page.getByLabel(pw("current"), { exact: true }).fill("not-the-password-1");
   await page.getByLabel(pw("next"), { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel(pw("confirm"), { exact: true }).fill(NEW_PASSWORD);

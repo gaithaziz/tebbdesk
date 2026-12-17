@@ -27,9 +27,7 @@ export async function ProgressTab({
   locale: Locale;
 }) {
   const t = await getTranslations("Progress");
-  const keys = [...new Set([...getPack(pack).measurements, ...Object.keys(series)])].filter((k) =>
-    getMeasurement(k),
-  );
+  const keys = Object.keys(series).filter((k) => series[k].length && getMeasurement(k));
   const options = getPack(pack)
     .measurements.filter((k) => CATALOG[k])
     .map((k) => ({
@@ -82,7 +80,22 @@ export async function ProgressTab({
                       </span>
                     )}
                   </p>
-                  <LineChart points={pts} label={name} locale={locale} />
+                  {pts.length > 1 && (
+                    <>
+                      <LineChart points={pts} label={name} locale={locale} />
+                      <details>
+                        <summary className="cursor-pointer py-2 text-sm">{t("history")}</summary>
+                        <ul>
+                          {[...pts].reverse().map((pt, i) => (
+                            <li key={i} className="num">
+                              {formatDate(new Date(pt.date + "T12:00:00Z"), locale)} · {fmt(pt.value, locale)}{" "}
+                              {def.unit}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </>
+                  )}
                 </>
               ) : (
                 <p className="text-[14px] text-muted">{t("noReadings")}</p>

@@ -107,7 +107,7 @@ undo, one step, same day: arrived → booked|confirmed · in_session → arrived
 
 ### Reminder message
 
-`scheduled → sent → delivered → read`, or `failed` (error shown to the owner). Quick replies (`confirm` / `cancel` / `reschedule`) arrive by webhook and update the appointment. In manual mode, a row is `pending_manual` until staff tap "send" (`wa.me` link), then `sent_manual`.
+`scheduled → sent → delivered → read`, or `failed` (error shown to the owner). Quick replies (`confirm` / `cancel` / `reschedule`) arrive by webhook and update the appointment. In manual mode, a row is `pending_manual` until staff explicitly confirm sending after opening WhatsApp. A `sent_manual` entry records a staff report, never delivery. Active, approved bookings require both patient and appointment opt-in at launch and confirmation.
 
 ### Clinic lifecycle (subscription)
 
@@ -190,11 +190,14 @@ A pack is **config + widgets**, chosen in the setup wizard and changeable later:
 
 Clinic settings: on/off; which services and practitioners are bookable; minimum notice (default 2h); how far ahead (default 30 days); auto-confirm vs needs approval; buffer between appointments. Show prices to patients (default on): when off, the server leaves service prices out of the public booking page and the change/cancel link, so they never reach the browser. Each clinic's switch lives in its own `clinics.settings.booking`; only that clinic's owner can change it.
 
+- Public management links and calendar downloads expire at the scheduled end of the visit, including after a move. Before expiry the minimum notice period still governs changes and cancellation. Invalid and expired links reveal no visit details.
 - Slots = working hours − existing appointments − blocks/breaks − buffers, at the service's duration.
 - The patient gives name + phone. If the phone matches an existing patient, link the booking; otherwise create a patient with `source = online` for reception to verify. No patient accounts.
 - Anti-abuse: Turnstile + a rate limit per phone and per IP, and at most 2 future online bookings per phone.
 
 ## Money and time
+
+Finance ranges include both dates in Amman. This week begins Saturday and ends today. Reports and CSV use the same interval. Doctor shares apply the rate in effect in each visit’s month. The rate editor and recurring bills use the final selected month. Outstanding balances and today’s cash remain current snapshots.
 
 - **Money**: integer **fils** (`bigint`), 1 JD = 1000 fils. Never floats. Shown as `٣٥ د.أ` (fils shown only when non-zero: `٣٥٫٥٠٠ د.أ`). Prices are **tax-inclusive**. Store the tax portion on the invoice once the accountant confirms the rule (PLAN §10–11, `TODO(legal)`).
 - **Discounts** need `payments.discount` and stay within the member's limit, a percentage of what is being collected (this visit, or everything owed); staff may type them as an amount or a percentage, the server checks the amount. «Forgive the rest» is a discount equal to the unpaid part, so it follows the same limit (owner and accountant: no limit); with nothing paid it closes the bill with no payment. Discounts are spread over the open invoices oldest first, like payments. Each one is audited with the amount and reason.

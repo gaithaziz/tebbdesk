@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { AdminGate } from "@/features/admin/admin-gate";
+import { getEnv } from "@/server/env";
 import { NewClinicForm } from "@/features/admin/controls";
 
 export async function generateMetadata() {
@@ -27,7 +28,7 @@ async function New() {
         <Page narrow="lg">
           <PageHeader title={t("title")} />
           <Card bodyClassName="p-5 sm:p-6">
-            <NewClinicForm />
+            <NewClinicForm baseDomain={getEnv().APP_BASE_DOMAIN} />
           </Card>
         </Page>
       )}

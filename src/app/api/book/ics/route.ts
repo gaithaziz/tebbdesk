@@ -12,13 +12,13 @@ export async function GET(req: Request) {
     return new Response(null, { status: 429 });
   const token = new URL(req.url).searchParams.get("t") ?? "";
   const b = await withTenant(clinic.id, (tx) => bookingByToken(tx, clinic, token));
-  if (!b || b.status === "cancelled") return new Response(null, { status: 404 });
+  if (!b || b.pending || b.status === "cancelled") return new Response(null, { status: 404 });
   const ics = buildIcs({
     uid: b.id,
     start: b.startsAt,
     end: b.endsAt,
     title: `${clinic.nameAr} · ${b.serviceNameAr}`,
-    location: clinic.address,
+    location: b.branch.address,
     description: b.practitionerName,
   });
   return new Response(ics, {

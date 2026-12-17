@@ -19,6 +19,7 @@ const WEEK_ORDER = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as const;
  */
 export async function CalendarMonth({
   monthStart,
+  roomFilter,
   todayKey,
   appointments,
   closedDays,
@@ -28,6 +29,7 @@ export async function CalendarMonth({
 }: {
   /** `YYYY-MM-01` */
   monthStart: string;
+  roomFilter?: string;
   todayKey: string;
   appointments: AppointmentView[];
   /** Weekday keys with no opening hours. */
@@ -93,7 +95,7 @@ export async function CalendarMonth({
             <Fragment key={key}>
               {list.length > 0 ? (
                 <DayPeek
-                  href={`/calendar?d=${key}`}
+                  href={`/calendar?d=${key}${roomFilter ? "&room=" + roomFilter : ""}`}
                   label={dateLabel}
                   ariaLabel={cellLabel}
                   className={cellClass}
@@ -123,20 +125,11 @@ export async function CalendarMonth({
                     </span>
                   )}
 
-                  {/* Phones: just the count as dots (the day opens on tap). */}
                   {list.length > 0 && (
-                    <span className="flex flex-wrap items-center gap-0.5 sm:hidden" aria-hidden>
-                      {list.slice(0, 4).map((a) => (
-                        <span key={a.id} className={`size-1.5 rounded-full ${dotClass(a.status)}`} />
-                      ))}
-                      {list.length > 4 && (
-                        <span className="num text-[11px] text-muted">
-                          +{formatNumber(list.length - 4, locale)}
-                        </span>
-                      )}
+                    <span className="num text-sm font-medium sm:hidden">
+                      {formatNumber(list.length, locale)}
                     </span>
                   )}
-
                   {/* Tablet and desktop: the first three appointments. */}
                   <ul className="hidden flex-col gap-0.5 sm:flex">
                     {list.slice(0, 3).map((a) => (
@@ -165,7 +158,7 @@ export async function CalendarMonth({
                 </DayPeek>
               ) : (
                 <Link
-                  href={`/calendar?d=${key}`}
+                  href={`/calendar?d=${key}${roomFilter ? "&room=" + roomFilter : ""}`}
                   role="gridcell"
                   aria-label={cellLabel}
                   className={cellClass}
@@ -194,20 +187,11 @@ export async function CalendarMonth({
                     </span>
                   )}
 
-                  {/* Phones: just the count as dots (the day opens on tap). */}
                   {list.length > 0 && (
-                    <span className="flex flex-wrap items-center gap-0.5 sm:hidden" aria-hidden>
-                      {list.slice(0, 4).map((a) => (
-                        <span key={a.id} className={`size-1.5 rounded-full ${dotClass(a.status)}`} />
-                      ))}
-                      {list.length > 4 && (
-                        <span className="num text-[11px] text-muted">
-                          +{formatNumber(list.length - 4, locale)}
-                        </span>
-                      )}
+                    <span className="num text-sm font-medium sm:hidden">
+                      {formatNumber(list.length, locale)}
                     </span>
                   )}
-
                   {/* Tablet and desktop: the first three appointments. */}
                   <ul className="hidden flex-col gap-0.5 sm:flex">
                     {list.slice(0, 3).map((a) => (
@@ -241,18 +225,4 @@ export async function CalendarMonth({
       </div>
     </div>
   );
-}
-
-function dotClass(status: AppointmentView["status"]): string {
-  switch (status) {
-    case "completed":
-      return "bg-done";
-    case "no_show":
-      return "bg-red-fill";
-    case "in_session":
-    case "arrived":
-      return "bg-brand";
-    default:
-      return "border border-ink-2 bg-surface";
-  }
 }

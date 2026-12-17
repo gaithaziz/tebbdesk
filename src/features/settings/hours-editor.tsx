@@ -19,6 +19,9 @@ export function HoursEditor({
 }) {
   const t = useTranslations("Settings.hours");
   const router = useRouter();
+  type Day = (typeof WEEKDAYS)[number];
+  const [source, setSource] = useState<Day>(WEEKDAYS[0]);
+  const [targets, setTargets] = useState<Day[]>([]);
   const [hours, setHours] = useState<WorkingHours>(initial);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<SettingsResult | null>(null);
@@ -55,6 +58,56 @@ export function HoursEditor({
 
   return (
     <div>
+      <details className="mb-4 rounded-card border border-line bg-surface p-3">
+        <summary className="cursor-pointer font-medium">{t("copyHours")}</summary>
+        <label className="my-3 flex gap-3">
+          {t("sourceDay")}
+          <select
+            value={source}
+            onChange={(e) => {
+              setSource(e.target.value as Day);
+              setTargets([]);
+            }}
+          >
+            {WEEKDAYS.map((day) => (
+              <option key={day} value={day}>
+                {t(`days.${day}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-3">
+          {WEEKDAYS.filter((d) => d !== source).map((d) => (
+            <label key={d} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={targets.includes(d)}
+                onChange={(e) =>
+                  setTargets(e.target.checked ? [...targets, d] : targets.filter((k) => k !== d))
+                }
+              />
+              {t(`days.${d}`)}
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="min-h-11 text-brand underline disabled:opacity-50"
+          disabled={!targets.length}
+          onClick={() => {
+            setHours((h) => {
+              const next = { ...h };
+              for (const d of targets) next[d] = structuredClone(h[source]);
+              return next;
+            });
+            setSaved(false);
+            setResult(null);
+            setTargets([]);
+          }}
+        >
+          {t("applyDays")}
+        </button>
+      </details>
       <ul className="divide-y divide-line-soft rounded-card border border-line bg-surface">
         {WEEKDAYS.map((day) => {
           const ranges = hours[day];

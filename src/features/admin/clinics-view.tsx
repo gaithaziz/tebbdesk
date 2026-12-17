@@ -26,8 +26,6 @@ export async function StatusBadge({ status }: { status: ClinicStatus }) {
   );
 }
 
-const GB = 1024 ** 3;
-
 /** The dashboard tile counts paid periods ending within this many days. */
 const RENEWAL_WINDOW_DAYS = 14;
 
@@ -44,7 +42,14 @@ export async function ClinicsView({
   const t = await getTranslations("Admin");
   const live = all.filter((r) => r.status !== "archived");
   const archivedCount = all.length - live.length;
-  const rows = showArchived ? all.filter((r) => r.status === "archived") : live;
+  const priority = (r: ClinicRow) => Number(["past_due", "read_only"].includes(r.status));
+  const rows = showArchived
+    ? all.filter((r) => r.status === "archived")
+    : [...live].sort(
+        (a, b) =>
+          priority(b) - priority(a) ||
+          (coverageEnd(a)?.getTime() ?? Infinity) - (coverageEnd(b)?.getTime() ?? Infinity),
+      );
   const count = (s: ClinicStatus[]) => live.filter((r) => s.includes(r.status)).length;
   const now = new Date();
   const soon = new Date(now.getTime() + RENEWAL_WINDOW_DAYS * 86_400_000);
@@ -110,7 +115,7 @@ export async function ClinicsView({
             <table className="w-full min-w-[820px] text-[15px]">
               <thead>
                 <tr className="border-b border-line-soft text-start text-[13px] text-muted">
-                  {["clinic", "plan", "status", "seats", "storage", "activity", "renewal"].map((k) => (
+                  {["clinic", "plan", "status", "activity", "renewal"].map((k) => (
                     <th key={k} className="px-4 py-3 text-start font-medium">
                       {t(`cols.${k}`)}
                     </th>
@@ -133,16 +138,6 @@ export async function ClinicsView({
                       <td className="px-4 py-3">{t(`create.plans.${r.plan}`)}</td>
                       <td className="px-4 py-3">
                         <StatusBadge status={r.status} />
-                      </td>
-                      <td className="num px-4 py-3">
-                        {formatNumber(r.practitioners, locale)}
-                        {r.practitionerLimit !== null && ` / ${formatNumber(r.practitionerLimit, locale)}`}
-                      </td>
-                      <td className="num px-4 py-3">
-                        {formatNumber(Math.round((r.storageBytes / GB) * 10) / 10, locale)}
-                        {r.storageLimit !== null &&
-                          ` / ${formatNumber(Math.round(r.storageLimit / GB), locale)}`}{" "}
-                        {t("gb")}
                       </td>
                       <td className="num px-4 py-3 text-muted">
                         {r.lastActivity ? formatDate(r.lastActivity, locale) : "—"}

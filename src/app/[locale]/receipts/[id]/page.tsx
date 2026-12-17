@@ -156,14 +156,15 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
               </Link>
             </div>
             {r.canDelete && (
-              <div className="mx-auto mt-4 flex max-w-md justify-center print:hidden">
+              <details className="mx-auto mt-4 max-w-md text-center print:hidden">
+                <summary className="cursor-pointer py-3">{t("actionsMenu")}</summary>
                 <DeleteReceiptButton
                   paymentId={r.paymentId}
                   canDeleteWithBill={r.canDeleteWithBill}
                   afterHref={`/patients?p=${r.patient.id}`}
                   className="rounded-button border border-line-strong px-5 py-2.5 font-medium text-red-text-2 hover:bg-red-bg"
                 />
-              </div>
+              </details>
             )}
           </Page>
         );

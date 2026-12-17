@@ -418,7 +418,10 @@ export function CollectDialog({
                     <span className="text-[13px] text-muted">{t("payNow")}</span>
                     <input
                       value={amount ?? filsToInput(dueBeforeForgive)}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => {
+                        setForgive(false);
+                        setAmount(e.target.value);
+                      }}
                       inputMode="decimal"
                       dir="ltr"
                       className={`${field} num`}

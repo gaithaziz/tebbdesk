@@ -5,7 +5,7 @@ import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate } from "@/lib/format";
+import { formatNumber, formatDate } from "@/lib/format";
 import { addFindingAction } from "./actions";
 import { REGIONS, type Region } from "./regions";
 import { activeFindings, type FindingEntry } from "./state";
@@ -204,8 +204,10 @@ export function BodyChart({
               </form>
             )}
             {history.length > 0 && (
-              <div className="border-t border-line-soft pt-3">
-                <h4 className="text-[13px] font-semibold text-muted">{t("history")}</h4>
+              <details className="border-t border-line-soft pt-3">
+                <summary className="cursor-pointer text-sm">
+                  {t("history")} ({formatNumber(history.length, locale)})
+                </summary>
                 <ul className="mt-1 flex flex-col gap-0.5 text-[14px] text-muted">
                   {history.map((e) => (
                     <li key={e.id} className="flex flex-wrap items-center gap-x-2">
@@ -218,7 +220,7 @@ export function BodyChart({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
           </div>
         )}

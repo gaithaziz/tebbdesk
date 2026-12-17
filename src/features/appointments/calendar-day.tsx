@@ -4,10 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatTime } from "@/lib/format";
-import { dayBounds, minutesOfDay, parseHm } from "@/lib/tz";
+import { dateKeyOf, dayBounds, minutesOfDay, parseHm } from "@/lib/tz";
 import { HoverCard } from "@/components/ui/hover-card";
-import { useRouter } from "@/i18n/navigation";
-import { moveAppointmentAction } from "./actions";
+
 import { AppointmentCard } from "./appointment-card";
 import { AppointmentDetails } from "./appointment-dialog";
 import { OPEN_EVENT } from "./new-appointment";
@@ -66,19 +65,10 @@ export function CalendarDay({
   const locale = useLocale() as Locale;
   const [now, setNow] = useState<Date | null>(null);
   const [selected, setSelected] = useState<AppointmentView | null>(null);
-  const router = useRouter();
-  const tn = useTranslations("Appointments.new");
   // Dragging an appointment to another time or practitioner (mouse only; the Move dialog is the keyboard way).
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
   const dragged = useRef(false);
-  const [moveWarning, setMoveWarning] = useState<{
-    id: string;
-    startsAt: string;
-    practitionerId: string;
-    text: string;
-  } | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
-
+  const [proposal, setProposal] = useState<{ startsAt: Date; practitionerId: string }>();
   // The now-line moves every minute. Starts null so server and client markup match on first render.
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -121,38 +111,6 @@ export function CalendarDay({
     window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { practitionerId, startsAt } }));
   }
 
-  async function moveTo(id: string, startsAt: string, practitionerId: string, override = false) {
-    setMoveError(null);
-    const res = await moveAppointmentAction({
-      id,
-      startsAt,
-      practitionerId,
-      overrideBlock: override,
-      overrideRoom: override,
-    });
-    if (res.ok) {
-      setMoveWarning(null);
-      router.refresh();
-      return;
-    }
-    if (res.error === "blocked" || res.error === "room_busy") {
-      setMoveWarning({
-        id,
-        startsAt,
-        practitionerId,
-        text:
-          res.error === "blocked"
-            ? tn("blockedWarning", { reason: "reason" in res && res.reason ? res.reason : "" })
-            : tn("roomBusyWarning"),
-      });
-      return;
-    }
-    setMoveWarning(null);
-    setMoveError(
-      tn.has(`errors.${res.error}`) ? tn(`errors.${res.error}` as "errors.unknown") : tn("errors.unknown"),
-    );
-  }
-
   /** Drops an appointment at screen point (x, y): the column under it and the snapped time. */
   function dropAt(a: AppointmentView, x: number, y: number, grab: number) {
     const col = document.elementsFromPoint(x, y).find((el) => (el as HTMLElement).dataset.col) as
@@ -164,12 +122,13 @@ export function CalendarDay({
     const snapped = Math.round(raw / SNAP_MIN) * SNAP_MIN;
     const startsAt = new Date(dayStart.getTime() + snapped * 60_000);
     if (startsAt.getTime() === a.startsAt.getTime() && practitionerId === a.practitionerId) return;
-    void moveTo(a.id, startsAt.toISOString(), practitionerId);
+    setProposal({ startsAt, practitionerId });
+    setSelected(a);
   }
 
   /** Mouse: drag after 6px. Touch: press and hold, then drag (a quick swipe still scrolls the page). */
   function startDrag(e: React.PointerEvent, a: AppointmentView) {
-    if (!canManage[a.practitionerId] || !canMove(a.status)) return;
+    if (a.pendingApproval || !canManage[a.practitionerId] || !canMove(a.status)) return;
     const startX = e.clientX;
     const startY = e.clientY;
     const target = e.currentTarget as HTMLElement;
@@ -241,7 +200,7 @@ export function CalendarDay({
 
   /** Keyboard: Alt + ↑/↓ moves 15 minutes, Alt + ←/→ moves to the neighbouring practitioner's column. */
   function keyMove(e: React.KeyboardEvent, a: AppointmentView) {
-    if (!e.altKey || !canManage[a.practitionerId] || !canMove(a.status)) return;
+    if (!e.altKey || a.pendingApproval || !canManage[a.practitionerId] || !canMove(a.status)) return;
     let startsAt = a.startsAt;
     let practitionerId = a.practitionerId;
     if (e.key === "ArrowUp") startsAt = new Date(a.startsAt.getTime() - SNAP_MIN * 60_000);
@@ -255,7 +214,8 @@ export function CalendarDay({
       practitionerId = next.memberId;
     } else return;
     e.preventDefault();
-    void moveTo(a.id, startsAt.toISOString(), practitionerId);
+    setProposal({ startsAt, practitionerId });
+    setSelected(a);
   }
 
   if (practitioners.length === 0) {
@@ -265,47 +225,73 @@ export function CalendarDay({
   const sorted = [...appointments].sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime());
   const doctorName = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
 
+  const finished = (a: AppointmentView) =>
+    !!now && a.endsAt < now && ["completed", "cancelled", "no_show"].includes(a.status);
+  const earlier = sorted.filter(finished);
+  const active = sorted.filter((a) => !finished(a));
+  const phoneRow = (a: AppointmentView) => {
+    const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
+    const unconfirmed = now ? isUnconfirmed(a.status, a.startsAt, now) : false;
+    return (
+      <li key={a.id}>
+        <button
+          type="button"
+          onClick={() => setSelected(a)}
+          className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 text-start"
+        >
+          <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 truncate text-[16px] font-medium">{label}</span>
+              {a.patient.allergies.length > 0 && (
+                <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                  {t("allergyShort")}
+                </span>
+              )}
+            </span>
+            <span className="block truncate text-[14px] text-muted">
+              {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+              {!solo && <> · {doctorName(a.practitionerId)}</>} ·{" "}
+              <span
+                className={unconfirmed ? "text-amber-text" : a.status === "no_show" ? "text-red-text-2" : ""}
+              >
+                {a.pendingApproval
+                  ? t("pendingApproval")
+                  : unconfirmed
+                    ? t("unconfirmed")
+                    : t(`status.${a.status}`)}
+              </span>
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
   return (
     <>
       {/* Phones: "my day" as one list (docs/DESIGN.md › Layout). The grid below is for tablets and up. */}
+      {now && dateKey >= dateKeyOf(now) && ranges.length > 0 && Object.values(canBook).some(Boolean) && (
+        <button
+          type="button"
+          className="min-h-11 font-medium text-brand sm:hidden"
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { slotDay: dateKey } }))}
+        >
+          {t("findDaySlot")}
+        </button>
+      )}
       <ul className="mt-2 divide-y divide-line-soft rounded-card border border-line bg-surface sm:hidden">
         {sorted.length === 0 && <li className="px-4 py-6 text-[14px] text-muted">{t("dayEmpty")}</li>}
-        {sorted.map((a) => {
-          const label = locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
-          const unconfirmed = now ? isUnconfirmed(a.status, a.startsAt, now) : false;
-          return (
-            <li key={a.id}>
-              <button
-                type="button"
-                onClick={() => setSelected(a)}
-                className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 text-start"
-              >
-                <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
-                <span className="min-w-0">
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 truncate text-[16px] font-medium">{label}</span>
-                    {a.patient.allergies.length > 0 && (
-                      <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
-                        {t("allergyShort")}
-                      </span>
-                    )}
-                  </span>
-                  <span className="block truncate text-[14px] text-muted">
-                    {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
-                    {!solo && <> · {doctorName(a.practitionerId)}</>} ·{" "}
-                    <span
-                      className={
-                        unconfirmed ? "text-amber-text" : a.status === "no_show" ? "text-red-text-2" : ""
-                      }
-                    >
-                      {unconfirmed ? t("unconfirmed") : t(`status.${a.status}`)}
-                    </span>
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {active.map(phoneRow)}
+        {earlier.length > 0 && (
+          <li>
+            <details>
+              <summary className="cursor-pointer p-4">
+                {t("finishedCount", { n: formatNumber(earlier.length, locale) })}
+              </summary>
+              <ul className="divide-y divide-line-soft">{earlier.map(phoneRow)}</ul>
+            </details>
+          </li>
+        )}
       </ul>
       {ranges.length === 0 && (
         <p className="mt-5 rounded-card border border-line bg-surface-2 px-4 py-3 text-[15px] text-muted">
@@ -418,7 +404,7 @@ export function CalendarDay({
                                 ? "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                                 : undefined
                             }
-                            aria-label={`${label} ${formatTime(a.startsAt, locale)} ${t(`status.${a.status}`)}`}
+                            aria-label={`${label} ${formatTime(a.startsAt, locale)} ${a.pendingApproval ? t("pendingApproval") : t(`status.${a.status}`)}`}
                             className={`absolute inset-x-1 select-none [-webkit-touch-callout:none] overflow-hidden rounded-control px-2 py-1 text-start text-[14px] leading-tight ${blockClass(a, unconfirmed)} ${drag?.id === a.id ? "z-20 cursor-grabbing opacity-80 shadow-lg" : ""}`}
                             style={{
                               top,
@@ -483,43 +469,18 @@ export function CalendarDay({
           </div>
         </div>
       </div>
-      {moveWarning && (
-        <div
-          role="alertdialog"
-          aria-label={moveWarning.text}
-          className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-lg flex-wrap items-center gap-3 rounded-card border border-amber-fill bg-amber-bg px-4 py-3 text-[15px] text-amber-text shadow-lg"
-        >
-          <span className="flex-1">{moveWarning.text}</span>
-          <button
-            type="button"
-            onClick={() =>
-              void moveTo(moveWarning.id, moveWarning.startsAt, moveWarning.practitionerId, true)
-            }
-            className="rounded-button border border-amber-fill bg-surface px-3 py-1.5 font-medium"
-          >
-            {tn("moveAnyway")}
-          </button>
-          <button type="button" onClick={() => setMoveWarning(null)} className="px-2 py-1.5 text-muted">
-            {t("cancel")}
-          </button>
-        </div>
-      )}
-      {moveError && (
-        <p
-          role="alert"
-          className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-lg rounded-card bg-red-bg px-4 py-3 text-red-text shadow-lg"
-        >
-          {moveError}
-        </p>
-      )}
       {selected && (
         <AppointmentDetails
+          proposal={proposal}
           appt={selected}
           rooms={rooms}
           practitioners={practitioners}
           canManage={canManage[selected.practitionerId] ?? false}
           canConfirm={canBook[selected.practitionerId] ?? false}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            setProposal(undefined);
+          }}
         />
       )}
     </>

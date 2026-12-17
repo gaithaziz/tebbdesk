@@ -30,6 +30,7 @@
     "assistant": "Assistant"
   },
   "Shell": {
+    "account": "Account",
     "navLabel": "Sections",
     "signOut": "Sign out",
     "security": "Security",
@@ -41,7 +42,7 @@
     "pastDue": "The clinic's renewal is overdue. Unless it is renewed by {date}, the clinic becomes read-only.",
     "bookingLink": {
       "title": "Online booking link",
-      "copy": "Copy link",
+      "copy": "Copy booking link",
       "copied": "Copied",
       "open": "Open"
     },
@@ -122,6 +123,10 @@
     }
   },
   "Today": {
+    "resumeSetup": "Resume setup",
+    "earlierToday": "Earlier today",
+    "nextArrival": "Next arrival",
+    "mine": "My visit",
     "title": "Today",
     "summary": "Today's summary",
     "done": "Done",
@@ -190,6 +195,7 @@
     "requiredEyebrow": "Once · about a minute",
     "requiredTitle": "Protect your account",
     "requiredBody": "Your role in this clinic opens the team, the settings or all the finances, so signing in also needs a code from your phone.",
+    "setupOptional": "Set up two-step login",
     "optionalBody": "Add a code from your phone to your password. Optional for your role, and recommended.",
     "confirmPassword": "To start, type your password",
     "start": "Continue",
@@ -219,6 +225,12 @@
     }
   },
   "Patients": {
+    "verifyMatch": "Confirm identity and select the existing file",
+    "lookupFailed": "Could not verify this file. Retry or change your search.",
+    "retryLookup": "Retry",
+    "olderVisits": "Earlier appointments",
+    "optionalProfile": "Additional details",
+    "manageFile": "Manage file",
     "title": "Patients",
     "new": "New patient",
     "newTitle": "New patient",
@@ -247,6 +259,8 @@
     "saving": "Saving…",
     "close": "Close",
     "duplicate": {
+      "optedIn": "WhatsApp consent recorded",
+      "notOptedIn": "No WhatsApp consent recorded",
       "title": "This number belongs to another patient",
       "open": "Open file"
     },
@@ -313,6 +327,7 @@
   "Settings": {
     "title": "Settings",
     "services": {
+      "toggleError": "Could not change service status. Try again.",
       "title": "Services and prices",
       "hint": "What the clinic offers, how long it takes and its price",
       "back": "Settings",
@@ -383,7 +398,10 @@
         "not_found": "We couldn't find the branch.",
         "unknown": "Couldn't save. Try again.",
         "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-      }
+      },
+      "copyHours": "Copy working hours",
+      "sourceDay": "Copy from",
+      "applyDays": "Apply to selected days"
     },
     "team": {
       "title": "Team",
@@ -452,7 +470,8 @@
         "fromLogo": "Or click anywhere on the logo to take its colour",
         "logoAlt": "Clinic logo: click to take a colour",
         "nothingThere": "That spot is transparent or white. Click a coloured part of the logo."
-      }
+      },
+      "advanced": "Advanced colour tools"
     },
     "setup": {
       "title": "Finish setting up the clinic",
@@ -537,7 +556,9 @@
     "groups": {
       "clinic": "Clinic",
       "offer": "Services and booking",
-      "people": "People and data"
+      "people": "People and data",
+      "daily": "Daily operations",
+      "admin": "Administration"
     },
     "wizard": {
       "title": "Guided setup",
@@ -556,7 +577,11 @@
         "services": "What you offer, how long it takes and the price. Add a few now, the rest later.",
         "team": "Add the doctors and reception staff. Each person chooses their own password.",
         "booking": "Let patients book from your own page. You can keep this off until you are ready."
-      }
+      },
+      "core": "Core setup {n} of 3",
+      "solo": "I work alone",
+      "phoneOnly": "We book by phone",
+      "noPractitioner": "Add an active practitioner to book appointments"
     },
     "plan": {
       "title": "Plan",
@@ -598,10 +623,15 @@
         "forbidden": "You don't have permission to do this.",
         "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
         "unknown": "Something went wrong. Try again."
-      }
+      },
+      "reorder": "Reorder",
+      "rename": "Rename",
+      "done": "Done"
     }
   },
   "Appointments": {
+    "moreOptions": "More options",
+    "pendingApproval": "Pending approval",
     "close": "Close",
     "cancel": "Cancel",
     "minutes": "{n} min",
@@ -711,6 +741,8 @@
         "capped": "A schedule books up to 13 weeks or 40 visits. Book again for a longer course.",
         "preview": "Visits to book",
         "loading": "Checking the calendar…",
+        "reviewCount": "{n} to review",
+        "validDates": "Available dates",
         "previewError": "Couldn't check the calendar. Try again.",
         "count": "{n} of {total} will be booked",
         "untickHint": "untick a visit to skip it; clashes start unticked.",
@@ -739,6 +771,8 @@
       "undo_too_late": "You can only undo on the same day.",
       "undo_billed": "A payment was taken or a service was added on this visit's bill. Delete the receipt first, then undo."
     },
+    "findDaySlot": "Find a free time on this day",
+    "finishedCount": "Finished appointments ({n})",
     "closedDay": "The clinic is closed this day (see working hours).",
     "dayEmpty": "No appointments.",
     "unconfirmed": "Unconfirmed",
@@ -940,9 +974,14 @@
     "cancel": "Cancel",
     "reopen": "Reopen the cash box",
     "reopenBody": "The previous count is cleared, payments can be taken again, and the box is closed once more afterwards. The previous count and the reason stay in the log.",
-    "reopenReason": "Why reopen it"
+    "reopenReason": "Why reopen it",
+    "short": "Shortage",
+    "excess": "Excess",
+    "matches": "Cash matches",
+    "management": "Manage cash box"
   },
   "Clinical": {
+    "sectionsMenu": "Sections",
     "title": "Patient record",
     "tabsLabel": "Record sections",
     "tabs": {
@@ -977,7 +1016,8 @@
       "sign": "Sign and lock",
       "amend": "Amend",
       "amendHint": "A signed note can't be edited; a new signed amendment is added below it.",
-      "saveAmend": "Save amendment"
+      "saveAmend": "Save amendment",
+      "resume": "Resume draft"
     },
     "orders": {
       "type": "Type",
@@ -990,9 +1030,9 @@
         "other": "Other"
       },
       "status": {
-        "requested": "Requested",
+        "requested": "Awaiting result",
         "scheduled": "Scheduled",
-        "result_uploaded": "Result uploaded",
+        "result_uploaded": "Awaiting review",
         "reviewed": "Reviewed"
       },
       "overdue": "Overdue, no result",
@@ -1025,7 +1065,10 @@
         "other": "Other"
       },
       "moveTo": "Move to folder",
-      "moveFailed": "Couldn't move the file."
+      "moveFailed": "Couldn't move the file.",
+      "destination": "Destination folder",
+      "chooseFile": "Choose file",
+      "uploadFile": "Upload file"
     },
     "upload": {
       "uploading": "Uploading…",
@@ -1066,7 +1109,7 @@
     "groups": {
       "overview": "Overview",
       "treatment": "Treatment",
-      "notes": "Notes",
+      "notes": "Notes and forms",
       "orders": "Prescriptions and tests",
       "info": "Details and account"
     },
@@ -1079,12 +1122,13 @@
       "noPrescription": "No prescriptions yet.",
       "newPrescription": "New prescription",
       "openTests": "Open tests"
-    }
+    },
+    "photoHistory": "Photo history"
   },
   "Reminders": {
     "title": "Reminders to send",
     "empty": "No reminders for tomorrow.",
-    "send": "Send on WhatsApp",
+    "send": "Open WhatsApp",
     "sent": "Sent",
     "unconfirmed": "Unconfirmed",
     "confirmed": "Confirmed",
@@ -1095,9 +1139,14 @@
       "signed_out": "Your session ended. Sign in again.",
       "forbidden": "You don't have permission to do this.",
       "read_only": "The clinic is read-only right now. Nothing can be added or changed."
-    }
+    },
+    "markSent": "Mark as sent",
+    "leavePending": "Leave pending",
+    "stale": "Chat unavailable or appointment changed. Refresh and try again.",
+    "history": "Reminder history"
   },
   "Receipt": {
+    "actionsMenu": "Receipt actions",
     "title": "Payment receipt",
     "invoice": "Invoice no.",
     "date": "Date",
@@ -1182,6 +1231,8 @@
       "confirm": "Change status"
     },
     "create": {
+      "clinic": "Clinic",
+      "compare": "Compare plans",
       "title": "New clinic",
       "created": "Clinic created",
       "open": "Open clinic",
@@ -1224,6 +1275,8 @@
       "created": "Created"
     },
     "payment": {
+      "older": "Older payments",
+      "renewal": "Next renewal",
       "title": "Record a payment",
       "history": "Payments",
       "none": "No payments yet.",
@@ -1239,6 +1292,7 @@
       }
     },
     "limits": {
+      "edit": "Edit limits",
       "title": "Limits",
       "extra": "Extra practitioners",
       "storage": "Storage (GB)",
@@ -1267,6 +1321,7 @@
       "activeEditUntil": "Edit access open until {time}"
     },
     "member": {
+      "recovery": "Account recovery",
       "title": "Team",
       "resetTwoFactor": "Reset two-step login",
       "resetTwoFactorTitle": "After checking the person's identity",
@@ -1406,9 +1461,15 @@
     "invite": "Send invitation",
     "invited": "Invitation sent to {email}. The link works for 72 hours and lets them choose their own password.",
     "inviteNotSent": "The account for {email} was created, but the email could not be sent. Ask them to use “Forgot your password?” on the sign-in page.",
-    "customRoles": "Your roles"
+    "customRoles": "Your roles",
+    "confirmRole": "Change {name} to {role}? The new role’s permissions will apply.",
+    "manageAccount": "Manage account"
   },
   "Packs": {
+    "newServices": "Services to add",
+    "tools": "Specialty tools",
+    "packages": "Visit packages",
+    "changeSpecialty": "Change specialty",
     "title": "Specialty",
     "hint": "Choosing a specialty adds the suggested services you don't have yet. It never deletes or changes anything that exists.",
     "apply": "Apply",
@@ -1495,7 +1556,8 @@
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again.",
       "signed_out": "Your session ended. Sign in again."
-    }
+    },
+    "history": "Reading history"
   },
   "Packages": {
     "title": "Session packages",
@@ -1504,7 +1566,7 @@
     "expired": "Expired",
     "finished": "Finished",
     "validUntil": "Valid until {date}",
-    "sell": "Sell a package or plan",
+    "sell": "Sell visit package",
     "service": "Service",
     "sessions": "Sessions",
     "price": "Price (JD)",
@@ -1533,7 +1595,10 @@
     "billPerVisitHint": "Nothing is added now; each session's share is billed when its visit ends.",
     "confirmPerVisit": "Sell the plan",
     "perVisitBadge": "Billed per visit",
-    "planLines": "{n} services"
+    "planLines": "{n} services",
+    "past": "Past packages",
+    "dueToday": "Due today",
+    "totalLabel": "Package total"
   },
   "Plans": {
     "names": {
@@ -1685,7 +1750,8 @@
         "forbidden": "You don't have permission to do this.",
         "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
         "unknown": "Something went wrong. Try again."
-      }
+      },
+      "receivedHistory": "Received work"
     },
     "toothOrArea": "Tooth or area",
     "toothPlaceholder": "e.g. 16, upper right 6, bridge 14–16",
@@ -1709,6 +1775,8 @@
     "close": "Close"
   },
   "Exercises": {
+    "choose": "Choose an exercise",
+    "programme": "Exercise programme",
     "assign": "Assign an exercise",
     "exercise": "Exercise",
     "custom": "Another (new) exercise",
@@ -1770,7 +1838,9 @@
       "read_only": "The clinic is in read-only mode.",
       "unknown": "Something went wrong. Try again.",
       "signed_out": "Your session ended. Sign in again."
-    }
+    },
+    "reviewItems": "Review medications",
+    "history": "Previous prescriptions"
   },
   "Body": {
     "front": "Front",
@@ -1889,21 +1959,21 @@
     "tabs": {
       "overview": "Overview",
       "expenses": "Expenses and bills",
-      "debts": "Debts",
+      "debts": "Other debts",
       "reports": "Reports",
       "tabsLabel": "Finance sections",
       "shares": "Doctor shares"
     },
     "title": "Finance",
     "ownTitle": "Value of my visits",
-    "ownIncome": "Value of my visits this month",
+    "ownIncome": "Value of my visits",
     "ownVisits": "{n} visits",
     "export": "Export CSV",
     "income": "Collected",
     "expensesTotal": "Expenses",
     "net": "Net",
     "trend": "Net over the last 12 months",
-    "debts": "Patient debts",
+    "debts": "Patient balances",
     "debtsOver": "{amount} of it older than 30 days",
     "cashToday": "Today's cash box",
     "closed": "Closed",
@@ -1913,21 +1983,21 @@
     "byDoctor": "Visit value by doctor",
     "byDoctorNote": "Value of billed visits before discounts, voided invoices left out.",
     "otherLines": "Lines without a visit (packages)",
-    "none": "No data this month.",
-    "debtsList": "Oldest debts",
+    "none": "No data for this period.",
+    "debtsList": "Patient balances",
     "noDebts": "No patient owes anything.",
     "since": "since {date}",
     "expenses": {
       "title": "Expenses",
       "add": "Add expense",
-      "empty": "No expenses this month.",
+      "empty": "No expenses for this period.",
       "category": "Category",
       "amount": "Amount (JD)",
       "tax": "Sales tax included (JD, optional)",
       "taxQuick": "{pct}%",
       "taxHint": "The tax shown on the supplier's invoice. The amount above includes it.",
       "taxIncluded": "incl. tax {amount}",
-      "monthTax": "Sales tax paid in this month's expenses: {amount}",
+      "monthTax": "Sales tax paid on expenses: {amount}",
       "date": "Date",
       "note": "Note",
       "save": "Save",
@@ -1973,7 +2043,7 @@
       "fromCashTag": "From the cash box"
     },
     "reports": {
-      "title": "Month reports",
+      "title": "Reports",
       "visits": "Visits",
       "completed": "Completed",
       "noShowRate": "No-shows",
@@ -1982,7 +2052,7 @@
       "closes": "Cash box closes",
       "balanced": "Balanced"
     },
-    "allDebts": "All debts",
+    "allDebts": "Patient balances",
     "debtCols": {
       "patient": "Patient",
       "since": "Since",
@@ -2000,7 +2070,8 @@
       "paid": "Paid",
       "upcoming": "Upcoming",
       "late": "Late",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "previous": "Paid and inactive bills"
     },
     "shares": {
       "title": "Doctor shares",
@@ -2019,7 +2090,7 @@
       "saved": "Saved. Past months keep their rate.",
       "error": "Couldn't save. Check the rate (0 to 100).",
       "noPractitioners": "No practitioners yet.",
-      "yourShare": "Your share this month",
+      "yourShare": "Your share",
       "ofCollected": "of {amount} collected for your visits"
     },
     "branches": {
@@ -2087,7 +2158,8 @@
         "read_only": "The clinic is read-only.",
         "signed_out": "Your session ended. Sign in again.",
         "unknown": "Couldn't save. Try again."
-      }
+      },
+      "history": "Payment history"
     },
     "monthNav": {
       "label": "Move between months",
@@ -2097,7 +2169,6 @@
     },
     "daily": "Collected and spent, day by day",
     "hoverHint": "Hover the columns (or use the arrow keys) for details",
-    "runningNet": "Running net",
     "billed": "Billed {amount}",
     "yearTitle": "Last 12 months",
     "byMethod": "Collected by payment method",
@@ -2110,7 +2181,23 @@
       "bank": "Bank transfer"
     },
     "comparedNote": "Changes compare with the same days of last month.",
-    "cashExpected": "Expected cash"
+    "cashExpected": "Expected cash",
+    "filter": {
+      "label": "Finance dates",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "today": "Today",
+      "week": "This week",
+      "last30": "Last 30 days",
+      "month": "This month",
+      "invalid": "Choose an end date on or after the start date.",
+      "monthly": "Collected and spent by month",
+      "scope": "Balances and cash show current values.",
+      "applied": "Selected dates",
+      "rates": "Rates shown are for the final month. Each visit uses the rate in effect at the time.",
+      "recurring": "Recurring bills show the final month selected."
+    }
   },
   "Book": {
     "title": "Book an appointment",
@@ -2130,7 +2217,7 @@
     "name": "Name",
     "phone": "Phone number",
     "consent": "I agree that the clinic stores my name, phone number and appointment details to manage my booking and medical file.",
-    "whatsapp": "I'd like a WhatsApp reminder before my appointment.",
+    "whatsapp": "Request a WhatsApp reminder for this visit. For a new file, I agree to clinic WhatsApp messages. Existing files keep their saved preference.",
     "confirm": "Confirm booking",
     "booking": "Booking…",
     "noServices": "No services are open for online booking right now.",
@@ -2202,10 +2289,16 @@
         "read_only": "The clinic is read-only right now. Nothing can be added or changed."
       }
     },
-    "chooseBranch": "Choose a branch"
+    "chooseBranch": "Choose a branch",
+    "morning": "Morning",
+    "afternoon": "Afternoon and evening",
+    "requestHint": "This is a request. The clinic must approve the appointment.",
+    "changeService": "Change service"
   },
   "Booking": {
     "approvals": {
+      "allBranches": "All branches",
+      "showAll": "Show all",
       "title": "Online bookings awaiting approval",
       "approve": "Approve",
       "decline": "Decline",
@@ -2259,7 +2352,8 @@
           "few": "{n} minutes",
           "many": "{n} minutes"
         }
-      }
+      },
+      "configure": "Configure online booking"
     }
   },
   "Errors": {
@@ -2281,6 +2375,7 @@
     }
   },
   "Offline": {
+    "home": "Try opening the home page",
     "title": "No connection",
     "body": "Check your internet connection and try again. Patient data is never stored on this device.",
     "install": "Install the app"
@@ -2325,6 +2420,7 @@
       "email": "Email",
       "submit": "Send the link",
       "sending": "Sending…",
+      "retry": "Try again",
       "sentTitle": "Check your email",
       "sent": "If that email belongs to this clinic's team, a link is on its way. It works for one hour and only once.",
       "back": "Back to sign in",
@@ -2487,9 +2583,12 @@
     "edited": "Edited for your clinic",
     "reset": "Reset to default",
     "clinicOnly": "Applies to your clinic only, to everyone with this role, from their next page.",
-    "customTitle": "Roles your clinic made earlier"
+    "customTitle": "Roles your clinic made earlier",
+    "changes": "Changes"
   },
   "Branches": {
+    "editBranch": "Edit branch",
+    "confirmArchive": "Archive the {name} branch?",
     "title": "Branches",
     "count": "{used} of {limit}",
     "switcher": "Branch",
@@ -2580,7 +2679,8 @@
     "for": "For: {items}",
     "by": "Taken by {name}",
     "receipt": "Receipt",
-    "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}."
+    "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}.",
+    "lifetime": "Lifetime totals"
   },
   "PatientDetails": {
     "title": "Patient details",

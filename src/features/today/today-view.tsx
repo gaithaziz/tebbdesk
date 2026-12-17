@@ -1,3 +1,4 @@
+import { DaySummary } from "./day-summary";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
@@ -13,9 +14,10 @@ import { BookNextButton } from "@/features/appointments/book-next";
 import { CollectDialog } from "@/features/billing/collect-dialog";
 import { ConfirmButton } from "./confirm-button";
 import { FlowButton } from "./flow-button";
-import { DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
+import { personalVisit, DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
 
 type Props = {
+  personalId?: string;
   dateKey: string;
   now: Date;
   appointments: AppointmentView[];
@@ -49,6 +51,7 @@ const secondary = `${action} border border-line-strong hover:bg-surface-2`;
 const quiet = `${action} text-muted hover:bg-surface-2 hover:text-ink`;
 
 export async function TodayView({
+  personalId,
   dateKey,
   now,
   appointments,
@@ -76,6 +79,8 @@ export async function TodayView({
     locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr;
   const service = (a: AppointmentView) =>
     locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr;
+  const focus = personalVisit(columns, personalId, now);
+  const next = columns.coming[0];
   const inQueue = columns.waiting.length + columns.withDoctor.length + columns.toPay.length;
 
   const waitingRow = (a: AppointmentView) => {
@@ -88,7 +93,7 @@ export async function TodayView({
         key={a.id}
         a={a}
         name={name(a)}
-        sub={`${service(a)} · ${doctor(a.practitionerId)}`}
+        sub={`${service(a)} · ${personalId === a.practitionerId ? t("mine") : doctor(a.practitionerId)}`}
         status={
           <span className={`num ${amber ? "font-medium text-amber-text" : "text-muted"}`}>
             {t("waiting", { n: n(wait) })}
@@ -107,7 +112,7 @@ export async function TodayView({
       key={a.id}
       a={a}
       name={name(a)}
-      sub={`${service(a)} · ${doctor(a.practitionerId)}`}
+      sub={`${service(a)} · ${personalId === a.practitionerId ? t("mine") : doctor(a.practitionerId)}`}
     >
       {canFlow[a.practitionerId] && (
         <FlowButton id={a.id} kind="end_session" name={name(a)} className={secondary} />
@@ -120,7 +125,7 @@ export async function TodayView({
       key={a.id}
       a={a}
       name={name(a)}
-      sub={`${service(a)} · ${doctor(a.practitionerId)}`}
+      sub={`${service(a)} · ${personalId === a.practitionerId ? t("mine") : doctor(a.practitionerId)}`}
     >
       {canWalkIn && <BookNextButton patient={a.patient} className={quiet} short />}
       {canCollect && (
@@ -154,8 +159,6 @@ export async function TodayView({
         .join(" · ")
     : t("noFree");
   const numbers: [string, string][] = [
-    [t("appointmentsToday"), n(counts.total)],
-    [t("done"), n(counts.done)],
     [t("firstFree"), firstFreeLabel],
     ...(collected !== null
       ? [[t("collectedToday"), formatMoney(collected, locale)] as [string, string]]
@@ -191,7 +194,8 @@ export async function TodayView({
                 return (
                   <li
                     key={a.id}
-                    className="grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3 hover:bg-surface-3"
+                    id={`visit-${a.id}`}
+                    className="scroll-mt-24 grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)] sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3 hover:bg-surface-3"
                   >
                     <span className="num text-[16px] font-medium">{formatTime(a.startsAt, locale)}</span>
                     <div className="min-w-0">
@@ -208,13 +212,18 @@ export async function TodayView({
                           </span>
                         )}
                       </p>
-                      <p className="truncate text-[14px] text-muted">
-                        {service(a)} · {doctor(a.practitionerId)}
+                      <p className="wrap-anywhere text-[14px] text-muted">
+                        {service(a)}{" "}
+                        {personalId === a.practitionerId
+                          ? t("mine")
+                          : practitioners.length > 1
+                            ? doctor(a.practitionerId)
+                            : null}
                         {unconfirmed && <span className="text-amber-text"> · {t("unconfirmed")}</span>}
                       </p>
                     </div>
                     {canFlow[a.practitionerId] && (
-                      <div className="flex items-center gap-2">
+                      <div className="max-sm:col-span-2 flex items-center gap-2">
                         {a.status === "booked" && <ConfirmButton id={a.id} className={quiet} />}
                         {/* One filled action: the next visit. The rest stay outlined. */}
                         <FlowButton
@@ -284,17 +293,51 @@ export async function TodayView({
         }
       />
 
+      <DaySummary counts={counts} locale={locale} />
       {approvals && <div className="mb-4">{approvals}</div>}
 
       {/* One list to work down: who is here, then who is coming. The hour scale stays in the calendar. */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
-          {queueCard}
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
+          {focus && (tab === "coming" || !columns.coming.includes(focus)) && (
+            <a
+              href={`#visit-${focus.id}`}
+              className="scroll-mt-24 rounded-card border border-line bg-surface p-4 font-medium hover:underline"
+            >
+              {t("mine")} · {formatTime(focus.startsAt, locale)} · {name(focus)} ·{" "}
+              {ta(`status.${focus.status}`)}
+              {focus.patient.allergies.length > 0 && (
+                <span className="block text-red-text">
+                  {ta("allergy", { list: focus.patient.allergies.join("، ") })}
+                </span>
+              )}
+            </a>
+          )}
+          {next && tab === "coming" && (
+            <a
+              href={`#visit-${next.id}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-brand px-5 py-3 font-medium text-white transition-colors hover:bg-brand-hover"
+            >
+              <span>
+                {t("nextArrival")}{" "}
+                <strong className="num ms-2 text-xl">{formatTime(next.startsAt, locale)}</strong>
+              </span>
+              <span className="text-sm">
+                {service(next)} · {doctor(next.practitionerId)}{" "}
+                <span
+                  aria-hidden
+                  className="ms-2 inline-grid size-7 place-items-center rounded-full bg-white/15 text-base"
+                >
+                  ↓
+                </span>
+              </span>
+            </a>
+          )}
+          {inQueue ? queueCard : <p className="text-muted">{t("queueEmpty")}</p>}
           <div className="flex min-w-0 flex-col gap-4">{lists}</div>
         </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-          {doctorsCard}
-          <Card label={t("summary")}>
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-5 lg:col-span-4">
+          <Card title={t("summary")}>
             <dl className="divide-y divide-line-soft">
               {numbers.map(([k, v]) => (
                 <div key={k} className="flex items-baseline justify-between gap-3 px-5 py-3">
@@ -304,9 +347,7 @@ export async function TodayView({
               ))}
             </dl>
           </Card>
-          <Link href="/calendar" className="px-1 text-[15px] font-medium text-brand hover:underline">
-            {t("openCalendar")}
-          </Link>
+          {practitioners.length > 1 && doctorsCard}
         </div>
       </div>
     </Page>
@@ -379,7 +420,7 @@ function QueueRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-14 items-center gap-3 px-5 py-2">
+    <li id={`visit-${a.id}`} className="scroll-mt-24 flex flex-wrap min-h-14 items-center gap-3 px-5 py-2">
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2">
           <Link

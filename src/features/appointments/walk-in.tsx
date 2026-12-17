@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFileNo } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPatientAction } from "@/features/patients/actions";
@@ -31,6 +32,12 @@ export function WalkIn({ className }: { className: string }) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const tp = useTranslations("Patients");
+  const [optIn, setOptIn] = useState(false);
+  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
   const [pending, start] = useTransition();
 
@@ -45,6 +52,9 @@ export function WalkIn({ className }: { className: string }) {
     setCreating(false);
     setNewName("");
     setConsent(false);
+    setOptIn(false);
+    setDuplicateId(null);
+    setLookupFailed(false);
     dialog.current?.showModal();
     // The first thing to fill in, not the close button (nothing to focus when the patient is already chosen).
     requestAnimationFrame(() => searchInput.current?.focus());
@@ -56,28 +66,47 @@ export function WalkIn({ className }: { className: string }) {
 
   useEffect(() => {
     if (patient || query.trim().length < 2) return;
+    let current = true;
     const handle = setTimeout(async () => {
-      const res = await searchPatientsAction(query);
-      if (res.ok && "hits" in res) setHits(res.hits);
+      const res = await searchPatientsAction(query).catch(() => null);
+      if (!current) return;
+      const matches =
+        res?.ok && "hits" in res ? res.hits.filter((h) => !duplicateId || h.id === duplicateId) : null;
+      if (!matches || (duplicateId && !matches.length)) {
+        setLookupFailed(true);
+        return;
+      }
+      setHits(matches);
       setSearched(true);
     }, 250);
-    return () => clearTimeout(handle);
-  }, [query, patient]);
+    return () => {
+      current = false;
+      clearTimeout(handle);
+    };
+  }, [query, patient, duplicateId, retry]);
 
   async function createNewPatient() {
     setError(null);
+    setSaving(true);
     const res = await createPatientAction({
       nameAr: newName,
       phone: query,
       dataConsent: consent,
-      whatsappOptIn: true,
-    });
+      whatsappOptIn: optIn,
+    }).catch(() => null);
+    setSaving(false);
+    if (!res) {
+      setError(tn("errors.unknown"));
+      return;
+    }
     const phone = normalizePhone(query) ?? query;
     if (res.ok && res.id) {
       setPatient({ id: res.id, nameAr: newName.trim(), nameEn: null, phone, fileNo: 0, allergies: [] });
       setCreating(false);
     } else if (!res.ok && res.error === "duplicate") {
-      setPatient({ ...res.existing, nameEn: null, phone, allergies: [] });
+      setDuplicateId(res.existing.id);
+      setHits([]);
+      setSearched(false);
       setCreating(false);
     } else if (!res.ok && res.error === "validation") {
       setError(
@@ -160,9 +189,15 @@ export function WalkIn({ className }: { className: string }) {
                 <>
                   <input
                     ref={searchInput}
+                    disabled={saving}
                     value={query}
                     onChange={(e) => {
                       setQuery(e.target.value);
+                      setConsent(false);
+                      setOptIn(false);
+                      setDuplicateId(null);
+                      setLookupFailed(false);
+                      setError(null);
                       setSearched(false);
                       setHits([]);
                     }}
@@ -171,6 +206,22 @@ export function WalkIn({ className }: { className: string }) {
                     autoComplete="off"
                     className={field}
                   />
+                  {lookupFailed && (
+                    <div role="alert">
+                      {tp("lookupFailed")}{" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          setLookupFailed(false);
+                          setRetry((n) => n + 1);
+                        }}
+                      >
+                        {tp("retryLookup")}
+                      </button>
+                    </div>
+                  )}
+                  {duplicateId && !lookupFailed && <p role="status">{tp("verifyMatch")}</p>}
                   {hits.length > 0 && (
                     <ul className="divide-y divide-line-soft rounded-card border border-line">
                       {hits.map((h) => (
@@ -180,7 +231,14 @@ export function WalkIn({ className }: { className: string }) {
                             onClick={() => setPatient(h)}
                             className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3"
                           >
-                            <span className="flex-1 text-[16px] font-medium">{h.nameAr}</span>
+                            <span className="flex-1 text-[16px] font-medium">
+                              {h.nameAr} · {tp("fileNo")} {formatFileNo(h.fileNo, locale)}
+                            </span>
+                            {h.allergies.length > 0 && (
+                              <span className="text-red-text">
+                                {tc("allergy", { list: h.allergies.join("، ") })}
+                              </span>
+                            )}
                             <span dir="ltr" className="num text-[14px] text-muted">
                               {formatPhone(h.phone)}
                             </span>
@@ -219,8 +277,13 @@ export function WalkIn({ className }: { className: string }) {
                         />
                         {tn("consent")}
                       </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
+                        {tp("whatsappOptIn")}
+                      </label>
                       <button
                         type="button"
+                        disabled={saving}
                         onClick={createNewPatient}
                         className="self-start rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
                       >
@@ -253,6 +316,11 @@ export function WalkIn({ className }: { className: string }) {
                 ))}
               </div>
             </section>
+            {options?.practitioners.length === 1 && (
+              <p>
+                {t("doctor")} · {options.practitioners[0].name}
+              </p>
+            )}{" "}
             {options && options.practitioners.length > 1 && (
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-medium">{t("doctor")}</span>

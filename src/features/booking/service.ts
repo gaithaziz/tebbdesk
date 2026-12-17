@@ -396,6 +396,7 @@ export async function createOnlineBooking(
 // ───────────────────────── the patient's link ─────────────────────────
 
 export type ManagedBooking = {
+  branch: Pick<PublicClinic, "branchId" | "address" | "phone" | "mapUrl" | "hours">;
   id: string;
   startsAt: Date;
   endsAt: Date;
@@ -423,16 +424,19 @@ export async function bookingByToken(
   const [row] = await tx
     .select({
       a: appointments,
+      branch: branches,
       svc: services,
       practitionerName: users.name,
     })
     .from(appointments)
+    .innerJoin(branches, eq(branches.id, appointments.branchId))
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .innerJoin(members, eq(members.id, appointments.practitionerId))
     .innerJoin(users, eq(users.id, members.userId))
     .where(
       and(
         eq(appointments.manageTokenHash, sha(token)),
+        gt(appointments.endsAt, now),
         eq(appointments.source, "online"),
         isNull(appointments.deletedAt),
       ),
@@ -440,6 +444,13 @@ export async function bookingByToken(
   if (!row) return null;
   const open = row.a.status === "booked" || row.a.status === "confirmed";
   return {
+    branch: {
+      branchId: row.branch.id,
+      address: row.branch.address,
+      phone: row.branch.phone,
+      mapUrl: row.branch.mapUrl,
+      hours: row.branch.workingHours ?? {},
+    },
     id: row.a.id,
     startsAt: row.a.startsAt,
     endsAt: row.a.endsAt,
@@ -451,7 +462,10 @@ export async function bookingByToken(
     practitionerId: row.a.practitionerId,
     practitionerName: row.practitionerName,
     priceFils: clinic.settings.showPrices ? row.svc.priceFils : null,
-    canChange: open && row.a.startsAt.getTime() - now.getTime() >= clinic.settings.minNoticeMin * MIN,
+    canChange:
+      !row.branch.deletedAt &&
+      open &&
+      row.a.startsAt.getTime() - now.getTime() >= clinic.settings.minNoticeMin * MIN,
   };
 }
 
@@ -491,7 +505,7 @@ export async function changeByToken(
   if (!b.canChange) return { ok: false, error: "too_late" };
   const slot = await chooseSlot(
     tx,
-    clinic,
+    { ...clinic, ...b.branch },
     { serviceId: b.serviceId, practitionerId, exceptAppointmentId: b.id },
     startsAt,
     now,
@@ -527,6 +541,7 @@ const asMember = (a: Actor) => ({ id: a.memberId, role: a.role });
 const base = (a: Actor) => ({ clinicId: a.clinicId, actorUserId: a.userId, actorRole: a.role });
 
 export type PendingBooking = {
+  branchName: string;
   id: string;
   startsAt: Date;
   patientId: string;
@@ -546,6 +561,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
   if (!grant) throw new ForbiddenError();
   const rows = await tx
     .select({
+      branchName: branches.name,
       id: appointments.id,
       startsAt: appointments.startsAt,
       patientId: patients.id,
@@ -559,6 +575,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
       practitionerName: users.name,
     })
     .from(appointments)
+    .innerJoin(branches, eq(branches.id, appointments.branchId))
     .innerJoin(patients, eq(patients.id, appointments.patientId))
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .innerJoin(members, eq(members.id, appointments.practitionerId))
@@ -574,6 +591,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
     )
     .orderBy(asc(appointments.startsAt));
   return rows.map((r) => ({
+    branchName: r.branchName,
     id: r.id,
     startsAt: r.startsAt,
     patientId: r.patientId,

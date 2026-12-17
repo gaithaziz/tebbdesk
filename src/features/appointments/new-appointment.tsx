@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFileNo } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPatientAction } from "@/features/patients/actions";
@@ -26,6 +27,7 @@ export type OpenDetail =
   | {
       practitionerId?: string;
       startsAt?: string;
+      slotDay?: string;
       /** Booking from the patient's record or a plan item: the patient is already chosen. */
       patient?: PatientHit;
       /** The treatment-plan item this visit is for; it becomes «booked» when the visit is created. */
@@ -55,9 +57,17 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [searched, setSearched] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const tp = useTranslations("Patients");
+  const [optIn, setOptIn] = useState(false);
+  const [duplicateId, setDuplicateId] = useState<string | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [changeService, setChangeService] = useState(false);
   const [serviceId, setServiceId] = useState<string | null>(null);
-  const [slots, setSlots] = useState<SlotDto[] | null>(null);
+  const [slots, setSlots] = useState<SlotDto[] | "failed" | null>(null);
+  const [slotRetry, setSlotRetry] = useState(0);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [manual, setManual] = useState(false);
   const [manualDate, setManualDate] = useState("");
@@ -87,7 +97,11 @@ export function NewAppointment({ className, children }: { className: string; chi
     setCreating(false);
     setNewName("");
     setConsent(false);
+    setOptIn(false);
+    setDuplicateId(null);
+    setLookupFailed(false);
     setServiceId(null);
+    setChangeService(false);
     setSlots(null);
     setChosen(null);
     setManual(false);
@@ -115,7 +129,7 @@ export function NewAppointment({ className, children }: { className: string; chi
         setManualTime(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
         setManualDoc(detail.practitionerId ?? "");
       } else {
-        setManualDate(dateKeyOf(new Date()));
+        setManualDate(detail?.slotDay ?? dateKeyOf(new Date()));
         setManualTime("");
         setManualDoc(detail?.practitionerId ?? "");
       }
@@ -172,26 +186,45 @@ export function NewAppointment({ className, children }: { className: string; chi
   // Debounced patient search.
   useEffect(() => {
     if (patient || query.trim().length < 2) return;
+    let current = true;
     const handle = setTimeout(async () => {
-      const res = await searchPatientsAction(query);
-      if (res.ok && "hits" in res) setHits(res.hits);
+      const res = await searchPatientsAction(query).catch(() => null);
+      if (!current) return;
+      const matches =
+        res?.ok && "hits" in res ? res.hits.filter((h) => !duplicateId || h.id === duplicateId) : null;
+      if (!matches || (duplicateId && !matches.length)) {
+        setLookupFailed(true);
+        return;
+      }
+      setHits(matches);
       setSearched(true);
     }, 250);
-    return () => clearTimeout(handle);
-  }, [query, patient]);
+    return () => {
+      current = false;
+      clearTimeout(handle);
+    };
+  }, [query, patient, duplicateId, retry]);
 
   // Nearest slots once a service is picked.
   useEffect(() => {
     if (!serviceId) return;
     let cancelled = false;
-    findSlotsAction({ serviceId, practitionerId: preset.current?.practitionerId }).then((res) => {
-      if (cancelled) return;
-      setSlots(res.ok && "slots" in res ? res.slots : []);
-    });
+    const day = preset.current?.slotDay;
+    const from = day ? new Date(Math.max(Date.now(), localToUtc(day, 0).getTime())).toISOString() : undefined;
+    findSlotsAction({ serviceId, from, practitionerId: preset.current?.practitionerId })
+      .catch(() => null)
+      .then((res) => {
+        if (cancelled) return;
+        setSlots(
+          res?.ok && "slots" in res
+            ? res.slots.filter((slot) => !day || dateKeyOf(new Date(slot.start)) === day)
+            : "failed",
+        );
+      });
     return () => {
       cancelled = true;
     };
-  }, [serviceId]);
+  }, [serviceId, slotRetry]);
 
   // "Session 3 of 8" when the patient has a package for this service.
   useEffect(() => {
@@ -221,12 +254,18 @@ export function NewAppointment({ className, children }: { className: string; chi
 
   async function createNewPatient() {
     setError(null);
+    setSaving(true);
     const res = await createPatientAction({
       nameAr: newName,
       phone: query,
       dataConsent: consent,
-      whatsappOptIn: true,
-    });
+      whatsappOptIn: optIn,
+    }).catch(() => null);
+    setSaving(false);
+    if (!res) {
+      setError(t("errors.unknown"));
+      return;
+    }
     if (res.ok && res.id) {
       setPatient({
         id: res.id,
@@ -238,7 +277,9 @@ export function NewAppointment({ className, children }: { className: string; chi
       });
       setCreating(false);
     } else if (!res.ok && res.error === "duplicate") {
-      setPatient({ ...res.existing, nameEn: null, phone: normalizePhone(query) ?? query, allergies: [] });
+      setDuplicateId(res.existing.id);
+      setHits([]);
+      setSearched(false);
       setCreating(false);
     } else if (!res.ok && res.error === "validation") {
       setError(
@@ -377,9 +418,15 @@ export function NewAppointment({ className, children }: { className: string; chi
                 <>
                   <input
                     ref={searchInput}
+                    disabled={saving}
                     value={query}
                     onChange={(e) => {
                       setQuery(e.target.value);
+                      setConsent(false);
+                      setOptIn(false);
+                      setDuplicateId(null);
+                      setLookupFailed(false);
+                      setError(null);
                       setCreating(false);
                       setSearched(false);
                       setHits([]);
@@ -389,6 +436,22 @@ export function NewAppointment({ className, children }: { className: string; chi
                     autoComplete="off"
                     className={field}
                   />
+                  {lookupFailed && (
+                    <div role="alert">
+                      {tp("lookupFailed")}{" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => {
+                          setLookupFailed(false);
+                          setRetry((n) => n + 1);
+                        }}
+                      >
+                        {tp("retryLookup")}
+                      </button>
+                    </div>
+                  )}
+                  {duplicateId && !lookupFailed && <p role="status">{tp("verifyMatch")}</p>}
                   {hits.length > 0 && (
                     <ul className="divide-y divide-line-soft rounded-card border border-line">
                       {hits.map((h) => (
@@ -398,7 +461,9 @@ export function NewAppointment({ className, children }: { className: string; chi
                             onClick={() => setPatient(h)}
                             className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3"
                           >
-                            <span className="flex-1 text-[16px] font-medium">{h.nameAr}</span>
+                            <span className="flex-1 text-[16px] font-medium">
+                              {h.nameAr} · {tp("fileNo")} {formatFileNo(h.fileNo, locale)}
+                            </span>
                             {h.allergies.length > 0 && (
                               <span className="rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
                                 {tc("allergy", { list: h.allergies.join("، ") })}
@@ -442,8 +507,13 @@ export function NewAppointment({ className, children }: { className: string; chi
                         />
                         {t("consent")}
                       </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
+                        {tp("whatsappOptIn")}
+                      </label>
                       <button
                         type="button"
+                        disabled={saving}
                         onClick={createNewPatient}
                         className="self-start rounded-button border border-line-strong px-3 py-1.5 font-medium hover:bg-surface-2"
                       >
@@ -458,27 +528,40 @@ export function NewAppointment({ className, children }: { className: string; chi
             <section aria-label={t("service")} className="flex flex-col gap-2">
               <span className="text-[14px] font-medium">{t("service")}</span>
               <div className="flex flex-wrap gap-2">
-                {options?.services.map((s) => (
+                {service && !changeService && (
                   <button
-                    key={s.id}
                     type="button"
-                    aria-pressed={s.id === serviceId}
-                    onClick={() => {
-                      setServiceId(s.id);
-                      setSlots(null);
-                      setChosen(null);
-                    }}
-                    className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                    className="text-brand underline"
+                    onClick={() => setChangeService(true)}
                   >
-                    <span className="block text-[15px] font-medium">
-                      {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
-                    </span>
-                    <span className="num block text-[13px] text-muted">
-                      {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
-                      {formatMoney(s.priceFils, locale)}
-                    </span>
+                    {t("change")}
                   </button>
-                ))}
+                )}
+                {options?.services
+                  .filter((s) => !service || changeService || s.id === serviceId)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={s.id === serviceId}
+                      onClick={() => {
+                        setChangeService(false);
+                        if (serviceId === s.id) return;
+                        setServiceId(s.id);
+                        setSlots(null);
+                        setChosen(null);
+                      }}
+                      className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                    >
+                      <span className="block text-[15px] font-medium">
+                        {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                      </span>
+                      <span className="num block text-[13px] text-muted">
+                        {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                        {formatMoney(s.priceFils, locale)}
+                      </span>
+                    </button>
+                  ))}
                 {options && options.services.length === 0 && (
                   <p className="text-[14px] text-muted">{t("noServices")}</p>
                 )}
@@ -499,29 +582,48 @@ export function NewAppointment({ className, children }: { className: string; chi
               {service && !manual && (
                 <div className="flex flex-col gap-2">
                   {slots === null && <p className="text-[14px] text-muted">{t("loadingSlots")}</p>}
-                  {slots?.length === 0 && <p className="text-[14px] text-muted">{t("noSlots")}</p>}
-                  {slots?.map((s) => {
-                    const selected = chosen?.start === s.start && chosen.practitionerId === s.practitionerId;
-                    return (
+                  {slots === "failed" && (
+                    <div role="alert">
+                      <span className="text-red-text">{t("errors.unknown")}</span>{" "}
                       <button
-                        key={`${s.practitionerId}-${s.start}`}
                         type="button"
-                        aria-pressed={selected}
-                        onClick={() => setChosen({ practitionerId: s.practitionerId, start: s.start })}
-                        className={`flex items-center gap-3 rounded-button border px-3 py-2 text-start ${selected ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                        className="min-h-11 underline"
+                        onClick={() => {
+                          setSlots(null);
+                          setSlotRetry((n) => n + 1);
+                        }}
                       >
-                        <span className="num w-16 shrink-0 text-[17px] font-semibold">
-                          {formatTime(new Date(s.start), locale)}
-                        </span>
-                        <span className="min-w-0 text-[14px] leading-tight text-muted">
-                          <span className="num block">
-                            {formatDate(new Date(s.start), locale, { weekday: true, withYear: false })}
-                          </span>
-                          <span className="block truncate">{docName(s.practitionerId)}</span>
-                        </span>
+                        {tp("retryLookup")}
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
+                  {Array.isArray(slots) && slots.length === 0 && (
+                    <p className="text-[14px] text-muted">{t("noSlots")}</p>
+                  )}
+                  {Array.isArray(slots) &&
+                    slots.map((s) => {
+                      const selected =
+                        chosen?.start === s.start && chosen.practitionerId === s.practitionerId;
+                      return (
+                        <button
+                          key={`${s.practitionerId}-${s.start}`}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setChosen({ practitionerId: s.practitionerId, start: s.start })}
+                          className={`flex items-center gap-3 rounded-button border px-3 py-2 text-start ${selected ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                        >
+                          <span className="num w-16 shrink-0 text-[17px] font-semibold">
+                            {formatTime(new Date(s.start), locale)}
+                          </span>
+                          <span className="min-w-0 text-[14px] leading-tight text-muted">
+                            <span className="num block">
+                              {formatDate(new Date(s.start), locale, { weekday: true, withYear: false })}
+                            </span>
+                            <span className="block truncate">{docName(s.practitionerId)}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
                 </div>
               )}
               {service && (
@@ -586,44 +688,52 @@ export function NewAppointment({ className, children }: { className: string; chi
                 </select>
               </label>
             )}
-            <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-medium">{t("repeat")}</span>
-                <select
-                  value={repeat ? "schedule" : "once"}
-                  onChange={(e) => {
-                    setRepeat(e.target.value === "schedule");
-                    setSchedule(null);
-                  }}
-                  className={field}
-                >
-                  <option value="once">{t("repeatNone")}</option>
-                  <option value="schedule">{t("repeatSchedule")}</option>
-                </select>
-              </label>
-              {repeat &&
-                (pick && service ? (
-                  <ScheduleEditor
-                    start={pick.start}
-                    serviceId={service.id}
-                    practitionerId={pick.practitionerId}
-                    roomId={roomId || null}
-                    onChange={setSchedule}
+            <details>
+              <summary className="cursor-pointer py-3 font-medium">
+                {tc("moreOptions")}
+                {repeat && " · " + t("repeatSchedule")}
+              </summary>
+              <div className="grid gap-4">
+                <div className="flex flex-col gap-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[14px] font-medium">{t("repeat")}</span>
+                    <select
+                      value={repeat ? "schedule" : "once"}
+                      onChange={(e) => {
+                        setRepeat(e.target.value === "schedule");
+                        setSchedule(null);
+                      }}
+                      className={field}
+                    >
+                      <option value="once">{t("repeatNone")}</option>
+                      <option value="schedule">{t("repeatSchedule")}</option>
+                    </select>
+                  </label>
+                  {repeat &&
+                    (pick && service ? (
+                      <ScheduleEditor
+                        start={pick.start}
+                        serviceId={service.id}
+                        practitionerId={pick.practitionerId}
+                        roomId={roomId || null}
+                        onChange={setSchedule}
+                      />
+                    ) : (
+                      <p className="text-[13px] text-muted">{t("schedule.pickFirst")}</p>
+                    ))}
+                </div>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-[14px] font-medium">{t("note")}</span>
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    className={field}
                   />
-                ) : (
-                  <p className="text-[13px] text-muted">{t("schedule.pickFirst")}</p>
-                ))}
-            </div>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[14px] font-medium">{t("note")}</span>
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={2}
-                maxLength={500}
-                className={field}
-              />
-            </label>
+                </label>
+              </div>
+            </details>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"

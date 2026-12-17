@@ -9,7 +9,7 @@ import { formatDate, formatMoney, formatMonth, formatNumber } from "@/lib/format
  * the tooltip text itself follows the page language. Every chart also has a screen-reader table of the same numbers.
  */
 
-type Labels = { income: string; expenses: string; net: string; runningNet: string };
+type Labels = { income: string; expenses: string; net: string };
 
 const W = 640;
 const H = 220;
@@ -45,47 +45,32 @@ function useIndex(n: number) {
 
 type Row = { key: string; label: string; incomeFils: number; expensesFils: number; extra?: string };
 
-/** Paired income/expense columns over a time axis, a net line on top, and a tooltip for the column under the pointer. */
+/** Paired income/expense columns over a time axis and a tooltip for the column under the pointer. */
 function Columns({
   rows,
   locale,
   labels,
   ariaLabel,
   tickEvery,
-  running = false,
-  runningRows = rows.length,
 }: {
   rows: Row[];
   locale: Locale;
   labels: Labels;
   ariaLabel: string;
   tickEvery: number;
-  /** Add a running-net line (daily chart). */
-  running?: boolean;
-  /** Draw that line only over the first n rows: days that haven't happened have no running net. */
-  runningRows?: number;
 }) {
   const { i, setI, ref, at, onKeyDown } = useIndex(rows.length);
   const m = (n: number) => formatMoney(n, locale);
   const max = niceMax(Math.max(1, ...rows.flatMap((r) => [r.incomeFils, r.expensesFils])));
-  const cum: number[] = [];
-  rows.reduce((s, r, k) => (cum[k] = s + r.incomeFils - r.expensesFils), 0);
-  const cLo = Math.min(0, ...cum);
-  const cHi = Math.max(1, ...cum);
   const iw = W - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
   const slot = iw / rows.length;
   const bw = Math.max(2, Math.min(14, slot * 0.34));
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
-  const cy = (v: number) => PAD.t + ih - ((v - cLo) / (cHi - cLo || 1)) * ih;
   const cx = (k: number) => PAD.l + slot * (k + 0.5);
-  const line = cum
-    .slice(0, runningRows)
-    .map((v, k) => `${k ? "L" : "M"}${cx(k).toFixed(1)},${cy(v).toFixed(1)}`)
-    .join(" ");
   const grid = [0, 0.25, 0.5, 0.75, 1];
   const cur = i === null ? null : rows[i];
-  const pct = i === null ? 0 : Math.min(88, Math.max(12, ((i + 0.5) / rows.length) * 100));
+  const pct = i === null ? 0 : ((i + 0.5) / rows.length) * 100;
   return (
     <div>
       <div
@@ -142,27 +127,12 @@ function Columns({
               )}
             </g>
           ))}
-          {running && (
-            <>
-              <path
-                d={line}
-                fill="none"
-                stroke="var(--amber-text)"
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              {i !== null && i < runningRows && (
-                <circle cx={cx(i)} cy={cy(cum[i])} r="3.5" fill="var(--amber-text)" />
-              )}
-            </>
-          )}
         </svg>
         {cur && i !== null && (
           <div
             role="status"
-            className="pointer-events-none absolute top-1 z-10 min-w-40 -translate-x-1/2 rounded-control border border-line-strong bg-surface px-3 py-2 text-[13px] shadow-sm"
-            style={{ left: `${pct}%` }}
+            className="pointer-events-none absolute top-1 z-10 w-52 max-w-full -translate-x-1/2 rounded-control border border-line-strong bg-surface px-3 py-2 text-[13px] shadow-sm"
+            style={{ left: `clamp(min(6.5rem, 50%), ${pct}%, max(50%, 100% - 6.5rem))` }}
           >
             <p className="num mb-1 font-semibold">{cur.label}</p>
             <p className="flex items-center justify-between gap-4">
@@ -185,14 +155,6 @@ function Columns({
                 {m(cur.incomeFils - cur.expensesFils)}
               </span>
             </p>
-            {running && i < runningRows && (
-              <p className="flex items-center justify-between gap-4 text-muted">
-                <span>{labels.runningNet}</span>
-                <span className="num" dir="ltr">
-                  {m(cum[i])}
-                </span>
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -205,42 +167,34 @@ function Columns({
           <i className="size-2.5 rounded-sm bg-line-strong" />
           {labels.expenses}
         </span>
-        {running && (
-          <span className="flex items-center gap-1.5">
-            <i className="h-0.5 w-3" style={{ background: "var(--amber-text)" }} />
-            {labels.runningNet}
-          </span>
-        )}
       </p>
-      <table className="sr-only">
-        <caption>{ariaLabel}</caption>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key}>
-              <th scope="row">{r.label}</th>
-              <td>{m(r.incomeFils)}</td>
-              <td>{m(r.expensesFils)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Tables can expand beyond a 1px height. Clip the wrapper, preserving native table semantics. */}
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <th scope="row">{r.label}</th>
+                <td>{m(r.incomeFils)}</td>
+                <td>{m(r.expensesFils)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-/** Each day of the month: income and expenses as columns, with the month's running net as a line. */
+/** Each day of the selected period: income and expenses as columns. */
 export function DailyChart({
-  month,
   days,
-  today,
   locale,
   labels,
   ariaLabel,
 }: {
-  month: string;
-  days: { day: number; incomeFils: number; expensesFils: number }[];
-  /** Today's day number when `month` is still running. */
-  today?: number;
+  days: { date: string; incomeFils: number; expensesFils: number }[];
   locale: Locale;
   labels: Labels;
   ariaLabel: string;
@@ -248,22 +202,20 @@ export function DailyChart({
   return (
     <Columns
       rows={days.map((d) => ({
-        key: `${month}-${String(d.day).padStart(2, "0")}`,
-        label: formatDate(new Date(`${month}-${String(d.day).padStart(2, "0")}T12:00:00Z`), locale),
+        key: d.date,
+        label: formatDate(new Date(`${d.date}T12:00:00Z`), locale),
         incomeFils: d.incomeFils,
         expensesFils: d.expensesFils,
       }))}
       locale={locale}
       labels={labels}
       ariaLabel={ariaLabel}
-      tickEvery={days.length > 20 ? 3 : 2}
-      running
-      runningRows={today}
+      tickEvery={Math.max(1, Math.ceil(days.length / 11))}
     />
   );
 }
 
-/** The last 12 months. */
+/** Monthly totals over the selected period. */
 export function YearChart({
   series,
   locale,
@@ -286,7 +238,7 @@ export function YearChart({
       locale={locale}
       labels={labels}
       ariaLabel={ariaLabel}
-      tickEvery={1}
+      tickEvery={Math.max(1, Math.ceil(series.length / 12))}
     />
   );
 }

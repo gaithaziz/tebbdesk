@@ -1,5 +1,6 @@
 "use client";
 
+import { ActiveToggle } from "./active-toggle";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -19,9 +20,11 @@ const field = "rounded-button border border-line-strong px-3 py-2.5 text-start f
 
 export function ServiceFormDialog({
   service,
+  active,
   triggerClassName,
 }: {
   service?: EditableService;
+  active?: boolean;
   triggerClassName: string;
 }) {
   const t = useTranslations("Settings.services");
@@ -161,6 +164,11 @@ export function ServiceFormDialog({
             </button>
           </div>
         </form>
+        {service && active !== undefined && (
+          <div className="border-t border-line px-4 py-2">
+            <ActiveToggle id={service.id} active={active} onSaved={() => dialog.current?.close()} />
+          </div>
+        )}
       </dialog>
     </>
   );

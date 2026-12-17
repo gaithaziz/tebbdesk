@@ -11,15 +11,13 @@ import { collectedOn, patientsToPay } from "@/features/billing/service";
 import { getBookingOptions, firstFreeSlot, listDay, type Actor } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { setupProgress } from "@/features/settings/clinic";
-import { SetupChecklist } from "@/features/settings/setup-checklist";
+import { Link } from "@/i18n/navigation";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { DoctorToday } from "@/features/today/doctor-today";
 import { TodayView } from "@/features/today/today-view";
 import { PendingApprovals } from "@/features/booking/approvals";
 import { pendingApprovals } from "@/features/booking/service";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
-import { savedReminderText } from "@/features/reminders/custom-text";
-import { hasFeature } from "@/features/subscription/catalog";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
 import { addDays, dateKeyOf, dayBounds } from "@/lib/tz";
 import { redirect } from "@/i18n/navigation";
@@ -72,7 +70,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         };
         const data = await withTenant(ctx.clinic.id, async (tx) => ({
           options: await getBookingOptions(tx, actor),
-          appointments: await listDay(tx, actor, dateKey),
+          appointments: (await listDay(tx, actor, dateKey)).filter((a) => !a.pendingApproval),
           firstFree: await firstFreeSlot(tx, actor, now),
         }));
         const billing = await withTenant(ctx.clinic.id, async (tx) => ({
@@ -89,11 +87,14 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         }));
         // Tomorrow's reminders (manual mode). Built here as well as by the daily job, so the list is
         // right even if the job hasn't run; idempotent.
-        const reminderRows = await withTenant(ctx.clinic.id, async (tx) => {
-          // A support session only looks: it never builds the list.
-          if (!ctx.support) await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
-          return listReminders(tx, actor, addDays(dateKey, 1));
-        });
+        // Support and read-only sessions can't send, so they don't build or see the list.
+        const reminderRows =
+          ctx.support || !can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })
+            ? []
+            : await withTenant(ctx.clinic.id, async (tx) => {
+                await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
+                return listReminders(tx, actor, addDays(dateKey, 1));
+              });
         // Online bookings waiting for a yes or no (only roles that can book see them).
         const approvals = can(ctx.member, "appointments.view_book", { ownedByMember: true })
           ? await withTenant(ctx.clinic.id, (tx) => pendingApprovals(tx, actor))
@@ -108,31 +109,29 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         const setup = can(ctx.member, "settings.manage", { mode: "write" })
           ? await withTenant(ctx.clinic.id, (tx) => setupProgress(tx, actor))
           : null;
-        const showSetup = setup && !setup.dismissed && setup.steps.some((s) => !s.done);
+        const showSetup =
+          setup &&
+          (!setup.hasPractitioner ||
+            setup.steps.some((s) => !s.done && (s.key === "hours" || s.key === "services")));
+        const todayLabels = await getTranslations("Today");
         // A doctor sees only their own patients, so they get their own screen rather than the desk's.
         const ownOnly = grantOf(ctx.member, "appointments.view_book")?.level === "own";
         const tab = sp.tab === "reminders" ? ("reminders" as const) : ("coming" as const);
         const reminderCount = reminderRows.filter((r) => r.status === "pending_manual").length;
         const approvalsCard = approvals.length > 0 && (
-          <PendingApprovals rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))} />
-        );
-        const remindersCard = (
-          <RemindersToSend
-            rows={reminderRows}
-            clinicNameAr={ctx.clinic.nameAr}
-            customText={
-              hasFeature(ctx.clinic.plan, "custom_whatsapp_text")
-                ? savedReminderText(ctx.clinic.settings)
-                : null
-            }
-            locale={locale}
+          <PendingApprovals
+            canDecide={can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })}
+            rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
           />
         );
+        const remindersCard = <RemindersToSend rows={reminderRows} locale={locale} />;
         return (
           <>
             {showSetup && (
               <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-8 sm:pt-8">
-                <SetupChecklist steps={setup.steps} />
+                <Link className="text-brand underline" href="/settings/setup">
+                  {todayLabels("resumeSetup")}
+                </Link>
               </div>
             )}
             {ownOnly ? (
@@ -148,6 +147,11 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
               />
             ) : (
               <TodayView
+                personalId={
+                  !ctx.support && data.options.practitioners.some((p) => p.memberId === ctx.member.id)
+                    ? ctx.member.id
+                    : undefined
+                }
                 opensRecord={grantOf(ctx.member, "clinical.view_edit") !== undefined}
                 dateKey={dateKey}
                 now={now}

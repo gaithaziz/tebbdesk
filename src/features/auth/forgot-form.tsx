@@ -19,6 +19,9 @@ export function ForgotForm() {
       <div className="flex flex-col gap-4">
         <h2 className="text-[17px] font-semibold">{t("sentTitle")}</h2>
         <p className="text-ink-2">{t("sent")}</p>
+        <button type="button" className="min-h-11 text-brand" onClick={() => setSent(false)}>
+          {t("retry")}
+        </button>
         <Link href="/login" className="text-[14px] font-medium text-brand">
           {t("back")}
         </Link>

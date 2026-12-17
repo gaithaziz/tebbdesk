@@ -1,15 +1,20 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatMoney, parseMoneyToFils } from "@/lib/format";
+import type { Locale } from "@/i18n/routing";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { closeCashBoxAction } from "./actions";
 
 /** Counted cash → close the day's box (once). */
-export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
+export function CloseCashBoxForm({ expectedFils }: { expectedFils: number }) {
   const t = useTranslations("Cashbox");
   const router = useRouter();
   const [counted, setCounted] = useState("");
+  const locale = useLocale() as Locale;
+  const amount = parseMoneyToFils(counted);
+  const diff = amount === null ? null : amount - expectedFils;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -37,10 +42,25 @@ export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
           }}
           inputMode="decimal"
           dir="ltr"
-          placeholder={expectedLabel}
+          placeholder={formatMoney(expectedFils, locale, { unit: false })}
           className="num rounded-button border border-line-strong px-3 py-2.5 text-start focus:border-brand"
         />
       </label>
+      <div role="status">
+        {diff !== null && Number.isSafeInteger(diff) ? (
+          <p className={diff ? "font-semibold text-amber-text" : "text-good-text"}>
+            {diff === 0 ? (
+              t("matches")
+            ) : (
+              <>
+                {t(diff < 0 ? "short" : "excess")} · {formatMoney(Math.abs(diff), locale)}
+              </>
+            )}
+          </p>
+        ) : counted.trim() ? (
+          t("errors.invalid_amount")
+        ) : null}
+      </div>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}
@@ -49,7 +69,7 @@ export function CloseCashBoxForm({ expectedLabel }: { expectedLabel: string }) {
       {confirming && <p className="text-[14px] text-muted">{t("confirmBody")}</p>}
       <button
         type="submit"
-        disabled={pending || counted.trim() === ""}
+        disabled={pending || !Number.isSafeInteger(diff)}
         className="self-start rounded-button bg-solid px-5 py-2 font-medium text-white disabled:opacity-50"
       >
         {confirming ? t("confirmClose") : t("close")}

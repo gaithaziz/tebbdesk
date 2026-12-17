@@ -34,3 +34,21 @@ export function clinicOrigin(slug: string, baseDomain: string): string {
   const scheme = /^localhost(:\d+)?$/i.test(baseDomain.trim()) ? "http" : "https";
   return `${scheme}://${slug}.${baseDomain.trim().toLowerCase()}`;
 }
+
+export function clinicSlugFromInput(value: string, base: string) {
+  const raw = value.trim().toLowerCase();
+  if (isValidClinicSlug(raw)) return raw;
+  if (!/^(?:https?:\/\/)?[a-z0-9-]+\.[a-z0-9.-]+(?::\d+)?(?:[/?#]|$)/.test(raw)) return null;
+  try {
+    const url = new URL(raw.includes("://") ? raw : "https://" + raw);
+    const slug = url.hostname.split(".")[0];
+    return !url.username &&
+      !url.password &&
+      url.host === slug + "." + base.toLowerCase() &&
+      isValidClinicSlug(slug)
+      ? slug
+      : null;
+  } catch {
+    return null;
+  }
+}

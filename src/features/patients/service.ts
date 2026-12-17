@@ -185,9 +185,31 @@ export async function findByPhone(tx: Tx, phone: string, exceptId?: string) {
   return rows.find((r) => r.id !== exceptId) ?? null;
 }
 
+export type DuplicateMatch = Pick<
+  typeof patients.$inferSelect,
+  "id" | "nameAr" | "fileNo" | "alerts" | "whatsappOptIn"
+>;
+async function duplicateMatch(
+  tx: Tx,
+  actor: Actor,
+  phone: string,
+  exceptId?: string,
+): Promise<DuplicateMatch | null> {
+  const hit = await findByPhone(tx, phone, exceptId);
+  if (!hit) return null;
+  const patient = await openPatient(tx, actor, hit.id);
+  if (!patient || patient.phone !== phone) throw new Error("Patient match changed");
+  return {
+    id: patient.id,
+    nameAr: patient.nameAr,
+    fileNo: patient.fileNo,
+    alerts: patient.alerts,
+    whatsappOptIn: patient.whatsappOptIn,
+  };
+}
+
 export type CreateResult =
-  | { ok: true; id: string }
-  | { ok: false; error: "duplicate"; existing: { id: string; nameAr: string; fileNo: number } };
+  { ok: true; id: string } | { ok: false; error: "duplicate"; existing: DuplicateMatch };
 
 /** The emergency contact as stored: null unless a name or a phone was given. */
 function emergencyOf(input: Pick<ValidPatient, "emergencyName" | "emergencyPhone" | "emergencyRelation">) {
@@ -202,7 +224,7 @@ function emergencyOf(input: Pick<ValidPatient, "emergencyName" | "emergencyPhone
 export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): Promise<CreateResult> {
   assertCan(actor, "write");
   await assertPractitioner(tx, input.treatingMemberId);
-  const existing = await findByPhone(tx, input.phone);
+  const existing = await duplicateMatch(tx, actor, input.phone);
   if (existing) return { ok: false, error: "duplicate", existing };
 
   // Serialise file numbers per clinic: max + 1 inside the transaction, guarded by a lock.
@@ -245,7 +267,7 @@ export async function createPatient(tx: Tx, actor: Actor, input: ValidPatient): 
 export type UpdateResult =
   | { ok: true }
   | { ok: false; error: "not_found" }
-  | { ok: false; error: "duplicate"; existing: { id: string; nameAr: string; fileNo: number } };
+  | { ok: false; error: "duplicate"; existing: DuplicateMatch };
 
 export async function updatePatient(
   tx: Tx,
@@ -255,7 +277,7 @@ export async function updatePatient(
 ): Promise<UpdateResult> {
   assertCan(actor, "write");
   await assertPractitioner(tx, input.treatingMemberId);
-  const existing = await findByPhone(tx, input.phone, id);
+  const existing = await duplicateMatch(tx, actor, input.phone, id);
   if (existing) return { ok: false, error: "duplicate", existing };
   const updated = await tx
     .update(patients)

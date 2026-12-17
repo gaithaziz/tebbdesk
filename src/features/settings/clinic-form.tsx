@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -152,9 +153,8 @@ export function ClinicForm({ initial }: { initial: Initial }) {
     address: initial.address ?? "",
     mapUrl: initial.mapUrl ?? "",
     phone: initial.phone ?? "",
-    bookingEnabled: initial.bookingEnabled,
   });
-  const set = (k: keyof typeof f, v: string | boolean) => {
+  const set = (k: keyof typeof f, v: string) => {
     setSaved(false);
     setF((p) => ({ ...p, [k]: v }));
   };
@@ -235,61 +235,6 @@ export function ClinicForm({ initial }: { initial: Initial }) {
             className={field}
           />
         </label>
-        <LogoPicker
-          slug={initial.slug}
-          logoKey={initial.logoKey}
-          nameAr={f.nameAr}
-          onPalette={(colours) => {
-            setLogoColours(colours);
-            if (colours[0]) {
-              set("brandColor", colours[0]);
-              setFromLogo(true);
-            }
-          }}
-        />
-        <div className="flex flex-col gap-2 sm:col-span-2">
-          <span className="text-[14px] font-medium">{t("color")}</span>
-          {shownColours.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-full text-[13px] text-muted">{t("colorFromLogo")}</span>
-              {shownColours.map(swatch)}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {shownColours.length > 0 && (
-              <span className="w-full text-[13px] text-muted">{t("colorOthers")}</span>
-            )}
-            {PRESETS.filter((c) => !shownColours.includes(c)).map(swatch)}
-          </div>
-          <ColourTools
-            value={f.brandColor}
-            logoSrc={initial.logoKey ? logoUrl(initial.slug, initial.logoKey) : null}
-            onPick={(hex) => {
-              setFromLogo(false);
-              set("brandColor", hex);
-            }}
-          />
-          {fromLogo && <p className="text-[13px] font-medium text-ink">{t("colorPicked")}</p>}
-          <p className="text-[13px] text-muted">
-            {derived.fellBack
-              ? t("colorFallback")
-              : derived.adjusted
-                ? t("colorDarkened", { ratio: ratio(derived.brand) })
-                : t("colorOk", { ratio: ratio(derived.brand) })}
-          </p>
-          <div
-            style={brandStyle(f.brandColor)}
-            className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-brand-tint p-4"
-          >
-            <span className="inline-flex size-9 items-center justify-center rounded-control bg-brand text-[17px] font-semibold text-white">
-              {f.nameAr.replace(/^عيادة\s+/, "").charAt(0) || "ط"}
-            </span>
-            <span className="font-medium">{f.nameAr}</span>
-            <span className="ms-auto rounded-button bg-brand px-4 py-2 font-medium text-white">
-              {t("preview")}
-            </span>
-          </div>
-        </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
@@ -319,19 +264,71 @@ export function ClinicForm({ initial }: { initial: Initial }) {
           />
         </label>
       </section>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-[16px] font-semibold">{t("booking")}</h2>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={f.bookingEnabled}
-            onChange={(e) => set("bookingEnabled", e.target.checked)}
-          />
-          <span>{t("bookingOn")}</span>
-        </label>
-        <p className="text-[13px] text-muted">{t("bookingHint")}</p>
+      <section className="grid gap-4 sm:grid-cols-2">
+        {" "}
+        <LogoPicker
+          slug={initial.slug}
+          logoKey={initial.logoKey}
+          nameAr={f.nameAr}
+          onPalette={(colours) => {
+            setLogoColours(colours);
+            if (colours[0]) {
+              set("brandColor", colours[0]);
+              setFromLogo(true);
+            }
+          }}
+        />
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <span className="text-[14px] font-medium">{t("color")}</span>
+          {shownColours.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-full text-[13px] text-muted">{t("colorFromLogo")}</span>
+              {shownColours.map(swatch)}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {shownColours.length > 0 && (
+              <span className="w-full text-[13px] text-muted">{t("colorOthers")}</span>
+            )}
+            {PRESETS.filter((c) => !shownColours.includes(c)).map(swatch)}
+          </div>
+          <details>
+            <summary className="cursor-pointer py-2">{t("advanced")}</summary>{" "}
+            <ColourTools
+              value={f.brandColor}
+              logoSrc={initial.logoKey ? logoUrl(initial.slug, initial.logoKey) : null}
+              onPick={(hex) => {
+                setFromLogo(false);
+                set("brandColor", hex);
+              }}
+            />
+          </details>
+          {fromLogo && <p className="text-[13px] font-medium text-ink">{t("colorPicked")}</p>}
+          <p className="text-[13px] text-muted">
+            {derived.fellBack
+              ? t("colorFallback")
+              : derived.adjusted
+                ? t("colorDarkened", { ratio: ratio(derived.brand) })
+                : t("colorOk", { ratio: ratio(derived.brand) })}
+          </p>
+          <div
+            style={brandStyle(f.brandColor)}
+            className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-brand-tint p-4"
+          >
+            <span className="inline-flex size-9 items-center justify-center rounded-control bg-brand text-[17px] font-semibold text-white">
+              {f.nameAr.replace(/^عيادة\s+/, "").charAt(0) || "ط"}
+            </span>
+            <span className="font-medium">{f.nameAr}</span>
+            <span className="ms-auto rounded-button bg-brand px-4 py-2 font-medium text-white">
+              {t("preview")}
+            </span>
+          </div>
+        </div>
       </section>
+
+      <Link className="text-brand underline" href="/settings/booking">
+        {t("booking")}
+      </Link>
 
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">

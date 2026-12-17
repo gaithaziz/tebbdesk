@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+import { clinicSlugFromInput } from "@/lib/host";
 
 /** The root address has no clinic: staff type their clinic's code and go to <code>.<base>/login. */
 export function ClinicFinder({ baseDomain, protocol }: { baseDomain: string; protocol: "http" | "https" }) {
@@ -14,10 +14,11 @@ export function ClinicFinder({ baseDomain, protocol }: { baseDomain: string; pro
       className="mt-6 flex w-full max-w-sm flex-col gap-2 text-start"
       onSubmit={(e) => {
         e.preventDefault();
-        const slug = String(new FormData(e.currentTarget).get("slug") ?? "")
+        const value = String(new FormData(e.currentTarget).get("slug") ?? "")
           .trim()
           .toLowerCase();
-        if (!SLUG.test(slug)) return setError(true);
+        const slug = clinicSlugFromInput(value, baseDomain);
+        if (!slug) return setError(true);
         // A different host (the clinic's own address), so a full navigation, not the app router.
         const target = new URL(`${protocol}://${slug}.${baseDomain}/login`);
         window.location.assign(target);
@@ -46,7 +47,7 @@ export function ClinicFinder({ baseDomain, protocol }: { baseDomain: string; pro
         </button>
       </div>
       <p id="clinic-slug-hint" className="text-[13px] text-muted">
-        {t("hint")}
+        {t("hint")} <bdi dir="ltr">smile.{baseDomain}</bdi>
       </p>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">

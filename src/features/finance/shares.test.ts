@@ -151,6 +151,10 @@ describe.skipIf(!appUrl || !ownerUrl)("doctor shares and money by branch (real P
       setShare(tx, asOwner, { memberId: doc, serviceId: null, sharePct: 90, fromMonth: "2026-12" }),
     );
     const [row] = await inClinic((tx) => sharesFor(tx, asOwner, month));
+    const period = { start: "2026-11-01", end: "2026-12-15" };
+    const [cross] = await inClinic((tx) => sharesFor(tx, asOwner, "2026-12", period));
+    expect(cross.shareFils).toBe(13250);
+    expect((await inClinic((tx) => ownShare(tx, asDoc, "2026-12", period)))?.shareFils).toBe(13250);
     expect(row.baseBp).toBe(4000);
     expect(row.shareFils).toBe(8_000 + 4_000 + 1_250);
     expect(await inClinic((tx) => ownShare(tx, asDoc, month))).toEqual({

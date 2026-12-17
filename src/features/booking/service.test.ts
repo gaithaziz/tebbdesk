@@ -1,3 +1,4 @@
+import { flowAppointment, confirmAppointment } from "@/features/appointments/service";
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -242,6 +243,13 @@ describe.skipIf(!appUrl || !ownerUrl)("online booking (real Postgres)", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.pending).toBe(true);
+    expect(
+      await as(clinicA, (tx) => flowAppointment(tx, actor("rec"), res.appointmentId, "arrive")),
+    ).toMatchObject({ ok: false, error: "invalid_state" });
+    expect(await as(clinicA, (tx) => confirmAppointment(tx, actor("rec"), res.appointmentId))).toMatchObject({
+      ok: false,
+      error: "invalid_state",
+    });
     const [row] = await owner.select().from(appointments).where(eq(appointments.id, res.appointmentId));
     expect(row).toMatchObject({
       source: "online",
@@ -390,6 +398,10 @@ describe.skipIf(!appUrl || !ownerUrl)("online booking (real Postgres)", () => {
     await book({ startsAt: at("12:30", d) });
     await book({ startsAt: at("12:30", d) });
     expect(await change(at("12:30", d))).toEqual({ ok: false, error: "slot_taken" });
+    const end = (await view())!.endsAt;
+    expect(await view(r.token, new Date(end.getTime() - 1))).toMatchObject({ canChange: false });
+    expect(await view(r.token, end)).toBeNull();
+    expect(await view(r.token, new Date(end.getTime() + 1))).toBeNull();
     // Too late: inside the notice window before the visit.
     const late = new Date(at("12:00", d).getTime() - 60 * 60_000);
     expect(await view(r.token, late)).toMatchObject({ canChange: false });

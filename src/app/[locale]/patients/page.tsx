@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/ui/page";
+import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -179,6 +180,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   return (
     <StaffShell ctx={ctx} locale={locale} active="patients">
       <PatientList
+        canCreate={can(ctx.member, "patients.manage", { mode: "write" })}
         rows={list.rows}
         extras={data.extras}
         q={q}
@@ -192,8 +194,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
       {open && (
         <PatientPanel
           patient={open}
-          role={ctx.member.role}
-          memberId={ctx.member.id}
+          member={ctx.member}
           balanceFils={balance}
           appointments={patientAppointments}
           openInvoices={openInvoices}
@@ -205,13 +206,17 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
             open ? (
               <>
                 {data.measure ? (
-                  <MeasurementSummary
-                    measureKey={data.measure.key}
-                    trend={data.measure.trend}
-                    locale={locale}
-                  />
+                  <Link className="block hover:bg-surface-3" href={`/patients/${open.id}?tab=progress`}>
+                    <MeasurementSummary
+                      measureKey={data.measure.key}
+                      trend={data.measure.trend}
+                      locale={locale}
+                    />
+                  </Link>
                 ) : data.dental ? (
-                  <DentalSummary entries={data.dental.entries} next={data.dental.next} />
+                  <Link className="block hover:bg-surface-3" href={`/patients/${open.id}?tab=dental`}>
+                    <DentalSummary entries={data.dental.entries} next={data.dental.next} />
+                  </Link>
                 ) : null}
                 {showPackages && (
                   <PackagesSection

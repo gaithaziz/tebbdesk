@@ -47,9 +47,16 @@ describe.skipIf(!appUrl || !ownerUrl)("clinic identity and setup (real Postgres)
     expect(identitySchema.safeParse({ ...ok, phone: "123" }).success).toBe(false);
   });
 
+  it("does not allow a stale identity payload to activate booking", async () => {
+    const input = identitySchema.parse({ nameAr: "عيادة", brandColor: "#112233", bookingEnabled: true });
+    await inClinic((tx) => saveIdentity(tx, asOwner, input));
+    expect((await inClinic((tx) => getIdentity(tx, asOwner))).bookingEnabled).toBe(false);
+  });
   it("saves identity and branch details and tracks setup progress", async () => {
     let p = await inClinic((tx) => setupProgress(tx, asOwner));
     expect(p.steps.find((s) => s.key === "identity")?.done).toBe(false);
+    const booking = { enabled: true, requireApproval: false, showPrices: true };
+    await owner.update(clinics).set({ settings: { booking } }).where(eq(clinics.id, clinicId));
     await inClinic((tx) =>
       saveIdentity(tx, asOwner, {
         nameAr: "عيادة النور",
@@ -58,9 +65,11 @@ describe.skipIf(!appUrl || !ownerUrl)("clinic identity and setup (real Postgres)
         address: "عمّان",
         mapUrl: "https://maps.example/x",
         phone: "0791234567",
-        bookingEnabled: true,
       }),
     );
+    const [stored] = await owner.select().from(clinics).where(eq(clinics.id, clinicId));
+    expect(stored.settings.booking).toEqual(booking);
+    expect(p.hasPractitioner).toBe(false);
     const id = await inClinic((tx) => getIdentity(tx, asOwner));
     expect(id).toMatchObject({
       nameAr: "عيادة النور",

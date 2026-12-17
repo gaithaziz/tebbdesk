@@ -30,7 +30,7 @@ type StepKey = (typeof STEP_KEYS)[number];
 
 /**
  * Guided setup (docs/MVP-COMPLETION-PLAN.md › M1.5): the five steps of the Today checklist, one at a time, each with the
- * same form as its settings page. Every step can be skipped; whatever is skipped stays on the checklist on Today.
+ * same form as its settings page. Every step can be skipped; only missing operational prerequisites appear on Today.
  */
 export default function SetupWizardPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
   return (
@@ -47,13 +47,17 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
             role: ctx.member.role,
             discountLimitPct: ctx.member.discountLimitPct,
           };
-          const { steps } = await withTenant(ctx.clinic.id, (tx) => setupProgress(tx, actor));
+          const { steps, coreDone, hasPractitioner } = await withTenant(ctx.clinic.id, (tx) =>
+            setupProgress(tx, actor),
+          );
           const wanted = Number(sp.step);
-          const firstOpen = steps.findIndex((s) => !s.done);
+          const firstOpen = steps.slice(0, 3).findIndex((s) => !s.done);
           const index =
             Number.isInteger(wanted) && wanted >= 1 && wanted <= STEP_KEYS.length
               ? wanted - 1
-              : Math.max(firstOpen, 0);
+              : firstOpen < 0
+                ? 3
+                : firstOpen;
           const key: StepKey = STEP_KEYS[index];
           const last = index === STEP_KEYS.length - 1;
           const step = (n: number) => ({ pathname: "/settings/setup" as const, query: { step: String(n) } });
@@ -148,6 +152,12 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ol>
+              <p className="mb-3 font-medium">{t("core", { n: formatNumber(coreDone, locale) })}</p>
+              {!hasPractitioner && (
+                <Link href="/settings/team" className="mb-4 block text-amber-text underline">
+                  {t("noPractitioner")}
+                </Link>
+              )}
               <Card title={ts(key)} bodyClassName="p-5 sm:p-6">
                 <p className="mb-4 text-muted">{t(`desc.${key}`)}</p>
                 {body}
@@ -166,7 +176,7 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                     href="/"
                     className="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover"
                   >
-                    {t("finish")}
+                    {!steps[index].done ? t("phoneOnly") : t("finish")}
                   </Link>
                 ) : (
                   <>
@@ -177,7 +187,7 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                       {t("next")}
                     </Link>
                     <Link href={step(index + 2)} className="text-[14px] text-muted hover:underline">
-                      {t("skip")}
+                      {key === "team" && !steps[index].done && hasPractitioner ? t("solo") : t("skip")}
                     </Link>
                   </>
                 )}

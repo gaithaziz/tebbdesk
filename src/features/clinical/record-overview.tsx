@@ -64,7 +64,7 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
     </Link>
   );
   const none = (text: string) => <p className="px-5 py-5 text-[14px] text-muted">{text}</p>;
-  const notes = [...record.notes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3);
+  const notes = [...record.notes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 1);
   const rx = data.prescriptions.find((p) => !p.voidedAt);
   const tests = record.orders.filter((o) => o.status !== "reviewed");
   const teeth = data.chart ? groupByTooth(data.chart) : [];
@@ -94,26 +94,22 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
         </Card>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {data.chart && (
+          {data.chart && teeth.length > 0 && (
             <Card title={t("tabs.dental")} count={formatNumber(teeth.length, locale)} aside={all("dental")}>
-              {teeth.length === 0 ? (
-                none(td("empty"))
-              ) : (
-                <ul className="divide-y divide-line-soft">
-                  {teeth.slice(0, 6).map((g) => (
-                    <li key={g.key} className="flex flex-wrap items-baseline gap-x-3 px-5 py-2.5 text-[15px]">
-                      <span className="num min-w-8 font-semibold">{g.tooth}</span>
-                      <ConditionTag
-                        colour={entryColour(g.entries[0])}
-                        name={conditionName(g.entries[0], (k) => td(`conditions.${k}`))}
-                      />
-                      <span className="ms-auto text-[14px] text-muted">
-                        {td(`statuses.${g.entries[0].status}`)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className="divide-y divide-line-soft">
+                {teeth.slice(0, 6).map((g) => (
+                  <li key={g.key} className="flex flex-wrap items-baseline gap-x-3 px-5 py-2.5 text-[15px]">
+                    <span className="num min-w-8 font-semibold">{g.tooth}</span>
+                    <ConditionTag
+                      colour={entryColour(g.entries[0])}
+                      name={conditionName(g.entries[0], (k) => td(`conditions.${k}`))}
+                    />
+                    <span className="ms-auto text-[14px] text-muted">
+                      {td(`statuses.${g.entries[0].status}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
           {data.plans && data.plans.length > 0 && (
@@ -143,10 +139,8 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
               )}
             </Card>
           )}
-          <Card title={t("overview.lastPrescription")} aside={all("prescriptions")}>
-            {!rx ? (
-              none(t("overview.noPrescription"))
-            ) : (
+          {rx && (
+            <Card title={t("overview.lastPrescription")} aside={all("prescriptions")}>
               <div className="px-5 py-3.5">
                 <p className="num text-[13px] text-muted">
                   {formatDate(localToUtc(rx.date, 12 * 60), locale)} · {rx.authorName}
@@ -162,8 +156,8 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
                   ))}
                 </ul>
               </div>
-            )}
-          </Card>
+            </Card>
+          )}
           {canSeeResults && tests.length > 0 && (
             <Card
               title={t("overview.openTests")}

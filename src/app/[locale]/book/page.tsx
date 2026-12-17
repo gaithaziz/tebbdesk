@@ -1,3 +1,4 @@
+import { formatPhone } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -29,13 +30,26 @@ async function Booking({ searchParams }: { searchParams: Promise<{ branch?: stri
   const wanted = (await searchParams).branch ?? null;
   const clinic = await loadPublicClinic(target.slug, undefined, wanted);
   const t = await getTranslations("Book");
-  if (!clinic || turnstileMode() === "closed") {
-    // Either the clinic doesn't take online bookings or the bot check isn't set up: say so plainly, never half-work.
+  if (!clinic) {
+    // No public clinic. Do not expose private contact details or membership status.
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-10 text-center">
         <h1 className="text-[20px] font-semibold">{t("unavailable.title")}</h1>
         <p className="mt-2 text-muted">{t("unavailable.body")}</p>
       </main>
+    );
+  }
+  if (turnstileMode() === "closed") {
+    return (
+      <PublicShell clinic={clinic}>
+        <h2 className="font-semibold">{t("unavailable.title")}</h2>
+        <p className="my-2 text-muted">{t("unavailable.body")}</p>
+        {clinic.phone && (
+          <a dir="ltr" className="inline-block py-3 underline" href={`tel:${clinic.phone}`}>
+            {formatPhone(clinic.phone)}
+          </a>
+        )}
+      </PublicShell>
     );
   }
   // More than one branch (phase 6): the patient picks the branch first.
@@ -62,11 +76,18 @@ async function Booking({ searchParams }: { searchParams: Promise<{ branch?: stri
   const options = await withTenant(clinic.id, (tx) => publicOptions(tx, clinic));
   return (
     <PublicShell clinic={clinic}>
-      <p className="mb-5 text-[15px] text-muted">{t("intro")}</p>
+      {clinic.phone && (
+        <a dir="ltr" className="mb-4 block underline" href={`tel:${clinic.phone}`}>
+          {formatPhone(clinic.phone)}
+        </a>
+      )}
+      {options.services.length > 0 && <p className="mb-5 text-[15px] text-muted">{t("intro")}</p>}
       {options.services.length === 0 ? (
         <p className="text-muted">{t("noServices")}</p>
       ) : (
         <BookingFlow
+          branchName={clinic.branches.find((b) => b.id === clinic.branchId)?.name}
+          approval={clinic.settings.requireApproval}
           services={options.services}
           doctors={options.practitioners}
           turnstileSiteKey={turnstileMode() === "required" ? (getEnv().TURNSTILE_SITE_KEY ?? null) : null}

@@ -18,3 +18,18 @@ test("a month day with appointments opens a small window with a way to the day",
   await page.getByRole("link", { name: msg(locale, "Calendar.openDay") }).click();
   await expect(page).toHaveURL(/\/calendar\?d=\d{4}-\d{2}-\d{2}/);
 });
+
+test("on a phone the seventh day remains reachable and other days expand independently", async ({
+  page,
+}, info) => {
+  const locale = localeOf(info);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url(locale, "/calendar?view=week"));
+  const days = page.locator("section[aria-label]").filter({ has: page.locator("details > summary") });
+  await expect(days).toHaveCount(7);
+  await expect(days.locator("details[open]")).toHaveCount(1);
+  await days.locator("details:not([open]) summary").first().click();
+  await expect(days.locator("details[open]")).toHaveCount(2);
+  await days.last().getByRole("link").click();
+  await expect(page).toHaveURL(/\/calendar\?d=\d{4}-\d{2}-\d{2}$/);
+});

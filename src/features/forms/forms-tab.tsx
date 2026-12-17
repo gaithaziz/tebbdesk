@@ -31,7 +31,10 @@ export async function FormsTab({
 }) {
   const t = await getTranslations("Forms");
   const title = (x: Pick<FormTemplate, "titleAr" | "titleEn">) => (locale === "en" ? x.titleEn : x.titleAr);
-  const entries = forms.entries.filter((e) => getTemplate(e.templateKey));
+  const draftRank = (e: EntryRow) => Number(!e.signedAt && e.authorId === memberId);
+  const entries = forms.entries
+    .filter((e) => getTemplate(e.templateKey))
+    .sort((a, b) => draftRank(b) - draftRank(a));
   // Chips in the order the clinic's templates are listed, then any older template no longer offered.
   const types = [
     ...new Map(

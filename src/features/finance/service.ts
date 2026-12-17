@@ -1,6 +1,7 @@
+import { bounds, type Period } from "./period";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { getCashBox } from "@/features/billing/service";
-import { addMonths, dateKeyOf, dayBounds, daysInMonth, isDateKey } from "@/lib/tz";
+import { addDays, addMonths, dateKeyOf, dayBounds, daysInMonth, isDateKey } from "@/lib/tz";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -149,8 +150,13 @@ export type DoctorRevenue = { memberId: string | null; name: string | null; visi
  * invoices don't count; discounts are not spread over the lines, so this is the list-price value of the visits.
  * Lines without a visit (selling a package) belong to nobody and show as one "other" row (memberId null).
  */
-async function billedByPractitioner(tx: Tx, month: string, only?: string): Promise<DoctorRevenue[]> {
-  const { from, to } = instants(month);
+async function billedByPractitioner(
+  tx: Tx,
+  month: string,
+  only?: string,
+  period?: Period,
+): Promise<DoctorRevenue[]> {
+  const { from, to } = bounds(month, period);
   const amount = sql<number>`sum(${invoiceItems.qty} * ${invoiceItems.unitPriceFils})`;
   const rows = await tx
     .select({
@@ -183,10 +189,10 @@ async function billedByPractitioner(tx: Tx, month: string, only?: string): Promi
 export type OwnIncome = { month: string; visits: number; fils: number };
 
 /** A doctor's own revenue from their own visits only. `finance.view` own (the owner and accountant may also ask). */
-export async function ownIncome(tx: Tx, a: Actor, month: string): Promise<OwnIncome> {
+export async function ownIncome(tx: Tx, a: Actor, month: string, period?: Period): Promise<OwnIncome> {
   const level = grantOf(asMember(a), "finance.view")?.level;
   if (level !== "own" && level !== "full") throw new ForbiddenError();
-  const [mine] = await billedByPractitioner(tx, month, a.memberId);
+  const [mine] = await billedByPractitioner(tx, month, a.memberId, period);
   return { month, visits: mine?.visits ?? 0, fils: mine?.fils ?? 0 };
 }
 
@@ -210,7 +216,7 @@ export type FinanceMonth = {
   series: MonthPoint[];
   debts: { totalFils: number; overdueFils: number; recentFils: number; list: DebtRow[] };
   /** One entry per day of the month (1…n): what came in and what went out that day. */
-  days: { day: number; incomeFils: number; expensesFils: number }[];
+  days: { date: string; incomeFils: number; expensesFils: number }[];
   /** This month's takings by payment method, biggest first. */
   byMethod: { method: string; fils: number }[];
   /** This month's (non-voided) spending by category, biggest first. */
@@ -236,12 +242,16 @@ export type FinanceMonth = {
 const sumFils = (rows: { fils: unknown }[]) => rows.reduce((s, r) => s + Number(r.fils), 0);
 
 /** Takings and spending of one month, with the 12-month trend, debts, doctors and today's cash. Owner and accountant. */
-export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Date()): Promise<FinanceMonth> {
+export async function financeMonth(
+  tx: Tx,
+  a: Actor,
+  month: string,
+  now = new Date(),
+  period?: Period,
+): Promise<FinanceMonth> {
   assertFull(a);
-  const series = await monthSeries(tx, month);
-  const cur = series[series.length - 1];
-  const { from, to } = instants(month);
-  const days = daysInMonth(monthStart(month));
+  const series = period ? [] : await monthSeries(tx, month);
+  const { from, to, first, after } = bounds(month, period);
 
   const dayCol = sql<string>`to_char(${payments.receivedAt} at time zone ${TZ}, 'YYYY-MM-DD')`;
   const paidByDay = await tx
@@ -256,18 +266,30 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
       tax: sql<number>`sum(${expenses.taxFils})`,
     })
     .from(expenses)
-    .where(
-      and(
-        isNull(expenses.voidedAt),
-        gte(expenses.date, monthStart(month)),
-        lt(expenses.date, nextMonthStart(month)),
-      ),
-    )
+    .where(and(isNull(expenses.voidedAt), gte(expenses.date, first), lt(expenses.date, after)))
     .groupBy(expenses.date);
-  const perDay = Array.from({ length: days }, (_, i) => ({ day: i + 1, incomeFils: 0, expensesFils: 0 }));
-  for (const r of paidByDay) perDay[Number(r.day.slice(8, 10)) - 1].incomeFils += Number(r.fils);
-  for (const r of spentByDay) perDay[Number(r.day.slice(8, 10)) - 1].expensesFils += Number(r.fils);
-
+  const paid = new Map(paidByDay.map((r) => [r.day, Number(r.fils)]));
+  const spent = new Map(spentByDay.map((r) => [r.day, Number(r.fils)]));
+  // Use month buckets for long ranges, including zero months between transactions.
+  const monthly = addDays(first, 62) < after;
+  const perDay: FinanceMonth["days"] = [];
+  if (monthly) {
+    const buckets = new Map<string, MonthPoint>();
+    for (const date of new Set([...paid.keys(), ...spent.keys()])) {
+      const key = date.slice(0, 7);
+      const point = buckets.get(key) ?? { month: key, incomeFils: 0, expensesFils: 0 };
+      point.incomeFils += paid.get(date) ?? 0;
+      point.expensesFils += spent.get(date) ?? 0;
+      buckets.set(key, point);
+    }
+    const keys = [...buckets.keys()].sort();
+    if (keys.length)
+      for (let key = keys[0]; key <= keys[keys.length - 1]; key = addMonths(key + "-01", 1).slice(0, 7))
+        series.push(buckets.get(key) ?? { month: key, incomeFils: 0, expensesFils: 0 });
+  } else {
+    for (let date = first; date < after; date = addDays(date, 1))
+      perDay.push({ date, incomeFils: paid.get(date) ?? 0, expensesFils: spent.get(date) ?? 0 });
+  }
   const byMethod = await tx
     .select({ method: payments.method, fils: sql<number>`sum(${payments.amountFils})` })
     .from(payments)
@@ -276,13 +298,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
   const byCategory = await tx
     .select({ category: expenses.category, fils: sql<number>`sum(${expenses.amountFils})` })
     .from(expenses)
-    .where(
-      and(
-        isNull(expenses.voidedAt),
-        gte(expenses.date, monthStart(month)),
-        lt(expenses.date, nextMonthStart(month)),
-      ),
-    )
+    .where(and(isNull(expenses.voidedAt), gte(expenses.date, first), lt(expenses.date, after)))
     .groupBy(expenses.category);
   const [billed] = await tx
     .select({ fils: sql<number>`coalesce(sum(${invoices.totalFils}), 0)` })
@@ -300,22 +316,24 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
     .select({ e: expenses, receiptUploaded: files.uploadedAt })
     .from(expenses)
     .leftJoin(files, eq(files.id, expenses.receiptFileId))
-    .where(and(gte(expenses.date, monthStart(month)), lt(expenses.date, nextMonthStart(month))))
+    .where(and(gte(expenses.date, first), lt(expenses.date, after)))
     .orderBy(desc(expenses.date), desc(expenses.createdAt))
     .limit(8);
 
   const today = dateKeyOf(now);
-  const prevIsPartial = today.slice(0, 7) === month;
-  const prev = prevIsPartial
-    ? await upToDay(tx, month, Number(today.slice(8, 10)))
-    : series[series.length - 2];
+  const prevIsPartial = !period && today.slice(0, 7) === month;
+  const prev = period
+    ? { incomeFils: 0, expensesFils: 0 }
+    : prevIsPartial
+      ? await upToDay(tx, month, Number(today.slice(8, 10)))
+      : series[series.length - 2];
 
   const box = await getCashBox(tx, { ...a, discountLimitPct: null }, today);
 
   return {
     month,
-    incomeFils: cur.incomeFils,
-    expensesFils: cur.expensesFils,
+    incomeFils: sumFils(paidByDay),
+    expensesFils: sumFils(spentByDay),
     expensesTaxFils: spentByDay.reduce((s, r) => s + Number(r.tax), 0),
     prevIncomeFils: prev.incomeFils,
     prevExpensesFils: prev.expensesFils,
@@ -330,7 +348,7 @@ export async function financeMonth(tx: Tx, a: Actor, month: string, now = new Da
       .map((r) => ({ category: r.category, fils: Number(r.fils) }))
       .sort((x, y) => y.fils - x.fils),
     billedFils: Number(billed.fils),
-    byDoctor: await billedByPractitioner(tx, month),
+    byDoctor: await billedByPractitioner(tx, month, undefined, period),
     recentExpenses: recent.map(({ e, receiptUploaded }) => ({
       id: e.id,
       receiptFileId: receiptUploaded ? e.receiptFileId : null,
@@ -614,19 +632,13 @@ export type Reports = {
 };
 
 /** The owner's monthly numbers (PLAN §4.6): cash closes, revenue by service, no-shows, new patients. */
-export async function reports(tx: Tx, a: Actor, month: string): Promise<Reports> {
+export async function reports(tx: Tx, a: Actor, month: string, period?: Period): Promise<Reports> {
   assertFull(a);
-  const { from, to } = instants(month);
+  const { from, to, first, after } = bounds(month, period);
   const closes = await tx
     .select()
     .from(cashBoxes)
-    .where(
-      and(
-        sql`${cashBoxes.closedAt} is not null`,
-        gte(cashBoxes.date, monthStart(month)),
-        lt(cashBoxes.date, nextMonthStart(month)),
-      ),
-    )
+    .where(and(sql`${cashBoxes.closedAt} is not null`, gte(cashBoxes.date, first), lt(cashBoxes.date, after)))
     .orderBy(desc(cashBoxes.date));
   const when = sql`coalesce(${appointments.startsAt}, ${invoices.issuedAt})`;
   const byService = await tx
@@ -688,9 +700,9 @@ const jd = (fils: number) => (fils / 1000).toFixed(3);
  * The month's takings and spending as CSV (UTF-8 with BOM so Excel shows Arabic). No patient names: payments are
  * listed by invoice number. Audited, because it leaves the app.
  */
-export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<string> {
+export async function exportMonthCsv(tx: Tx, a: Actor, month: string, period?: Period): Promise<string> {
   assertFull(a);
-  const { from, to } = instants(month);
+  const { from, to, first, after } = bounds(month, period);
   const incomeRows = await tx
     .select({
       at: payments.receivedAt,
@@ -705,13 +717,7 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
   const spent = await tx
     .select()
     .from(expenses)
-    .where(
-      and(
-        isNull(expenses.voidedAt),
-        gte(expenses.date, monthStart(month)),
-        lt(expenses.date, nextMonthStart(month)),
-      ),
-    )
+    .where(and(isNull(expenses.voidedAt), gte(expenses.date, first), lt(expenses.date, after)))
     .orderBy(asc(expenses.date));
   const lines = [["date", "type", "category_or_method", "amount_jd", "tax_jd", "reference", "note"]];
   for (const r of incomeRows)
@@ -719,7 +725,12 @@ export async function exportMonthCsv(tx: Tx, a: Actor, month: string): Promise<s
   for (const e of spent)
     lines.push([e.date, "expense", e.category, jd(e.amountFils), jd(e.taxFils), "", e.note ?? ""]);
   lines.sort((x, y) => (x[0] === "date" ? -1 : y[0] === "date" ? 1 : x[0].localeCompare(y[0])));
-  await audit(tx, { ...base(a), action: "finance.export", entity: "finance", reason: month });
+  await audit(tx, {
+    ...base(a),
+    action: "finance.export",
+    entity: "finance",
+    reason: period ? period.start + ".." + period.end : month,
+  });
   return `﻿${lines.map((l) => l.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 

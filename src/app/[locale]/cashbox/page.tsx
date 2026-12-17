@@ -48,25 +48,6 @@ export default function CashboxPage() {
             <Page narrow="md">
               <PageHeader title={t("title")} meta={formatDate(now, locale, { weekday: true })} />
 
-              <section className="rounded-card border border-line bg-surface" aria-label={t("collected")}>
-                <p className="flex items-baseline justify-between border-b border-line px-4 py-3 text-[15px]">
-                  {t("collected")}
-                  <span className="num text-[24px] font-semibold">{m(box.collectedFils)}</span>
-                </p>
-                <dl className="grid grid-cols-2 sm:grid-cols-4 sm:[&>*+*]:border-s sm:[&>*+*]:border-line">
-                  {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
-                    <div key={k} className="px-4 py-3">
-                      <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
-                      <dd
-                        className={`num mt-1 whitespace-nowrap text-[18px] font-semibold leading-tight ${box.totals[k] === 0 ? "text-faint" : ""}`}
-                      >
-                        {m(box.totals[k])}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-
               {box.closed ? (
                 <section
                   className="mt-6 rounded-card border border-line bg-surface p-5"
@@ -93,7 +74,12 @@ export default function CashboxPage() {
                       {t("closedAt", { time: formatTime(box.closedAt, locale) })}
                     </p>
                   )}
-                  {can(ctx.member, "settings.manage", { mode: "write" }) && <ReopenCashBoxForm />}
+                  {can(ctx.member, "settings.manage", { mode: "write" }) && (
+                    <details>
+                      <summary className="cursor-pointer py-2">{t("management")}</summary>
+                      <ReopenCashBoxForm />
+                    </details>
+                  )}
                 </section>
               ) : (
                 <section
@@ -112,15 +98,32 @@ export default function CashboxPage() {
                   </p>
                   {spentNote}
                   {can(ctx.member, "cashbox.manage", { mode: "write" }) && (
-                    <CloseCashBoxForm
-                      expectedLabel={formatMoney(box.expectedCashFils, "en", { unit: false }).replace(
-                        /,/g,
-                        "",
-                      )}
-                    />
+                    <details>
+                      <summary className="cursor-pointer py-2 font-medium">{t("close")}</summary>
+                      <CloseCashBoxForm expectedFils={box.expectedCashFils} />
+                    </details>
                   )}
                 </section>
               )}
+
+              <section className="rounded-card border border-line bg-surface" aria-label={t("collected")}>
+                <p className="flex items-baseline justify-between border-b border-line px-4 py-3 text-[15px]">
+                  {t("collected")}
+                  <span className="num text-[24px] font-semibold">{m(box.collectedFils)}</span>
+                </p>
+                <dl className="grid grid-cols-2 sm:grid-cols-4 sm:[&>*+*]:border-s sm:[&>*+*]:border-line">
+                  {(["cash", "card", "cliq", "insurance"] as const).map((k) => (
+                    <div key={k} className="px-4 py-3">
+                      <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
+                      <dd
+                        className={`num mt-1 whitespace-nowrap text-[18px] font-semibold leading-tight ${box.totals[k] === 0 ? "text-faint" : ""}`}
+                      >
+                        {m(box.totals[k])}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
               <section className="mt-6" aria-label={t("receipts")}>
                 <h2 className="mb-3 text-[17px] font-semibold">{t("receipts")}</h2>

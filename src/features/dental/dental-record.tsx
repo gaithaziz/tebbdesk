@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { AddFold } from "@/components/ui/add-fold";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate } from "@/lib/format";
+import { formatNumber, formatDate } from "@/lib/format";
 import { OpenFileButton } from "@/features/clinical/open-file-button";
 import { UploadButton } from "@/features/clinical/upload-button";
 import { addToPlanAction } from "@/features/plans/actions";
@@ -51,6 +51,7 @@ export function DentalRecord({
   /** X-rays and photos attached to a tooth. */
   files?: { id: string; tooth: string; name: string | null; createdAt: string }[];
 }) {
+  const tp = useTranslations("Patients");
   const t = useTranslations("Dental");
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -220,6 +221,24 @@ export function DentalRecord({
           {groups.map((g) => {
             const xrays = files.filter((x) => toothKey(x.tooth) === g.key);
             const latest = g.entries[0];
+            const renderEntries = (entries: typeof g.entries) => (
+              <ul className="flex flex-col px-4 py-2 text-[15px]">
+                {entries.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1">
+                    <ConditionTag colour={entryColour(e)} name={conditionName(e, tc)} />
+                    {e.surface && <span className="text-muted">({t(`surfaces.${e.surface}`)})</span>}
+                    <span className={e.status === "planned" ? "text-amber-text" : "text-muted"}>
+                      {t(`statuses.${e.status}`)}
+                    </span>
+                    {e.note && <span className="text-ink-2">{e.note}</span>}
+                    <span className="num ms-auto text-[13px] text-muted">
+                      {formatDate(e.createdAt, locale)}
+                    </span>
+                    {removable.includes(e.id) && <RemoveEntryButton kind="dental_finding" id={e.id} />}
+                  </li>
+                ))}
+              </ul>
+            );
             return (
               <li key={g.key} className="rounded-card border border-line bg-surface">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-4 py-3">
@@ -254,22 +273,15 @@ export function DentalRecord({
                     </span>
                   )}
                 </div>
-                <ul className="flex flex-col px-4 py-2 text-[15px]">
-                  {g.entries.map((e) => (
-                    <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1">
-                      <ConditionTag colour={entryColour(e)} name={conditionName(e, tc)} />
-                      {e.surface && <span className="text-muted">({t(`surfaces.${e.surface}`)})</span>}
-                      <span className={e.status === "planned" ? "text-amber-text" : "text-muted"}>
-                        {t(`statuses.${e.status}`)}
-                      </span>
-                      {e.note && <span className="text-ink-2">{e.note}</span>}
-                      <span className="num ms-auto text-[13px] text-muted">
-                        {formatDate(e.createdAt, locale)}
-                      </span>
-                      {removable.includes(e.id) && <RemoveEntryButton kind="dental_finding" id={e.id} />}
-                    </li>
-                  ))}
-                </ul>
+                {renderEntries(g.entries.slice(0, 1))}
+                {g.entries.length > 1 && (
+                  <details>
+                    <summary className="cursor-pointer px-4 py-2 text-sm">
+                      {tp("history")} ({formatNumber(g.entries.length - 1, locale)})
+                    </summary>
+                    {renderEntries(g.entries.slice(1))}
+                  </details>
+                )}
                 {plan?.key === g.key && (
                   <form
                     className="flex flex-wrap items-end gap-2 border-t border-line-soft px-4 py-3"
@@ -331,26 +343,30 @@ export function DentalRecord({
                   </p>
                 )}
                 {(xrays.length > 0 || canWrite) && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2.5 text-[14px]">
-                    <span className="text-muted">{t("xrays")}</span>
-                    {xrays.map((x) => (
-                      <OpenFileButton
-                        key={x.id}
-                        fileId={x.id}
-                        label={formatDate(new Date(x.createdAt), locale)}
-                        className="num text-brand hover:underline"
-                      />
-                    ))}
-                    {canWrite && (
-                      <UploadButton
-                        patientId={patientId}
-                        kind="xray"
-                        tooth={g.tooth}
-                        label={t("uploadXray")}
-                        className="font-medium text-brand hover:underline"
-                      />
-                    )}
-                  </div>
+                  <details className="border-t border-line-soft px-4 py-2.5 text-sm">
+                    <summary className="cursor-pointer">
+                      {t("xrays")} ({formatNumber(xrays.length, locale)})
+                    </summary>
+                    <div className="flex flex-wrap gap-3 py-2">
+                      {xrays.map((x) => (
+                        <OpenFileButton
+                          key={x.id}
+                          fileId={x.id}
+                          label={formatDate(new Date(x.createdAt), locale)}
+                          className="num text-brand hover:underline"
+                        />
+                      ))}
+                      {canWrite && (
+                        <UploadButton
+                          patientId={patientId}
+                          kind="xray"
+                          tooth={g.tooth}
+                          label={t("uploadXray")}
+                          className="font-medium text-brand hover:underline"
+                        />
+                      )}
+                    </div>
+                  </details>
                 )}
               </li>
             );
