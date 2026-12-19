@@ -3,3 +3,5 @@ drizzle/meta
 .next
 *.md
 landing
+docs/guides/.capture
+docs/guides/pdf

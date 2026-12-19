@@ -1,12 +1,13 @@
 /**
  * Fake demo data for local development: dental clinic «عيادة سمايل» at http://smile.localhost:3000
- * with three staff logins. All names, emails and numbers are invented; never seed real data.
+ * with four staff logins. All names, emails and numbers are invented; never seed real data.
  * Safe to run repeatedly.
  *
  * Demo logins (local development only):
  *   heba@smile.test   · owner         · password: DEMO_PASSWORD below
  *   omar@smile.test   · doctor
  *   rahaf@smile.test  · receptionist
+ *   sami@smile.test   · accountant
  *   outsider@other.test · has an account but is not on Smile's team
  *   admin@tebbak.test   · platform admin on http://admin.localhost:3000 (two-step login set up at first sign-in)
  */
@@ -43,6 +44,7 @@ const STAFF: { email: string; name: string; role?: RoleKey; practitioner?: boole
   { email: "heba@smile.test", name: "د. هبة الخطيب", role: "owner", practitioner: true },
   { email: "omar@smile.test", name: "د. عمر النسور", role: "doctor", practitioner: true },
   { email: "rahaf@smile.test", name: "رهف خليل", role: "receptionist" },
+  { email: "sami@smile.test", name: "سامي العلي", role: "accountant" },
   { email: "outsider@other.test", name: "حساب خارجي" },
   { email: "admin@tebbak.test", name: "فريق طبّ ديسك" },
 ];
