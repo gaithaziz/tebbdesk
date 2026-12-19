@@ -39,6 +39,8 @@ export const invoices = pgTable(
     status: text("status").$type<InvoiceStatus>().notNull().default("issued"),
     subtotalFils: bigint("subtotal_fils", { mode: "number" }).notNull().default(0),
     discountFils: bigint("discount_fils", { mode: "number" }).notNull().default(0),
+    /** When a discount was last given: a visit billed before it can no longer be un-ended. */
+    discountedAt: timestamp("discounted_at", { withTimezone: true }),
     totalFils: bigint("total_fils", { mode: "number" }).notNull().default(0),
     paidFils: bigint("paid_fils", { mode: "number" }).notNull().default(0),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
@@ -80,9 +82,9 @@ export const invoiceItems = pgTable(
   },
   (t) => [
     index("invoice_items_invoice_idx").on(t.clinicId, t.invoiceId),
-    // A visit's own service is billed once; services added at checkout are extra lines on the same visit.
+    // Each booked service of a visit is billed once; services added at checkout are extra lines on the same visit.
     uniqueIndex("invoice_items_visit_uq")
-      .on(t.appointmentId)
+      .on(t.appointmentId, t.serviceId)
       .where(sql`not ${t.extra} and ${t.removedAt} is null`),
     tenantIsolation(),
   ],
@@ -206,7 +208,7 @@ export const packageUses = pgTable(
   },
   (t) => [
     uniqueIndex("package_uses_appointment_uq")
-      .on(t.appointmentId)
+      .on(t.appointmentId, t.packageId)
       .where(sql`${t.undoneAt} is null`),
     tenantIsolation(),
   ],

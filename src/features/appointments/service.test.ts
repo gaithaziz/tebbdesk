@@ -1,5 +1,5 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -450,5 +450,27 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
         .where(sql`id in (${separate.id},${saved.placed[0].id})`),
     );
     expect(kept.map((a) => a.status)).toEqual(["booked", "booked"]);
+  });
+  it("books several services as one block, as long as all of them together", async () => {
+    const second = uuidv7();
+    await owner
+      .insert(services)
+      .values({ id: second, clinicId: clinicA, nameAr: "تنظيف", durationMin: 20, priceFils: 1000 });
+    const res = await as(clinicA, (tx) =>
+      createAppointment(tx, rec, {
+        patientId,
+        serviceId,
+        extraServiceIds: [second, second, serviceId],
+        practitionerId: memberIds.docA,
+        startsAt: at("15:00"),
+      }),
+    );
+    if (!res.ok) throw new Error(res.error);
+    const [row] = await owner.select().from(appointments).where(eq(appointments.id, res.id));
+    const [first] = await owner.select().from(services).where(eq(services.id, serviceId));
+    expect(row.extraServiceIds).toEqual([second]);
+    expect(row.endsAt.getTime() - row.startsAt.getTime()).toBe((first.durationMin + 20) * 60_000);
+    const listed = await as(clinicA, (tx) => listPatientAppointments(tx, rec, patientId, 50));
+    expect(listed.find((v) => v.id === res.id)?.serviceName).toBe(`${first.nameAr} + تنظيف`);
   });
 });

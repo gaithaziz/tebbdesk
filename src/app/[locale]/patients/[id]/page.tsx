@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { listPatientAppointments } from "@/features/appointments/service";
-import { patientAccount, patientBalance } from "@/features/billing/service";
+import { patientAccount, patientBalance, priceableFils } from "@/features/billing/service";
 import { getRecord, type Actor, clinicalAccess } from "@/features/clinical/service";
 import { availableTemplates, listEntries } from "@/features/forms/service";
 import { listSeries } from "@/features/measurements/service";
@@ -135,6 +135,13 @@ async function Record({
             balance: can(ctx.member, "payments.collect", { mode: "write" })
               ? await patientBalance(tx, patientId.data)
               : null,
+            priceFils: ctx.member.readOnly
+              ? 0
+              : await priceableFils(
+                  tx,
+                  { ...actor, discountLimitPct: ctx.member.discountLimitPct },
+                  patientId.data,
+                ),
             overview:
               tab === "overview"
                 ? {
@@ -285,6 +292,7 @@ async function Record({
                 next: upcoming ? { at: upcoming.startsAt, service: upcoming.serviceName } : null,
                 last: last ? { at: last.startsAt, service: last.serviceName } : null,
                 balanceFils: data.balance,
+                priceFils: data.priceFils,
               };
             })()}
             forms={data.forms}

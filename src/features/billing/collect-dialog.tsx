@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatMoney, parseMoneyToFils, toAsciiDigits } from "@/lib/format";
 import { addVisitServiceAction, collectPaymentAction, getCollectionAction } from "./actions";
+import { AddServices } from "./add-services";
 import { changeDue, discountFor, visitLines } from "./money";
 import type { getCollection } from "./service";
 
@@ -49,8 +50,6 @@ export function CollectDialog({
   const [received, setReceived] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [adding, setAdding] = useState(false);
-  const [addId, setAddId] = useState("");
 
   function reset() {
     setError(null);
@@ -63,8 +62,6 @@ export function CollectDialog({
     setMethod("cash");
     setAmount(null);
     setReceived("");
-    setAdding(false);
-    setAddId("");
   }
 
   function load() {
@@ -82,22 +79,18 @@ export function CollectDialog({
     load();
   }
 
-  function addService() {
-    if (!addId) return;
+  async function addServices(serviceIds: string[]) {
     setError(null);
-    startTransition(async () => {
-      const res = await addVisitServiceAction({ patientId, serviceId: addId });
-      if (!res.ok) {
-        setError(t(`errors.${res.error}`));
-        return;
-      }
-      setAdding(false);
-      setAddId("");
-      setAmount(null);
-      setForgive(false);
-      await load();
-      router.refresh();
-    });
+    const res = await addVisitServiceAction({ patientId, serviceIds });
+    if (!res.ok) {
+      setError(t(`errors.${res.error}`));
+      return false;
+    }
+    setAmount(null);
+    setForgive(false);
+    await load();
+    router.refresh();
+    return true;
   }
 
   const m = (n: number) => formatMoney(n, locale);
@@ -174,51 +167,7 @@ export function CollectDialog({
   const visitPrice = lines.reduce((sum, l) => sum + l.qty * l.unitPriceFils, 0);
   const canAdd = Boolean(data?.visit && data.services.length > 0);
   const addPanel = canAdd && data && (
-    <div className="flex flex-col gap-2">
-      {!adding ? (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="self-start text-[14px] font-medium text-brand hover:underline"
-        >
-          + {t("addService")}
-        </button>
-      ) : (
-        <div className="flex flex-col gap-2 rounded-card border border-line p-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">{t("addServiceLabel")}</span>
-            <select value={addId} onChange={(e) => setAddId(e.target.value)} autoFocus className={field}>
-              <option value="">{t("chooseService")}</option>
-              {data.services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {(locale === "en" && s.nameEn ? s.nameEn : s.nameAr) + " · " + m(s.priceFils)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={!addId || pending}
-              onClick={addService}
-              className="rounded-button bg-solid px-4 py-2 text-[14px] font-medium text-white disabled:opacity-50"
-            >
-              {t("addServiceConfirm")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdding(false);
-                setAddId("");
-              }}
-              className="rounded-button px-3 py-2 text-[14px] text-muted hover:bg-surface-2"
-            >
-              {t("cancel")}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    <AddServices services={data.services} pending={pending} onAdd={addServices} />
   );
 
   return (
@@ -298,7 +247,9 @@ export function CollectDialog({
                       <span className="min-w-0">
                         <span className="block">{lines.map((l) => l.description).join(" + ")}</span>
                         <span className="num block text-[13px] text-muted">
-                          {t("partPaid", { price: m(visitPrice) })}
+                          {t(data.current?.discountFils ? "beforeDiscount" : "partPaid", {
+                            price: m(visitPrice),
+                          })}
                         </span>
                       </span>
                       <span className="num">{m(data.visitShareFils)}</span>

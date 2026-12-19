@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql, ne } from "drizzle-orm";
 import { dateKeyOf, dayBounds } from "@/lib/tz";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
@@ -81,6 +81,7 @@ export async function addVisitToInvoice(
     .where(
       and(
         eq(invoiceItems.appointmentId, visit.appointmentId),
+        eq(invoiceItems.serviceId, visit.serviceId),
         eq(invoiceItems.extra, false),
         isNull(invoiceItems.removedAt),
       ),
@@ -99,8 +100,8 @@ export async function addVisitToInvoice(
 }
 
 /**
- * Un-ending a session takes its line off the bill; an invoice left with nothing on it is voided. Returns false, and
- * changes nothing, once reception has worked on that bill (money or a discount taken, or a service added to the visit):
+ * Un-ending a session takes its lines off the bill; an invoice left with nothing on it is voided. Returns false, and
+ * changes nothing, once someone has worked on that bill (money or a discount taken, or a service added at checkout):
  * the receipt has to be deleted first.
  */
 export async function removeVisitFromInvoice(
@@ -115,34 +116,50 @@ export async function removeVisitFromInvoice(
     .where(and(eq(invoiceItems.appointmentId, visit.appointmentId), isNull(invoiceItems.removedAt)));
   if (lines.length === 0) return true;
   if (lines.some((l) => l.extra)) return false;
-  const [line] = lines;
-  const [inv] = await tx.select().from(invoices).where(eq(invoices.id, line.invoiceId)).for("update");
-  const subtotal = inv.subtotalFils - line.qty * line.unitPriceFils;
-  const total = invoiceTotal(subtotal, inv.discountFils);
-  if (inv.status !== "void" && total < inv.paidFils) return false;
-  await tx.update(invoiceItems).set({ removedAt: now }).where(eq(invoiceItems.id, line.id));
-  if (inv.status === "void") return true;
-  const [other] = await tx
-    .select({ id: invoiceItems.id })
-    .from(invoiceItems)
-    .where(and(eq(invoiceItems.invoiceId, inv.id), isNull(invoiceItems.removedAt)))
-    .limit(1);
-  await tx
-    .update(invoices)
-    .set({
-      subtotalFils: subtotal,
-      totalFils: total,
-      status: other ? statusAfterPayment(total, inv.paidFils) : "void",
-    })
-    .where(eq(invoices.id, inv.id));
-  await audit(tx, {
-    ...base(who),
-    action: other ? "invoice.reduce" : "invoice.void",
-    entity: "invoice",
-    entityId: inv.id,
-    patientId: visit.patientId,
-    reason: "session un-ended",
-  });
+  // Usually one invoice; check them all before changing any.
+  const changes = [];
+  for (const id of new Set(lines.map((l) => l.invoiceId))) {
+    const [inv] = await tx.select().from(invoices).where(eq(invoices.id, id)).for("update");
+    const mine = lines.filter((l) => l.invoiceId === id);
+    const subtotal = inv.subtotalFils - mine.reduce((s, l) => s + l.qty * l.unitPriceFils, 0);
+    const total = invoiceTotal(subtotal, inv.discountFils);
+    const discountedSince = inv.discountedAt && mine.some((l) => inv.discountedAt! >= l.createdAt);
+    if (inv.status !== "void" && (total < inv.paidFils || discountedSince)) return false;
+    changes.push({ inv, mine, subtotal, total });
+  }
+  for (const { inv, mine, subtotal, total } of changes) {
+    await tx
+      .update(invoiceItems)
+      .set({ removedAt: now })
+      .where(
+        inArray(
+          invoiceItems.id,
+          mine.map((l) => l.id),
+        ),
+      );
+    if (inv.status === "void") continue;
+    const [other] = await tx
+      .select({ id: invoiceItems.id })
+      .from(invoiceItems)
+      .where(and(eq(invoiceItems.invoiceId, inv.id), isNull(invoiceItems.removedAt)))
+      .limit(1);
+    await tx
+      .update(invoices)
+      .set({
+        subtotalFils: subtotal,
+        totalFils: total,
+        status: other ? statusAfterPayment(total, inv.paidFils) : "void",
+      })
+      .where(eq(invoices.id, inv.id));
+    await audit(tx, {
+      ...base(who),
+      action: other ? "invoice.reduce" : "invoice.void",
+      entity: "invoice",
+      entityId: inv.id,
+      patientId: visit.patientId,
+      reason: "session un-ended",
+    });
+  }
   return true;
 }
 
@@ -347,18 +364,7 @@ export async function getCollection(tx: Tx, a: Actor, patientId: string, now = n
     /** Today's finished visit, which services can be added to at checkout (null: nothing to add to). */
     visit: await todaysVisit(tx, patientId, now),
     /** What can be added: the clinic's active services at their price. Empty for members who only read. */
-    services: can(asMember(a), "payments.collect", { mode: "write" })
-      ? await tx
-          .select({
-            id: services.id,
-            nameAr: services.nameAr,
-            nameEn: services.nameEn,
-            priceFils: services.priceFils,
-          })
-          .from(services)
-          .where(eq(services.active, true))
-          .orderBy(asc(services.nameAr))
-      : [],
+    services: can(asMember(a), "payments.collect", { mode: "write" }) ? await activeServices(tx) : [],
   };
 }
 
@@ -366,7 +372,7 @@ export async function getCollection(tx: Tx, a: Actor, patientId: string, now = n
 async function todaysVisit(tx: Tx, patientId: string, now: Date) {
   const { start, end } = dayBounds(dateKeyOf(now));
   const [row] = await tx
-    .select({ id: appointments.id })
+    .select({ id: appointments.id, practitionerId: appointments.practitionerId })
     .from(appointments)
     .where(
       and(
@@ -385,36 +391,194 @@ async function todaysVisit(tx: Tx, patientId: string, now: Date) {
 export type AddServiceResult = { ok: true } | { ok: false; error: "no_visit" | "service_not_found" };
 
 /**
- * Reception adds another service done in today's visit (a filling on top of the check-up): a line at the service's
- * price on the patient's open invoice, tied to the visit so it counts for the visit's doctor. Discounts stay in the
- * payment step, so the price here is always the service's own.
+ * Services done in today's visit on top of what was booked (a filling on top of the check-up): a line each at the
+ * service's price, tied to the visit so it counts for the visit's doctor. Added by whoever takes payments, or by the
+ * doctor of that visit. Discounts are a separate step, so the price here is always the service's own.
  */
 export async function addVisitService(
   tx: Tx,
   a: Actor,
-  input: { patientId: string; serviceId: string },
+  input: { patientId: string; serviceIds: string[] },
   now = new Date(),
 ): Promise<AddServiceResult> {
-  if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
   const visit = await todaysVisit(tx, input.patientId, now);
+  if (!canAddServices(a, visit)) throw new ForbiddenError();
   if (!visit) return { ok: false, error: "no_visit" };
-  const [service] = await tx
+  const ids = [...new Set(input.serviceIds)];
+  const found = await tx
     .select()
     .from(services)
-    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
-  if (!service) return { ok: false, error: "service_not_found" };
-  await addInvoiceItem(tx, a, {
-    patientId: input.patientId,
-    serviceId: service.id,
-    appointmentId: visit.id,
-    description: service.nameAr,
-    qty: 1,
-    unitPriceFils: service.priceFils,
-    extra: true,
-  });
+    .where(and(inArray(services.id, ids), eq(services.active, true)));
+  if (ids.length === 0 || found.length !== ids.length) return { ok: false, error: "service_not_found" };
+  for (const service of found) {
+    await addInvoiceItem(tx, a, {
+      patientId: input.patientId,
+      serviceId: service.id,
+      appointmentId: visit.id,
+      description: service.nameAr,
+      qty: 1,
+      unitPriceFils: service.priceFils,
+      extra: true,
+    });
+  }
   // Something new to pay: back to «للدفع».
   await tx.update(appointments).set({ checkedOutAt: null }).where(eq(appointments.id, visit.id));
   return { ok: true };
+}
+
+const canAddServices = (a: Actor, visit: { practitionerId: string } | null) =>
+  can(asMember(a), "payments.collect", { mode: "write" }) ||
+  (visit?.practitionerId === a.memberId &&
+    can(asMember(a), "appointments.view_book", { mode: "write", ownedByMember: true }));
+
+function activeServices(tx: Tx) {
+  return tx
+    .select({
+      id: services.id,
+      nameAr: services.nameAr,
+      nameEn: services.nameEn,
+      priceFils: services.priceFils,
+    })
+    .from(services)
+    .where(eq(services.active, true))
+    .orderBy(asc(services.nameAr));
+}
+
+/**
+ * What the doctor may set a price on: the unpaid amount of their own visits, and of package or plan bills of their
+ * patients. Members with an unlimited discount (owner, accountant) may set it on everything owed.
+ */
+async function priceScope(tx: Tx, a: Actor, patientId: string) {
+  const grant = grantOf(asMember(a), "payments.discount");
+  if (!grant) throw new ForbiddenError();
+  const list = await openInvoices(tx, patientId);
+  const mine = new Set(
+    (
+      await tx
+        .select({ id: appointments.id })
+        .from(appointments)
+        .where(
+          and(
+            eq(appointments.patientId, patientId),
+            eq(appointments.practitionerId, a.memberId),
+            ne(appointments.status, "cancelled"),
+            isNull(appointments.deletedAt),
+          ),
+        )
+    ).map((r) => r.id),
+  );
+  const all = grant.level !== "limit";
+  const eligible = (i: OpenInvoice["items"][number]) =>
+    all || (i.appointmentId ? mine.has(i.appointmentId) : mine.size > 0);
+  const scoped = list.map((inv) => {
+    const lines = inv.items.filter(eligible);
+    const worth = lines.reduce((s, i) => s + i.qty * i.unitPriceFils, 0);
+    return { inv, lines, outstandingFils: Math.min(inv.outstandingFils, worth) };
+  });
+  return {
+    scoped,
+    eligibleFils: scoped.reduce((s, i) => s + i.outstandingFils, 0),
+    owedFils: list.reduce((s, i) => s + i.outstandingFils, 0),
+  };
+}
+
+/** For screens: how much this member may set a price on here (0 = show no button; the payment window does it). */
+export async function priceableFils(tx: Tx, a: Actor, patientId: string): Promise<number> {
+  const grant = grantOf(asMember(a), "payments.discount");
+  if (!grant) return 0;
+  if (grant.level !== "limit" && can(asMember(a), "payments.collect", { mode: "write" })) return 0;
+  return (await priceScope(tx, a, patientId)).eligibleFils;
+}
+
+export async function getPriceView(tx: Tx, a: Actor, patientId: string, now = new Date()) {
+  const [patient] = await tx
+    .select({ nameAr: patients.nameAr, nameEn: patients.nameEn })
+    .from(patients)
+    .where(and(eq(patients.id, patientId), isNull(patients.deletedAt)));
+  if (!patient) return null;
+  const { scoped, eligibleFils, owedFils } = await priceScope(tx, a, patientId);
+  const visit = await todaysVisit(tx, patientId, now);
+  return {
+    patient,
+    lines: scoped.flatMap((s) =>
+      s.outstandingFils > 0
+        ? s.lines.map((l) => ({ description: l.description, fils: l.qty * l.unitPriceFils }))
+        : [],
+    ),
+    eligibleFils,
+    /** Owed for other people's visits: shown, not changeable here. */
+    otherFils: owedFils - eligibleFils,
+    services: visit && canAddServices(a, visit) ? await activeServices(tx) : [],
+  };
+}
+
+export type SetPriceResult = { ok: true } | { ok: false; error: "no_invoice" | "invalid_amount" };
+
+/**
+ * «The patient pays 70 instead of 100»: the difference becomes a discount on the unpaid bills, oldest first. No
+ * percentage limit (the owner's decision, 2026-12-19); taking the discount permission away from a role switches it
+ * off. No money moves, and money already paid is never touched.
+ */
+export async function setAgreedPrice(
+  tx: Tx,
+  a: Actor,
+  input: { patientId: string; priceFils: number; note?: string | null },
+): Promise<SetPriceResult> {
+  await tx
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.patientId, input.patientId), inArray(invoices.status, [...OPEN])))
+    .for("update");
+  const { scoped, eligibleFils } = await priceScope(tx, a, input.patientId);
+  if (eligibleFils === 0) return { ok: false, error: "no_invoice" };
+  const price = input.priceFils;
+  if (!Number.isInteger(price) || price < 0 || price >= eligibleFils)
+    return { ok: false, error: "invalid_amount" };
+  const spread = allocate(
+    scoped
+      .filter((s) => s.outstandingFils > 0)
+      .map((s) => ({ id: s.inv.id, outstandingFils: s.outstandingFils })),
+    eligibleFils - price,
+  )!;
+  const note = input.note?.trim().slice(0, 200);
+  for (const d of spread) {
+    const { inv } = scoped.find((s) => s.inv.id === d.id)!;
+    await discountInvoice(tx, a, input.patientId, inv, d.amountFils, {
+      basis: eligibleFils,
+      why: note ? `agreed price: ${note}` : "agreed price",
+    });
+  }
+  return { ok: true };
+}
+
+async function discountInvoice(
+  tx: Tx,
+  a: Actor,
+  patientId: string,
+  inv: OpenInvoice,
+  fils: number,
+  { basis, why }: { basis: number; why: string },
+) {
+  inv.discountFils += fils;
+  inv.totalFils = invoiceTotal(inv.subtotalFils, inv.discountFils);
+  inv.outstandingFils -= fils;
+  await tx
+    .update(invoices)
+    .set({
+      discountFils: inv.discountFils,
+      discountedAt: sql`now()`,
+      totalFils: inv.totalFils,
+      status: statusAfterPayment(inv.totalFils, inv.paidFils),
+    })
+    .where(eq(invoices.id, inv.id));
+  await audit(tx, {
+    ...base(a),
+    action: "payment.discount",
+    entity: "invoice",
+    entityId: inv.id,
+    patientId,
+    reason: `${fils} fils of ${basis}: ${why}`,
+  });
 }
 
 export type CollectInput = {
@@ -504,25 +668,7 @@ export async function collectPayment(
     const why = input.discountReason!.trim().slice(0, 200);
     for (const d of spread) {
       const inv = list.find((i) => i.id === d.id)!;
-      inv.discountFils += d.amountFils;
-      inv.totalFils = invoiceTotal(inv.subtotalFils, inv.discountFils);
-      inv.outstandingFils -= d.amountFils;
-      await tx
-        .update(invoices)
-        .set({
-          discountFils: inv.discountFils,
-          totalFils: inv.totalFils,
-          status: statusAfterPayment(inv.totalFils, inv.paidFils),
-        })
-        .where(eq(invoices.id, inv.id));
-      await audit(tx, {
-        ...base(a),
-        action: "payment.discount",
-        entity: "invoice",
-        entityId: inv.id,
-        patientId: input.patientId,
-        reason: `${d.amountFils} fils of ${basis}: ${why}`,
-      });
+      await discountInvoice(tx, a, input.patientId, inv, d.amountFils, { basis, why });
     }
   }
 

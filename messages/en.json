@@ -188,7 +188,8 @@
       "finished": "Your appointments for today are done.",
       "day": "My appointments",
       "progress": "{done} of {total} done"
-    }
+    },
+    "finishedUnpaid": "Finished, not paid yet"
   },
   "Security": {
     "title": "Security",
@@ -751,7 +752,10 @@
         "problemRoom": "Room busy",
         "problemBlocked": "Blocked time",
         "problemBlockedReason": "Blocked: {reason}"
-      }
+      },
+      "addOrChange": "Add or change services",
+      "doneServices": "Done",
+      "totalMinutes": "{n} minutes in total"
     },
     "errors": {
       "overlap": "This time is taken for the doctor.",
@@ -863,12 +867,12 @@
       "visit": "This visit",
       "all": "Everything owed"
     },
+    "beforeDiscount": "Before the discount: {price}",
     "partPaid": "Price {price}, part paid earlier",
     "forgiven": "Forgiven",
     "addDiscount": "Add a discount",
-    "addService": "Add a service to this visit",
-    "addServiceLabel": "Another service done in today's visit",
-    "chooseService": "Choose a service",
+    "addService": "Add services",
+    "addServiceLabel": "Also done in today's visit",
     "addServiceConfirm": "Add to the bill",
     "discountLimit": "up to {max}% ({amount})",
     "discountUnit": "Discount type",
@@ -941,7 +945,19 @@
         "signed_out": "Your session ended.",
         "unknown": "Couldn't delete it. Try again."
       }
-    }
+    },
+    "setPrice": "Set price",
+    "priceTitle": "What the patient pays",
+    "priceDue": "Unpaid now",
+    "pricePays": "Patient pays (JD)",
+    "priceOff": "Discount: {amount}",
+    "priceNote": "Note (optional)",
+    "priceSave": "Save price",
+    "priceConfirm": "Yes, the patient pays {amount}",
+    "priceHint": "The desk collects the money. A discount can't be undone.",
+    "priceOther": "Also owes {amount} for other visits.",
+    "priceNothing": "Nothing unpaid for your visits.",
+    "priceNotLower": "Enter an amount below {amount}."
   },
   "Cashbox": {
     "title": "Cash box",

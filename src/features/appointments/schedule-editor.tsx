@@ -32,6 +32,7 @@ function dayName(day: WeekdayKey, locale: Locale) {
 export function ScheduleEditor({
   start,
   serviceId,
+  extraServiceIds,
   practitionerId,
   roomId,
   onChange,
@@ -39,6 +40,7 @@ export function ScheduleEditor({
   /** The first visit (ISO), chosen above. */
   start: string;
   serviceId: string;
+  extraServiceIds: string[];
   practitionerId: string;
   roomId: string | null;
   onChange: (value: ScheduleValue | null) => void;
@@ -71,7 +73,7 @@ export function ScheduleEditor({
       : endKind === "sessions"
         ? { kind: "sessions", sessions }
         : { kind: "until", until };
-  const rule = JSON.stringify({ start, serviceId, practitionerId, roomId, days, end });
+  const rule = JSON.stringify({ start, serviceId, extraServiceIds, practitionerId, roomId, days, end });
 
   // A new rule: check every visit against the calendar; the clashing ones start unticked.
   useEffect(() => {

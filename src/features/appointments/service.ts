@@ -184,6 +184,7 @@ export async function listAppointments(
       serviceId: services.id,
       serviceNameAr: services.nameAr,
       serviceNameEn: services.nameEn,
+      extraServiceIds: appointments.extraServiceIds,
     })
     .from(appointments)
     .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -199,6 +200,7 @@ export async function listAppointments(
       ),
     )
     .orderBy(asc(appointments.startsAt));
+  const named = await withExtraNames(tx);
   const seriesIds = [...new Set(rows.flatMap((r) => (r.seriesId ? [r.seriesId] : [])))];
   const position = new Map<string, { n: number; total: number }>();
   if (seriesIds.length > 0) {
@@ -233,8 +235,36 @@ export async function listAppointments(
       fileNo: r.fileNo,
       allergies: r.alerts.allergies,
     },
-    service: { id: r.serviceId, nameAr: r.serviceNameAr, nameEn: r.serviceNameEn },
+    service: {
+      id: r.serviceId,
+      nameAr: named(r.serviceNameAr, r.extraServiceIds),
+      nameEn: r.serviceNameEn && named(r.serviceNameEn, r.extraServiceIds, "en"),
+    },
   }));
+}
+
+/** «Check-up + Cleaning»: the booked service's name followed by the other services of the same visit. */
+async function withExtraNames(tx: Tx) {
+  const all = await tx.select({ id: services.id, ar: services.nameAr, en: services.nameEn }).from(services);
+  const byId = new Map(all.map((s) => [s.id, s]));
+  return (first: string, extra: string[], lang: "ar" | "en" = "ar") =>
+    [first, ...extra.map((id) => (lang === "en" && byId.get(id)?.en) || byId.get(id)?.ar)]
+      .filter(Boolean)
+      .join(" + ");
+}
+
+/** The booked services, first one first, or null when any is missing or switched off. */
+async function bookable(tx: Tx, serviceId: string, extra: string[] = []) {
+  const ids = [...new Set([serviceId, ...extra])];
+  const rows = await tx
+    .select()
+    .from(services)
+    .where(and(inArray(services.id, ids), eq(services.active, true)));
+  if (rows.length !== ids.length) return null;
+  return {
+    extraIds: ids.slice(1),
+    durationMin: rows.reduce((s, r) => s + r.durationMin, 0),
+  };
 }
 
 /** The local calendar day `YYYY-MM-DD` (Asia/Amman). */
@@ -321,6 +351,8 @@ export async function createAppointment(
   input: {
     patientId: string;
     serviceId: string;
+    /** More services in the same visit: the block is as long as all of them. */
+    extraServiceIds?: string[];
     practitionerId: string;
     startsAt: Date;
     note?: string | null;
@@ -343,10 +375,7 @@ export async function createAppointment(
       .select({ id: patients.id })
       .from(patients)
       .where(and(eq(patients.id, input.patientId), isNull(patients.deletedAt))),
-    tx
-      .select()
-      .from(services)
-      .where(and(eq(services.id, input.serviceId), eq(services.active, true))),
+    bookable(tx, input.serviceId, input.extraServiceIds).then((s) => [s]),
     tx
       .select({ id: members.id })
       .from(members)
@@ -387,6 +416,7 @@ export async function createAppointment(
           patientId: input.patientId,
           practitionerId: input.practitionerId,
           serviceId: input.serviceId,
+          extraServiceIds: service.extraIds,
           startsAt: input.startsAt,
           endsAt,
           note: input.note ?? null,
@@ -583,13 +613,16 @@ export async function searchPatientsForBooking(tx: Tx, a: Actor, q: string): Pro
 export async function findSlots(
   tx: Tx,
   a: Actor,
-  input: { serviceId: string; practitionerId?: string; from?: Date; count?: number },
+  input: {
+    serviceId: string;
+    extraServiceIds?: string[];
+    practitionerId?: string;
+    from?: Date;
+    count?: number;
+  },
 ): Promise<Slot[]> {
   const scope = requireView(a);
-  const [service] = await tx
-    .select()
-    .from(services)
-    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  const service = await bookable(tx, input.serviceId, input.extraServiceIds);
   if (!service) return [];
   const { practitioners } = await getBookingOptions(tx, a);
   let ids = practitioners.map((p) => p.memberId);
@@ -667,8 +700,10 @@ export async function flowAppointment(
   if (action === "end_session") {
     // Completing a visit uses a session from the patient's package for this service, or else bills it:
     // creates or extends the patient's open invoice.
-    const visit = { appointmentId: id, patientId: appt.patientId, serviceId: appt.serviceId };
-    if (!(await consumePackageSession(tx, a, visit, now))) await addVisitToInvoice(tx, a, visit);
+    for (const serviceId of [appt.serviceId, ...appt.extraServiceIds]) {
+      const visit = { appointmentId: id, patientId: appt.patientId, serviceId };
+      if (!(await consumePackageSession(tx, a, visit, now))) await addVisitToInvoice(tx, a, visit);
+    }
     // A treatment-plan item booked for this visit is now done.
     await syncItemsWithAppointment(tx, a, id, "done", now);
   }
@@ -805,6 +840,7 @@ export async function listPatientAppointments(
       startsAt: appointments.startsAt,
       status: appointments.status,
       serviceName: services.nameAr,
+      extraServiceIds: appointments.extraServiceIds,
       doctorName: users.name,
     })
     .from(appointments)
@@ -821,7 +857,11 @@ export async function listPatientAppointments(
     )
     .orderBy(desc(appointments.startsAt))
     .limit(limit);
-  return rows;
+  const named = await withExtraNames(tx);
+  return rows.map(({ extraServiceIds, ...r }) => ({
+    ...r,
+    serviceName: named(r.serviceName, extraServiceIds),
+  }));
 }
 
 export type SeriesResult =
@@ -893,10 +933,7 @@ export async function previewSchedule(
   input: Omit<ScheduleInput, "skip" | "patientId">,
 ): Promise<SchedulePreview> {
   assertCanBook(a, input.practitionerId);
-  const [service] = await tx
-    .select({ durationMin: services.durationMin })
-    .from(services)
-    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  const service = await bookable(tx, input.serviceId, input.extraServiceIds);
   if (!service) return { ok: false, error: "service_not_found" };
   const visits = [];
   for (const startsAt of occurrencesOf(input)) {
@@ -929,14 +966,17 @@ export type WalkInResult =
 export async function createWalkIn(
   tx: Tx,
   a: Actor,
-  input: { patientId: string; serviceId: string; practitionerId?: string; roomId?: string | null },
+  input: {
+    patientId: string;
+    serviceId: string;
+    extraServiceIds?: string[];
+    practitionerId?: string;
+    roomId?: string | null;
+  },
   now = new Date(),
 ): Promise<WalkInResult> {
   const scope = requireView(a);
-  const [service] = await tx
-    .select()
-    .from(services)
-    .where(and(eq(services.id, input.serviceId), eq(services.active, true)));
+  const service = await bookable(tx, input.serviceId, input.extraServiceIds);
   if (!service) return { ok: false, error: "service_not_found" };
   const { practitioners } = await getBookingOptions(tx, a);
   let ids = practitioners.map((p) => p.memberId);
@@ -954,6 +994,7 @@ export async function createWalkIn(
       {
         patientId: input.patientId,
         serviceId: input.serviceId,
+        extraServiceIds: input.extraServiceIds,
         practitionerId: id,
         startsAt: start,
         roomId: input.roomId,

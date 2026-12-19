@@ -7,7 +7,8 @@ import type { AppointmentView } from "@/features/appointments/service";
 import { WalkIn } from "@/features/appointments/walk-in";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate, formatNumber, formatTime } from "@/lib/format";
+import { PriceDialog } from "@/features/billing/price-dialog";
+import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { AutoRefresh } from "./auto-refresh";
 import { FlowButton } from "./flow-button";
 import { DEFAULT_AMBER_MIN, buildToday, waitingMinutes } from "./summary";
@@ -25,6 +26,7 @@ export async function DoctorToday({
   now,
   appointments,
   canFlow,
+  toPrice,
   approvals,
   reminders,
   reminderCount,
@@ -34,6 +36,8 @@ export async function DoctorToday({
   now: Date;
   appointments: AppointmentView[];
   canFlow: boolean;
+  /** Finished today and still unpaid, with what this doctor may set a price on. */
+  toPrice: { patientId: string; name: string; fils: number }[];
   approvals?: ReactNode;
   reminders?: ReactNode;
   reminderCount: number;
@@ -155,6 +159,20 @@ export async function DoctorToday({
               </p>
             )}
           </Card>
+
+          {toPrice.length > 0 && (
+            <Card title={t("finishedUnpaid")} count={n(toPrice.length)}>
+              <ul className="divide-y divide-line-soft">
+                {toPrice.map((r) => (
+                  <li key={r.patientId} className="flex min-h-14 flex-wrap items-center gap-3 px-5 py-2.5">
+                    <span className="min-w-0 flex-1 text-[16px] font-medium">{r.name}</span>
+                    <span className="num font-semibold text-amber-text">{formatMoney(r.fils, locale)}</span>
+                    <PriceDialog patientId={r.patientId} triggerClassName={secondary} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {waitingRest.length > 0 && (
             <Card title={t("columns.waiting")} count={n(waitingRest.length)}>
