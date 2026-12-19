@@ -244,7 +244,7 @@ export async function listAppointments(
 }
 
 /** «Check-up + Cleaning»: the booked service's name followed by the other services of the same visit. */
-async function withExtraNames(tx: Tx) {
+export async function withExtraNames(tx: Tx) {
   const all = await tx.select({ id: services.id, ar: services.nameAr, en: services.nameEn }).from(services);
   const byId = new Map(all.map((s) => [s.id, s]));
   return (first: string, extra: string[], lang: "ar" | "en" = "ar") =>

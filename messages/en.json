@@ -2309,7 +2309,9 @@
     "morning": "Morning",
     "afternoon": "Afternoon and evening",
     "requestHint": "This is a request. The clinic must approve the appointment.",
-    "changeService": "Change service"
+    "changeService": "Add or change services",
+    "doneServices": "Done",
+    "total": "Total · {n} min"
   },
   "Booking": {
     "approvals": {

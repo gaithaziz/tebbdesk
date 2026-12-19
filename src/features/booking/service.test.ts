@@ -551,4 +551,37 @@ describe.skipIf(!appUrl || !ownerUrl)("online booking (real Postgres)", () => {
     expect(await allow(app, `${key}x`, 3, 60, t0)).toBe(true); // another key
     await owner.execute(sql`delete from rate_limits where key like ${`${key}%`}`);
   });
+  it("books several services as one visit, and keeps them all when the patient moves it", async () => {
+    const second = uuidv7();
+    await owner.insert(services).values({
+      id: second,
+      clinicId: clinicA,
+      nameAr: "تنظيف",
+      durationMin: 20,
+      priceFils: 10_000,
+      isBookableOnline: true,
+    });
+    const d = "2031-03-10"; // a Monday nothing else uses, inside the horizon
+    // A service that isn't bookable online can't ride along.
+    expect(await book({ startsAt: at("09:00", d), extraServiceIds: [hidden] })).toEqual({
+      ok: false,
+      error: "slot_taken",
+    });
+    // 50 minutes don't fit after 12:30 in a day that closes at 13:00.
+    expect(await book({ startsAt: at("12:30", d), extraServiceIds: [second] })).toMatchObject({ ok: false });
+    const res = await book({ startsAt: at("09:00", d), extraServiceIds: [second, second, svc] });
+    if (!res.ok) throw new Error(res.error);
+    const [row] = await owner.select().from(appointments).where(eq(appointments.id, res.appointmentId));
+    expect(row.extraServiceIds).toEqual([second]);
+    expect(row.endsAt.getTime() - row.startsAt.getTime()).toBe(50 * 60_000);
+    const mine = await as(clinicA, (tx) => bookingByToken(tx, clinic, res.token, NOW));
+    expect(mine).toMatchObject({ serviceNameAr: "فحص + تنظيف", priceFils: 25_000 });
+    const waiting = await as(clinicA, (tx) => pendingApprovals(tx, actor("rec")));
+    expect(waiting.find((w) => w.id === res.appointmentId)?.serviceNameAr).toBe("فحص + تنظيف");
+    expect(
+      await as(clinicA, (tx) => changeByToken(tx, clinic, res.token, at("11:00", d), null, NOW)),
+    ).toEqual({ ok: true });
+    const [moved] = await owner.select().from(appointments).where(eq(appointments.id, res.appointmentId));
+    expect(moved.endsAt.getTime() - moved.startsAt.getTime()).toBe(50 * 60_000);
+  });
 });

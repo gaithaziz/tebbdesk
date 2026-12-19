@@ -13,12 +13,14 @@ export function ManageActions({
   branchId,
   token,
   serviceId,
+  extraServiceIds,
   practitionerId,
 }: {
   current: string;
   branchId: string;
   token: string;
   serviceId: string;
+  extraServiceIds: string[];
   practitionerId: string;
 }) {
   const t = useTranslations("Book.manage");
@@ -82,6 +84,7 @@ export function ManageActions({
             branchId={branchId}
             key={`${serviceId}:${practitionerId}`}
             serviceId={serviceId}
+            extraServiceIds={extraServiceIds}
             practitionerId={practitionerId}
             value={start}
             onPick={setStart}

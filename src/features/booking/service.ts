@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/service";
+import { withExtraNames } from "@/features/appointments/service";
 import { findFreeSlots, type Busy, type Hours } from "@/features/appointments/slots";
 import { ACTIVE_STATUSES } from "@/features/appointments/state";
 import { normalizePhone, phoneSearchKey } from "@/lib/format";
@@ -127,7 +128,17 @@ export async function publicOptions(tx: Tx, clinic: PublicClinic): Promise<Publi
 
 // ───────────────────────── slots ─────────────────────────
 
-type SlotQuery = { serviceId: string; practitionerId?: string | null; exceptAppointmentId?: string };
+type SlotQuery = {
+  serviceId: string;
+  /** More services in the same visit: the slot is as long as all of them. */
+  extraServiceIds?: string[];
+  practitionerId?: string | null;
+  exceptAppointmentId?: string;
+};
+
+/** The services after the first one, without repeats. */
+const extrasOf = (serviceId: string, extra: string[] = []) =>
+  [...new Set(extra)].filter((id) => id !== serviceId);
 
 /** Free starts (one practitioner each) between the notice limit and the horizon, optionally inside one local day. */
 async function freeSlots(
@@ -137,11 +148,12 @@ async function freeSlots(
   now: Date,
   opts: { day?: string; ignoreBusy?: boolean } = {},
 ): Promise<{ start: Date; end: Date; practitionerId: string }[]> {
-  const [service] = await tx
+  const wanted = [q.serviceId, ...extrasOf(q.serviceId, q.extraServiceIds)];
+  const chosen = await tx
     .select()
     .from(services)
-    .where(and(eq(services.id, q.serviceId), eq(services.active, true), eq(services.isBookableOnline, true)));
-  if (!service) return [];
+    .where(and(inArray(services.id, wanted), eq(services.active, true), eq(services.isBookableOnline, true)));
+  if (chosen.length !== wanted.length) return [];
   let ids = (await bookablePractitioners(tx, clinic.settings)).map((p) => p.id);
   if (q.practitionerId) ids = ids.filter((id) => id === q.practitionerId);
   if (ids.length === 0) return [];
@@ -189,7 +201,7 @@ async function freeSlots(
     hours: clinic.hours,
     practitionerHours: await memberHoursMap(tx, ids),
     busy: [...busy, ...blocked],
-    durationMin: service.durationMin,
+    durationMin: chosen.reduce((sum, s) => sum + s.durationMin, 0),
     bufferMin: clinic.settings.bufferMin,
     count: 5000,
     horizonDays: opts.day ? 0 : clinic.settings.horizonDays,
@@ -231,6 +243,7 @@ export async function daySlots(
 
 export type OnlineBookingInput = {
   serviceId: string;
+  extraServiceIds?: string[];
   /** Null or missing = any practitioner. */
   practitionerId?: string | null;
   startsAt: Date;
@@ -326,7 +339,11 @@ export async function createOnlineBooking(
   const slot = await chooseSlot(
     tx,
     clinic,
-    { serviceId: input.serviceId, practitionerId: input.practitionerId },
+    {
+      serviceId: input.serviceId,
+      extraServiceIds: input.extraServiceIds,
+      practitionerId: input.practitionerId,
+    },
     input.startsAt,
     now,
   );
@@ -372,6 +389,7 @@ export async function createOnlineBooking(
           patientId: patientId!,
           practitionerId: slot.practitionerId,
           serviceId: input.serviceId,
+          extraServiceIds: extrasOf(input.serviceId, input.extraServiceIds),
           startsAt: input.startsAt,
           endsAt: slot.endsAt,
           status: pending ? "booked" : "confirmed",
@@ -403,6 +421,8 @@ export type ManagedBooking = {
   status: (typeof appointments.$inferSelect)["status"];
   pending: boolean;
   serviceId: string;
+  extraServiceIds: string[];
+  /** Every booked service, joined with « + ». */
   serviceNameAr: string;
   serviceNameEn: string | null;
   practitionerId: string;
@@ -442,6 +462,11 @@ export async function bookingByToken(
       ),
     );
   if (!row) return null;
+  const extra = row.a.extraServiceIds;
+  const names = await withExtraNames(tx);
+  const extraPrices = extra.length
+    ? await tx.select({ priceFils: services.priceFils }).from(services).where(inArray(services.id, extra))
+    : [];
   const open = row.a.status === "booked" || row.a.status === "confirmed";
   return {
     branch: {
@@ -457,11 +482,14 @@ export async function bookingByToken(
     status: row.a.status,
     pending: row.a.pendingApproval,
     serviceId: row.svc.id,
-    serviceNameAr: row.svc.nameAr,
-    serviceNameEn: row.svc.nameEn,
+    extraServiceIds: extra,
+    serviceNameAr: names(row.svc.nameAr, extra),
+    serviceNameEn: row.svc.nameEn ? names(row.svc.nameEn, extra, "en") : null,
     practitionerId: row.a.practitionerId,
     practitionerName: row.practitionerName,
-    priceFils: clinic.settings.showPrices ? row.svc.priceFils : null,
+    priceFils: clinic.settings.showPrices
+      ? extraPrices.reduce((sum, s) => sum + s.priceFils, row.svc.priceFils)
+      : null,
     canChange:
       !row.branch.deletedAt &&
       open &&
@@ -506,7 +534,12 @@ export async function changeByToken(
   const slot = await chooseSlot(
     tx,
     { ...clinic, ...b.branch },
-    { serviceId: b.serviceId, practitionerId, exceptAppointmentId: b.id },
+    {
+      serviceId: b.serviceId,
+      extraServiceIds: b.extraServiceIds,
+      practitionerId,
+      exceptAppointmentId: b.id,
+    },
     startsAt,
     now,
   );
@@ -571,6 +604,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
       verified: patients.onlineVerifiedAt,
       bookedName: appointments.bookedName,
       serviceNameAr: services.nameAr,
+      extraServiceIds: appointments.extraServiceIds,
       practitionerId: appointments.practitionerId,
       practitionerName: users.name,
     })
@@ -590,6 +624,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
       ),
     )
     .orderBy(asc(appointments.startsAt));
+  const names = await withExtraNames(tx);
   return rows.map((r) => ({
     branchName: r.branchName,
     id: r.id,
@@ -602,7 +637,7 @@ export async function pendingApprovals(tx: Tx, a: Actor): Promise<PendingBooking
       r.bookedName && r.bookedName.trim().toLowerCase() !== r.patientName.trim().toLowerCase()
         ? r.bookedName
         : null,
-    serviceNameAr: r.serviceNameAr,
+    serviceNameAr: names(r.serviceNameAr, r.extraServiceIds),
     practitionerId: r.practitionerId,
     practitionerName: r.practitionerName,
   }));
