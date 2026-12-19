@@ -110,6 +110,7 @@ export async function FinanceView({
   sharesPanel = null,
   branchesPanel = null,
   debtsPanel = null,
+  canOpenPatient,
 }: {
   period?: Period;
   data: FinanceMonth;
@@ -124,6 +125,8 @@ export async function FinanceView({
   branchesPanel?: React.ReactNode;
   /** Debts that aren't patients': only loaded on that tab. */
   debtsPanel?: React.ReactNode;
+  /** Balance names link to the patient only for members who can open patients (not the accountant). */
+  canOpenPatient: boolean;
 }) {
   const t = await getTranslations("Finance");
   const te = await getTranslations("Finance.expenses");
@@ -332,9 +335,13 @@ export async function FinanceView({
                     {data.debts.list.slice(0, 3).map((r, i) => (
                       <tr key={r.patientId} className="border-b border-line-soft last:border-0">
                         <td className="py-2.5">
-                          <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
-                            {r.name}
-                          </Link>
+                          {canOpenPatient ? (
+                            <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
+                              {r.name}
+                            </Link>
+                          ) : (
+                            r.name
+                          )}
                         </td>
                         <td className={`num py-2.5 text-muted ${i === 0 ? "text-amber-text" : ""}`}>
                           {t("since", { date: formatDate(r.since, locale) })}

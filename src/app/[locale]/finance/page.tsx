@@ -11,7 +11,7 @@ import { PageSkeleton } from "@/components/ui/page";
 import { StaffGate } from "@/features/staff/staff-gate";
 import { dateKeyOf } from "@/lib/tz";
 import { withTenant } from "@/server/db";
-import { grantOf } from "@/server/permissions/can";
+import { can, grantOf } from "@/server/permissions/can";
 
 export async function generateMetadata() {
   const t = await getTranslations("Finance");
@@ -72,6 +72,7 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
               locale={locale}
               today={dateKeyOf(now)}
               tab={tab}
+              canOpenPatient={can(ctx.member, "patients.manage", { mode: "read" })}
               sharesPanel={
                 extra.shares && extra.options ? (
                   <SharesPanel rows={extra.shares} month={month} options={extra.options} locale={locale} />

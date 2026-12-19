@@ -2,7 +2,7 @@
 
 Clinic management for Jordan: patients, appointments, finance, online booking and WhatsApp reminders, one branded workspace per clinic.
 
-- **Working on the code?** Start with [CLAUDE.md](CLAUDE.md), then [docs/](docs/).
+- **Working on the code?** Start with [CLAUDE.md](CLAUDE.md), then [docs/](docs/). Arabic staff guides per clinic type: [docs/guides/](docs/guides/README.md).
 - **Why things are the way they are:** [PLAN.md](PLAN.md).
 
 ## Run it locally

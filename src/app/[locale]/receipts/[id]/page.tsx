@@ -161,7 +161,11 @@ async function Receipt({ params }: Pick<PageProps<"/[locale]/receipts/[id]">, "p
                 <DeleteReceiptButton
                   paymentId={r.paymentId}
                   canDeleteWithBill={r.canDeleteWithBill}
-                  afterHref={`/patients?p=${r.patient.id}`}
+                  afterHref={
+                    can(ctx.member, "patients.manage", { mode: "read" })
+                      ? `/patients?p=${r.patient.id}`
+                      : "/cashbox"
+                  }
                   className="rounded-button border border-line-strong px-5 py-2.5 font-medium text-red-text-2 hover:bg-red-bg"
                 />
               </details>

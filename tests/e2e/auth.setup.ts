@@ -12,3 +12,9 @@ setup("doctor session", async ({ page }) => {
   await login(page, "ar", "omar@smile.test");
   await page.context().storageState({ path: "tests/e2e/.auth/doctor.json" });
 });
+
+/** The accountant, who collects from the balances list. */
+setup("accountant session", async ({ page }) => {
+  await login(page, "ar", "sami@smile.test");
+  await page.context().storageState({ path: "tests/e2e/.auth/accountant.json" });
+});
