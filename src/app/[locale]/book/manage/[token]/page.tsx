@@ -149,6 +149,7 @@ async function Manage({ params }: Pick<PageProps<"/[locale]/book/manage/[token]"
             branchId={b.branch.branchId}
             token={token}
             serviceId={b.serviceId}
+            extraServiceIds={b.extraServiceIds}
             practitionerId={b.practitionerId}
           />
         ) : (

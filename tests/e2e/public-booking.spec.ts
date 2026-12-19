@@ -23,6 +23,15 @@ test("a patient books without an account, and reception approves it", async ({ p
   // The public page: no sign-in.
   await page.goto(url(locale, "/book"));
   await page.getByRole("button", { name: /^(فحص|Exam)/ }).click();
+  // A second service in the same visit.
+  await page.getByRole("button", { name: msg(locale, "Book.changeService") }).click();
+  await page.locator('button[aria-pressed="false"]').first().click();
+  await page.getByRole("button", { name: msg(locale, "Book.doneServices") }).click();
+  await expect(page.locator('button[aria-pressed="true"]')).toHaveCount(2);
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.screenshot({ path: `${process.env.SHOTS}/book-${locale}.png`, fullPage: true });
+  }
   const days = page.getByRole("listbox", { name: msg(locale, "Book.pickDay") });
   await expect(days.getByRole("option").first()).toBeVisible();
   // Tomorrow's grid is full-day; pick the second day to stay clear of today's notice window.

@@ -14,12 +14,14 @@ type Day = { day: string; free: string[]; taken: string[] };
  */
 export function SlotPicker({
   serviceId,
+  extraServiceIds = [],
   practitionerId,
   branchId = null,
   value,
   onPick,
 }: {
   serviceId: string;
+  extraServiceIds?: string[];
   practitionerId: string | null;
   branchId?: string | null;
   value: string | null;
@@ -32,8 +34,9 @@ export function SlotPicker({
   const [grid, setGrid] = useState<Day | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const more = extraServiceIds.map((id) => `&extra=${id}`).join("");
   const qs = (extra = "") =>
-    `/api/book/slots?service=${serviceId}${practitionerId ? `&practitioner=${practitionerId}` : ""}${branchId ? `&branch=${branchId}` : ""}${extra}`;
+    `/api/book/slots?service=${serviceId}${more}${practitionerId ? `&practitioner=${practitionerId}` : ""}${branchId ? `&branch=${branchId}` : ""}${extra}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -50,7 +53,7 @@ export function SlotPicker({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceId, practitionerId]);
+  }, [serviceId, more, practitionerId]);
 
   useEffect(() => {
     if (!day) return;
@@ -66,7 +69,7 @@ export function SlotPicker({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, serviceId, practitionerId]);
+  }, [day, serviceId, more, practitionerId]);
 
   if (failed)
     return (
