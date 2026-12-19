@@ -6,6 +6,7 @@ import { db, withTenant } from "@/server/db";
 
 const query = z.object({
   service: z.uuid(),
+  extra: z.array(z.uuid()).max(5),
   practitioner: z.uuid().optional(),
   day: z
     .string()
@@ -17,11 +18,16 @@ const query = z.object({
 export async function GET(req: Request) {
   const clinic = await clinicOf(req);
   if (!clinic) return reply({ ok: false, error: "not_found" }, 404);
-  const q = query.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  const params = new URL(req.url).searchParams;
+  const q = query.safeParse({ ...Object.fromEntries(params), extra: params.getAll("extra") });
   if (!q.success) return reply({ ok: false, error: "invalid" }, 400);
   if (!(await allow(db(), rateKey("book:slots", clientIp(req.headers)), 120, 60)))
     return reply({ ok: false, error: "rate_limited" }, 429);
-  const input = { serviceId: q.data.service, practitionerId: q.data.practitioner ?? null };
+  const input = {
+    serviceId: q.data.service,
+    extraServiceIds: q.data.extra,
+    practitionerId: q.data.practitioner ?? null,
+  };
   return reply(
     await withTenant(clinic.id, async (tx) =>
       q.data.day

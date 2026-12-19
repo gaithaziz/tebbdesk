@@ -2309,7 +2309,9 @@
     "morning": "صباحًا",
     "afternoon": "بعد الظهر والمساء",
     "requestHint": "هذا طلب حجز ينتظر موافقة العيادة.",
-    "changeService": "تغيير الخدمة"
+    "changeService": "إضافة خدمة أو تغييرها",
+    "doneServices": "تم",
+    "total": "المجموع · {n} دقيقة"
   },
   "Booking": {
     "approvals": {

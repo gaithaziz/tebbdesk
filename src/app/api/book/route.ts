@@ -8,6 +8,7 @@ import { db, withTenant } from "@/server/db";
 
 const body = z.object({
   serviceId: z.uuid(),
+  extraServiceIds: z.array(z.uuid()).max(5).optional(),
   practitionerId: z.uuid().nullish(),
   startsAt: z.iso.datetime(),
   name: z.string().max(200),

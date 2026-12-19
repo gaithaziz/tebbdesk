@@ -24,7 +24,7 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [x] 2026-12-12 Daily-flow batch shipped (undo, cash box, finance wording, doctor's Today, record overview), with migration `0071_undo_and_cashbox`
 - [x] 2026-12-13 Cash box closed and reopened on the live `demo-dental` clinic (support visit, edit mode)
 - [x] 2026-12-17 Staff, booking and finance redesign (95 review items): reviewed and shipped
-- [x] 2026-12-19 Several services per booking, extra services at checkout, doctor's price (online booking still takes one service)
+- [x] 2026-12-19 Several services per booking, extra services at checkout, doctor's price (online booking too, from 2026-12-19)
 - [ ] Staff pilot of that redesign: one receptionist and one practicing owner, fictional data, no coaching. No observations yet
 - [x] 2026-12-12 Today and patient record layouts chosen by the owner (Today: one list; record: overview first); the others deleted
 

@@ -42,7 +42,8 @@ export function BookingFlow({
   const t = useTranslations("Book");
   const locale = useLocale() as Locale;
   const router = useRouter();
-  const [serviceId, setServiceId] = useState<string | null>(services.length === 1 ? services[0].id : null);
+  // In the order picked: the first is the booking's main service.
+  const [serviceIds, setServiceIds] = useState<string[]>(services.length === 1 ? [services[0].id] : []);
   const [doctorId, setDoctorId] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -54,7 +55,13 @@ export function BookingFlow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onToken = useCallback((v: string | null) => setToken(v), []);
-  const service = services.find((s) => s.id === serviceId) ?? null;
+  const chosen = serviceIds.flatMap((id) => services.find((s) => s.id === id) ?? []);
+  const service = chosen[0] ?? null;
+  const extraServiceIds = serviceIds.slice(1);
+  const price = chosen.every((s) => s.priceFils !== null)
+    ? chosen.reduce((sum, s) => sum + (s.priceFils ?? 0), 0)
+    : null;
+  const minutes = chosen.reduce((sum, s) => sum + s.durationMin, 0);
   const needsCaptcha = Boolean(turnstileSiteKey);
   const ready = Boolean(
     service && start && name.trim().length >= 2 && phone.trim() && consent && (!needsCaptcha || token),
@@ -70,6 +77,7 @@ export function BookingFlow({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           serviceId: service.id,
+          extraServiceIds,
           practitionerId: doctorId,
           startsAt: start,
           name,
@@ -111,45 +119,58 @@ export function BookingFlow({
             {formatNumber(1, locale)}
           </span>
           {t("service")}
-          {service && services.length > 1 && !editingService && (
+          {service && services.length > 1 && (
             <button
               type="button"
-              className="ms-auto text-brand underline"
-              onClick={() => setEditingService(true)}
+              className="ms-auto text-[15px] font-normal text-brand underline"
+              onClick={() => setEditingService(!editingService)}
             >
-              {t("changeService")}
+              {t(editingService ? "doneServices" : "changeService")}
             </button>
           )}
         </h2>
         <ul className="divide-y divide-line-soft overflow-hidden rounded-control border border-line-strong">
           {services
-            .filter((s) => !service || editingService || service.id === s.id)
-            .map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-pressed={s.id === serviceId}
-                  onClick={() => {
-                    setEditingService(false);
-                    if (serviceId === s.id) return;
-                    setServiceId(s.id);
-                    setStart(null);
-                  }}
-                  className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
-                >
-                  <span className="min-w-0 flex-1 text-[16px] font-medium">{label(s)}</span>
-                  <span className="num shrink-0 text-[14px] text-muted">
-                    {t("minutes", { n: formatNumber(s.durationMin, locale) })}
-                  </span>
-                  {s.priceFils !== null && (
-                    <span className="num w-16 shrink-0 text-end text-[15px]">
-                      {formatMoney(s.priceFils, locale)}
+            .filter((s) => !service || editingService || serviceIds.includes(s.id))
+            .map((s) => {
+              const on = serviceIds.includes(s.id);
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      // The first pick closes the list; changing it afterwards keeps it open until «done».
+                      if (!editingService && on) return;
+                      if (!on && serviceIds.length >= 6) return;
+                      setServiceIds(on ? serviceIds.filter((id) => id !== s.id) : [...serviceIds, s.id]);
+                      setStart(null);
+                    }}
+                    className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${on ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
+                  >
+                    <span className="min-w-0 flex-1 text-[16px] font-medium">
+                      {editingService && on && <span aria-hidden>✓ </span>}
+                      {label(s)}
                     </span>
-                  )}
-                </button>
-              </li>
-            ))}
+                    <span className="num shrink-0 text-[14px] text-muted">
+                      {t("minutes", { n: formatNumber(s.durationMin, locale) })}
+                    </span>
+                    {s.priceFils !== null && (
+                      <span className="num w-16 shrink-0 text-end text-[15px]">
+                        {formatMoney(s.priceFils, locale)}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
         </ul>
+        {chosen.length > 1 && (
+          <p className="num mt-3 flex justify-between gap-3 text-[15px] font-semibold">
+            <span>{t("total", { n: formatNumber(minutes, locale) })}</span>
+            {price !== null && <span>{formatMoney(price, locale)}</span>}
+          </p>
+        )}
       </section>
 
       {service && (
@@ -181,8 +202,9 @@ export function BookingFlow({
             </label>
           )}
           <SlotPicker
-            key={`${service.id}:${doctorId}`}
+            key={`${serviceIds.join()}:${doctorId}`}
             serviceId={service.id}
+            extraServiceIds={extraServiceIds}
             practitionerId={doctorId}
             branchId={branchId}
             value={start}
@@ -260,7 +282,7 @@ export function BookingFlow({
             )}
             <p className="num text-[15px] text-muted">
               {branchName && branchName + " · "}
-              {label(service)} {service.priceFils !== null && formatMoney(service.priceFils, locale)} ·{" "}
+              {chosen.map(label).join(" + ")} {price !== null && formatMoney(price, locale)} ·{" "}
               {formatDate(new Date(start), locale, { weekday: true })} ·{" "}
               {formatTime(new Date(start), locale, { suffix: true })}
             </p>
