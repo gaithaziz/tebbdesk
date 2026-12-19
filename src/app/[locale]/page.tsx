@@ -7,7 +7,7 @@ import { ClinicsView } from "@/features/admin/clinics-view";
 import { listClinics } from "@/features/admin/service";
 import { platformDb } from "@/server/db/platform";
 import { Suspense } from "react";
-import { collectedOn, patientsToPay } from "@/features/billing/service";
+import { collectedOn, patientsToPay, priceableFils } from "@/features/billing/service";
 import { getBookingOptions, firstFreeSlot, listDay, type Actor } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { setupProgress } from "@/features/settings/clinic";
@@ -117,6 +117,24 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         // A doctor sees only their own patients, so they get their own screen rather than the desk's.
         const ownOnly = grantOf(ctx.member, "appointments.view_book")?.level === "own";
         const tab = sp.tab === "reminders" ? ("reminders" as const) : ("coming" as const);
+        // The doctor's finished visits that nobody has paid yet: where they set the price.
+        const toPrice =
+          ownOnly && !ctx.member.readOnly
+            ? await withTenant(ctx.clinic.id, async (tx) => {
+                const rows: { patientId: string; name: string; fils: number }[] = [];
+                const done = data.appointments.filter(
+                  (a) => a.status === "completed" && billing.unpaid.has(a.patient.id),
+                );
+                for (const { patient } of done) {
+                  if (rows.some((r) => r.patientId === patient.id)) continue;
+                  const price = { ...actor, discountLimitPct: ctx.member.discountLimitPct };
+                  const fils = await priceableFils(tx, price, patient.id);
+                  const name = locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr;
+                  if (fils > 0) rows.push({ patientId: patient.id, name, fils });
+                }
+                return rows;
+              })
+            : [];
         const reminderCount = reminderRows.filter((r) => r.status === "pending_manual").length;
         const approvalsCard = approvals.length > 0 && (
           <PendingApprovals
@@ -139,6 +157,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 now={now}
                 appointments={data.appointments}
                 canFlow={canFlow[ctx.member.id] ?? false}
+                toPrice={toPrice}
                 approvals={approvalsCard}
                 reminders={remindersCard}
                 reminderCount={reminderCount}

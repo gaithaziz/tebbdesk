@@ -7,6 +7,7 @@ import {
   collectPayment,
   deleteReceipt,
   patientBalance,
+  setAgreedPrice,
   patientsToPay,
 } from "@/features/billing/service";
 import { createDb, runAsTenant, type Db } from "@/server/db";
@@ -399,7 +400,7 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
     const p = await newPatient(4);
     const id = await visitOf(p);
     await end(id);
-    await as(clinicA, (tx) => addVisitService(tx, rec, { patientId: p, serviceId: service }));
+    await as(clinicA, (tx) => addVisitService(tx, rec, { patientId: p, serviceIds: [service] }));
     expect(await undo(id, "completed")).toEqual({ ok: false, error: "undo_billed" });
 
     const p2 = await newPatient(5);
@@ -522,5 +523,45 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
         sellPlan(tx, doc, { ...b, lines: [{ serviceId: service, sessions: 1, priceFils: 1 }] }),
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+  it("a visit with two services bills both (or uses a package session for one), and undoes as a whole", async () => {
+    const p = await newPatient(20);
+    await as(clinicA, (tx) =>
+      sellPackage(tx, rec, {
+        patientId: p,
+        serviceId: other,
+        sessions: 2,
+        priceFils: 18_000,
+        validDays: null,
+      }),
+    );
+    const id = await visitOf(p); // booked for `other`
+    await owner
+      .update(appointments)
+      .set({ extraServiceIds: [service] })
+      .where(eq(appointments.id, id));
+    const balance = () => as(clinicA, (tx) => patientBalance(tx, p));
+    const sold = await balance();
+    await end(id);
+    // `other` came out of the package; `service` is billed at its own price.
+    const [{ priceFils }] = await owner.select().from(services).where(eq(services.id, service));
+    expect(await balance()).toBe(sold + priceFils);
+    const used = async () => (await as(clinicA, (tx) => listPackages(tx, p)))[0].sessionsUsed;
+    expect(await used()).toBe(1);
+    expect(await undo(id, "completed")).toEqual({ ok: true });
+    expect(await balance()).toBe(sold);
+    expect(await used()).toBe(0);
+  });
+
+  it("a doctor's price on a finished visit blocks un-ending it", async () => {
+    const p = await newPatient(21);
+    const id = await visitOf(p);
+    await end(id);
+    // These visits are the owner's own.
+    expect(await as(clinicA, (tx) => setAgreedPrice(tx, own, { patientId: p, priceFils: 5_000 }))).toEqual({
+      ok: true,
+    });
+    expect(await undo(id, "completed")).toEqual({ ok: false, error: "undo_billed" });
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(5_000);
   });
 });

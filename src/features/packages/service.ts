@@ -148,7 +148,14 @@ export async function consumePackageSession(
   const [done] = await tx
     .select({ id: packageUses.id })
     .from(packageUses)
-    .where(and(eq(packageUses.appointmentId, visit.appointmentId), isNull(packageUses.undoneAt)));
+    .innerJoin(packages, eq(packages.id, packageUses.packageId))
+    .where(
+      and(
+        eq(packageUses.appointmentId, visit.appointmentId),
+        eq(packages.serviceId, visit.serviceId),
+        isNull(packageUses.undoneAt),
+      ),
+    );
   if (done) return true;
   const [pkg] = await tx
     .select()
@@ -199,23 +206,24 @@ export async function returnPackageSession(
   visit: { appointmentId: string; patientId: string },
   now = new Date(),
 ): Promise<void> {
-  const [use] = await tx
+  const uses = await tx
     .update(packageUses)
     .set({ undoneAt: now })
     .where(and(eq(packageUses.appointmentId, visit.appointmentId), isNull(packageUses.undoneAt)))
     .returning({ packageId: packageUses.packageId });
-  if (!use) return;
-  await tx
-    .update(packages)
-    .set({ sessionsUsed: sql`${packages.sessionsUsed} - 1` })
-    .where(eq(packages.id, use.packageId));
-  await audit(tx, {
-    ...base(who),
-    action: "package.use_undo",
-    entity: "package",
-    entityId: use.packageId,
-    patientId: visit.patientId,
-  });
+  for (const use of uses) {
+    await tx
+      .update(packages)
+      .set({ sessionsUsed: sql`${packages.sessionsUsed} - 1` })
+      .where(eq(packages.id, use.packageId));
+    await audit(tx, {
+      ...base(who),
+      action: "package.use_undo",
+      entity: "package",
+      entityId: use.packageId,
+      patientId: visit.patientId,
+    });
+  }
 }
 
 export type PackageView = {

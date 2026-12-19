@@ -27,7 +27,7 @@ export function WalkIn({ className }: { className: string }) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PatientHit[]>([]);
   const [searched, setSearched] = useState(false);
-  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [doctor, setDoctor] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -46,7 +46,7 @@ export function WalkIn({ className }: { className: string }) {
     setQuery("");
     setHits([]);
     setSearched(false);
-    setServiceId(null);
+    setServiceIds([]);
     setDoctor("");
     setError(null);
     setCreating(false);
@@ -120,12 +120,14 @@ export function WalkIn({ className }: { className: string }) {
   }
 
   function submit() {
+    const [serviceId, ...extraServiceIds] = serviceIds;
     if (!patient || !serviceId) return;
     setError(null);
     start(async () => {
       const res = await walkInAction({
         patientId: patient.id,
         serviceId,
+        extraServiceIds,
         practitionerId: doctor || undefined,
       });
       if (res.ok) {
@@ -301,11 +303,16 @@ export function WalkIn({ className }: { className: string }) {
                   <button
                     key={s.id}
                     type="button"
-                    aria-pressed={s.id === serviceId}
-                    onClick={() => setServiceId(s.id)}
-                    className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                    aria-pressed={serviceIds.includes(s.id)}
+                    onClick={() =>
+                      setServiceIds((ids) =>
+                        ids.includes(s.id) ? ids.filter((id) => id !== s.id) : [...ids, s.id],
+                      )
+                    }
+                    className={`rounded-button border px-3 py-2 text-start ${serviceIds.includes(s.id) ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
                   >
                     <span className="block text-[15px] font-medium">
+                      {serviceIds.includes(s.id) ? "✓ " : ""}
                       {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
                     </span>
                     <span className="num block text-[13px] text-muted">
@@ -350,7 +357,7 @@ export function WalkIn({ className }: { className: string }) {
             </button>
             <button
               type="submit"
-              disabled={!patient || !serviceId || pending}
+              disabled={!patient || serviceIds.length === 0 || pending}
               className="rounded-button bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover disabled:opacity-50"
             >
               {pending ? t("registering") : t("register")}

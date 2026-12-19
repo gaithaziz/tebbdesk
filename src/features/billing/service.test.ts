@@ -22,6 +22,9 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import {
   addVisitService,
   addVisitToInvoice,
+  getPriceView,
+  priceableFils,
+  setAgreedPrice,
   cashBoxReceipts,
   closeCashBox,
   collectPayment,
@@ -307,7 +310,7 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     ]);
     const now = new Date(Date.UTC(2031, 5, 3, 9)); // 12:00 in Amman
     const add = (a: Actor, serviceId = extraId, at = now) =>
-      as(a.clinicId, (tx) => addVisitService(tx, a, { patientId: p3, serviceId }, at));
+      as(a.clinicId, (tx) => addVisitService(tx, a, { patientId: p3, serviceIds: [serviceId] }, at));
 
     // No visit ended today yet.
     expect(await add(rec)).toEqual({ ok: false, error: "no_visit" });
@@ -329,8 +332,8 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
       addVisitToInvoice(tx, rec, { appointmentId: appt.id, patientId: p3, serviceId }),
     );
 
-    // A doctor can't add to the bill; an inactive service can't be added; another clinic sees no visit.
-    await expect(add(actor("doc", "doctor"))).rejects.toBeInstanceOf(ForbiddenError);
+    // Only the desk or the visit's own doctor adds; an inactive service can't be; another clinic sees no visit.
+    await expect(add(actor("rec", "assistant"))).rejects.toBeInstanceOf(ForbiddenError);
     expect(await add(rec, oldId)).toEqual({ ok: false, error: "service_not_found" });
     expect(await add(actor("rec", "receptionist", clinicB))).toEqual({ ok: false, error: "no_visit" });
     // Tomorrow it's no longer today's visit.
@@ -638,5 +641,45 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
       as(clinicA, (tx) => patientAccount(tx, actor("doc", "doctor"), patientId)),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(leftPerLine([35_000, 35_000], 40_000)).toEqual([0, 30_000]);
+  });
+  it("the doctor sets what the patient pays, past the percentage limit, on their own work only", async () => {
+    const p = uuidv7();
+    await owner.insert(patients).values({
+      id: p,
+      clinicId: clinicA,
+      fileNo: 70,
+      nameAr: "مريض السعر",
+      phone: "+962791000170",
+      phoneKey: "791000170",
+    });
+    const doc = actor("doc", "doctor");
+    const set = (a: Actor, priceFils: number) =>
+      as(a.clinicId, (tx) => setAgreedPrice(tx, a, { patientId: p, priceFils }));
+    expect(await set(doc, 0)).toEqual({ ok: false, error: "no_invoice" });
+    await visit(p);
+    await visit(p); // two visits, 70 JD
+
+    // The desk (no visits of its own) has nothing to reprice, and keeps its 10% in the payment window.
+    expect(await set(rec, 10_000)).toEqual({ ok: false, error: "no_invoice" });
+    expect(await as(clinicA, (tx) => priceableFils(tx, rec, p))).toBe(0);
+    expect(await as(clinicA, (tx) => priceableFils(tx, doc, p))).toBe(70_000);
+    await expect(set(actor("rec", "assistant"), 1)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(set(actor("doc", "doctor", clinicB), 1)).resolves.toMatchObject({ ok: false });
+
+    expect(await set(doc, 70_000)).toEqual({ ok: false, error: "invalid_amount" });
+    expect(await set(doc, -1)).toEqual({ ok: false, error: "invalid_amount" });
+    expect(await set(doc, 40_000)).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(40_000);
+    const view = await as(clinicA, (tx) => getPriceView(tx, doc, p));
+    expect(view).toMatchObject({ eligibleFils: 40_000, otherFils: 0 });
+    // No money moved.
+    expect(
+      await owner
+        .select()
+        .from(payments)
+        .where(sql`patient_id = ${p}`),
+    ).toEqual([]);
+    expect(await set(doc, 0)).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(0);
   });
 });

@@ -35,6 +35,7 @@ import { FormsTab } from "@/features/forms/forms-tab";
 import type { EntryRow } from "@/features/forms/service";
 import type { FormTemplate } from "@/features/forms/template";
 import { OpenFileButton } from "./open-file-button";
+import { PriceDialog } from "@/features/billing/price-dialog";
 import { SectionMenu, NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
@@ -118,6 +119,7 @@ export async function RecordView({
     next: { at: Date; service: string } | null;
     last: { at: Date; service: string } | null;
     balanceFils: number | null;
+    priceFils: number;
   };
   canUpload: boolean;
   /** May book appointments: shows «حجز الموعد القادم» under the next appointment. */
@@ -284,6 +286,17 @@ export async function RecordView({
             />
           )}
         </div>
+        {summary.priceFils > 0 && (
+          <div className="flex items-center gap-3 py-1 print:hidden">
+            {summary.balanceFils === null && (
+              <p className="num font-semibold text-amber-text">{formatMoney(summary.priceFils, locale)}</p>
+            )}
+            <PriceDialog
+              patientId={patient.id}
+              triggerClassName="min-h-11 rounded-button border border-line-strong px-4 font-medium hover:bg-surface-2"
+            />
+          </div>
+        )}
         {summary.balanceFils !== null && (
           <div className="py-1">
             <p className="text-[13px] text-muted">{t("summary.balance")}</p>

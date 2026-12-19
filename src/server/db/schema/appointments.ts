@@ -40,6 +40,11 @@ export const appointments = pgTable(
     serviceId: uuid("service_id")
       .notNull()
       .references(() => services.id),
+    /** More services booked for the same visit (same doctor, one block). Each is billed when the session ends. */
+    extraServiceIds: uuid("extra_service_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     room: text("room"),
     /** The room it takes place in (optional). Two appointments in one room at once only warn. */
     /** An online booking the clinic must approve first. The slot stays held meanwhile. */

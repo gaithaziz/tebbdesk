@@ -188,7 +188,8 @@
       "finished": "انتهت مواعيدك اليوم.",
       "day": "مواعيدي",
       "progress": "انتهى {done} من {total}"
-    }
+    },
+    "finishedUnpaid": "انتهوا ولم يدفعوا"
   },
   "Security": {
     "title": "الأمان",
@@ -751,7 +752,10 @@
         "problemRoom": "الغرفة مشغولة",
         "problemBlocked": "وقت مغلق",
         "problemBlockedReason": "مغلق: {reason}"
-      }
+      },
+      "addOrChange": "إضافة أو تغيير الخدمات",
+      "doneServices": "تم",
+      "totalMinutes": "المجموع {n} دقيقة"
     },
     "errors": {
       "overlap": "هذا الوقت محجوز لدى الطبيب.",
@@ -863,13 +867,13 @@
       "visit": "هذه الزيارة",
       "all": "كل المستحق"
     },
+    "beforeDiscount": "السعر قبل الخصم {price}",
     "partPaid": "السعر {price}، دُفع جزء منه سابقًا",
     "forgiven": "مُسقَط",
     "addDiscount": "إضافة خصم",
-    "addService": "إضافة خدمة لهذه الزيارة",
-    "addServiceLabel": "خدمة أخرى تمّت في زيارة اليوم",
-    "chooseService": "اختر الخدمة",
-    "addServiceConfirm": "إضافة للفاتورة",
+    "addService": "إضافة خدمات",
+    "addServiceLabel": "خدمات أخرى في زيارة اليوم",
+    "addServiceConfirm": "إضافة إلى الفاتورة",
     "discountLimit": "حتى {max}٪ ({amount})",
     "discountUnit": "نوع الخصم",
     "units": {
@@ -941,7 +945,19 @@
         "signed_out": "انتهت الجلسة.",
         "unknown": "تعذّر الحذف. حاول مجددًا."
       }
-    }
+    },
+    "setPrice": "تحديد السعر",
+    "priceTitle": "كم يدفع المريض",
+    "priceDue": "غير المدفوع الآن",
+    "pricePays": "يدفع المريض (د.أ)",
+    "priceOff": "الخصم: {amount}",
+    "priceNote": "ملاحظة (اختياري)",
+    "priceSave": "حفظ السعر",
+    "priceConfirm": "نعم، يدفع المريض {amount}",
+    "priceHint": "الاستقبال يحصّل المبلغ. لا يمكن التراجع عن الخصم.",
+    "priceOther": "عليه أيضًا {amount} عن زيارات أخرى.",
+    "priceNothing": "لا يوجد مبلغ غير مدفوع لزياراتك.",
+    "priceNotLower": "أدخل مبلغًا أقل من {amount}."
   },
   "Cashbox": {
     "title": "الصندوق",

@@ -505,6 +505,13 @@
       "when": 1797105095632,
       "tag": "0071_undo_and_cashbox",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797690231985,
+      "tag": "0072_lazy_king_bedlam",
+      "breakpoints": true
     }
   ]
 }

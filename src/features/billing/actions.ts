@@ -11,7 +11,9 @@ import {
   collectPayment,
   deleteReceipt,
   getCollection,
+  getPriceView,
   reopenCashBox,
+  setAgreedPrice,
   voidInvoice,
 } from "./service";
 
@@ -73,11 +75,34 @@ export async function voidInvoiceAction(input: unknown) {
   return run((a) => withTenant(a.clinicId, (tx) => voidInvoice(tx, a, parsed.data.id, parsed.data.reason)));
 }
 
-/** Adds another service done in today's visit to the patient's bill (payment window). */
+/** Adds more services done in today's visit to the patient's bill. */
 export async function addVisitServiceAction(input: unknown) {
-  const parsed = z.object({ patientId: z.uuid(), serviceId: z.uuid() }).safeParse(input);
+  const parsed = z
+    .object({ patientId: z.uuid(), serviceIds: z.array(z.uuid()).min(1).max(10) })
+    .safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "service_not_found" as const };
   return run((a) => withTenant(a.clinicId, (tx) => addVisitService(tx, a, parsed.data)));
+}
+
+export async function getPriceViewAction(patientId: unknown) {
+  const id = z.uuid().safeParse(patientId);
+  if (!id.success) return { ok: false as const, error: "invalid" as const };
+  return runRead(async (a) => {
+    const data = await withTenant(a.clinicId, (tx) => getPriceView(tx, a, id.data));
+    return data ? { ok: true as const, data } : { ok: false as const, error: "invalid" as const };
+  });
+}
+
+export async function setAgreedPriceAction(input: unknown) {
+  const parsed = z
+    .object({ patientId: z.uuid(), price: z.string(), note: z.string().trim().max(200).nullish() })
+    .safeParse(input);
+  const fils = parsed.success ? parseMoneyToFils(parsed.data.price) : null;
+  if (!parsed.success || fils === null) return { ok: false as const, error: "invalid_amount" as const };
+  const { patientId, note } = parsed.data;
+  return run((a) =>
+    withTenant(a.clinicId, (tx) => setAgreedPrice(tx, a, { patientId, note, priceFils: fils })),
+  );
 }
 
 /** Owner (`payments.delete`): deletes a receipt, either reopening its bills or taking them away too. */

@@ -62,6 +62,7 @@ export async function searchPatientsAction(q: unknown) {
 
 const slotsInput = z.object({
   serviceId: z.uuid(),
+  extraServiceIds: z.array(z.uuid()).max(5).optional(),
   practitionerId: z.uuid().optional(),
   from: iso.optional(),
 });
@@ -73,6 +74,7 @@ export async function findSlotsAction(input: unknown) {
     const slots = await withTenant(a.clinicId, (tx) =>
       findSlots(tx, a, {
         serviceId: parsed.data.serviceId,
+        extraServiceIds: parsed.data.extraServiceIds,
         practitionerId: parsed.data.practitionerId,
         from: parsed.data.from ? new Date(parsed.data.from) : undefined,
       }),
@@ -91,6 +93,7 @@ export async function findSlotsAction(input: unknown) {
 const createInput = z.object({
   patientId: z.uuid(),
   serviceId: z.uuid(),
+  extraServiceIds: z.array(z.uuid()).max(5).optional(),
   practitionerId: z.uuid(),
   startsAt: iso,
   note: z
@@ -247,6 +250,7 @@ export async function createScheduleAction(input: unknown) {
 const walkInInput = z.object({
   patientId: z.uuid(),
   serviceId: z.uuid(),
+  extraServiceIds: z.array(z.uuid()).max(5).optional(),
   practitionerId: z.uuid().optional(),
   roomId: z.uuid().nullish(),
 });

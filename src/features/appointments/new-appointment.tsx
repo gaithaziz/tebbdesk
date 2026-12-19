@@ -65,7 +65,7 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
   const [changeService, setChangeService] = useState(false);
-  const [serviceId, setServiceId] = useState<string | null>(null);
+  const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [slots, setSlots] = useState<SlotDto[] | "failed" | null>(null);
   const [slotRetry, setSlotRetry] = useState(0);
   const [chosen, setChosen] = useState<Chosen | null>(null);
@@ -100,7 +100,7 @@ export function NewAppointment({ className, children }: { className: string; chi
     setOptIn(false);
     setDuplicateId(null);
     setLookupFailed(false);
-    setServiceId(null);
+    setServiceIds([]);
     setChangeService(false);
     setSlots(null);
     setChosen(null);
@@ -205,13 +205,22 @@ export function NewAppointment({ className, children }: { className: string; chi
     };
   }, [query, patient, duplicateId, retry]);
 
+  // The first one picked is the visit's main service; the rest are added to the same block.
+  const serviceId = serviceIds[0] ?? null;
+  const extrasKey = serviceIds.slice(1).join(",");
+
   // Nearest slots once a service is picked.
   useEffect(() => {
     if (!serviceId) return;
     let cancelled = false;
     const day = preset.current?.slotDay;
     const from = day ? new Date(Math.max(Date.now(), localToUtc(day, 0).getTime())).toISOString() : undefined;
-    findSlotsAction({ serviceId, from, practitionerId: preset.current?.practitionerId })
+    findSlotsAction({
+      serviceId,
+      extraServiceIds: extrasKey ? extrasKey.split(",") : [],
+      from,
+      practitionerId: preset.current?.practitionerId,
+    })
       .catch(() => null)
       .then((res) => {
         if (cancelled) return;
@@ -224,7 +233,7 @@ export function NewAppointment({ className, children }: { className: string; chi
     return () => {
       cancelled = true;
     };
-  }, [serviceId, slotRetry]);
+  }, [serviceId, extrasKey, slotRetry]);
 
   // "Session 3 of 8" when the patient has a package for this service.
   useEffect(() => {
@@ -308,6 +317,7 @@ export function NewAppointment({ className, children }: { className: string; chi
       const common = {
         patientId: patient.id,
         serviceId: service.id,
+        extraServiceIds: serviceIds.slice(1),
         practitionerId: pick.practitionerId,
         startsAt: pick.start,
         note,
@@ -528,44 +538,60 @@ export function NewAppointment({ className, children }: { className: string; chi
             <section aria-label={t("service")} className="flex flex-col gap-2">
               <span className="text-[14px] font-medium">{t("service")}</span>
               <div className="flex flex-wrap gap-2">
-                {service && !changeService && (
+                {options?.services
+                  .filter((s) => !service || changeService || serviceIds.includes(s.id))
+                  .map((s) => {
+                    const on = serviceIds.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          // The list is open for more than one: a tap ticks or unticks.
+                          if (service && !changeService) return setChangeService(true);
+                          setServiceIds(on ? serviceIds.filter((id) => id !== s.id) : [...serviceIds, s.id]);
+                          setSlots(null);
+                          setChosen(null);
+                        }}
+                        className={`rounded-button border px-3 py-2 text-start ${on ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                      >
+                        <span className="block text-[15px] font-medium">
+                          {on && serviceIds.length > 1 ? "✓ " : ""}
+                          {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
+                        </span>
+                        <span className="num block text-[13px] text-muted">
+                          {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
+                          {formatMoney(s.priceFils, locale)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                {service && (
                   <button
                     type="button"
-                    className="text-brand underline"
-                    onClick={() => setChangeService(true)}
+                    className="min-h-11 text-brand underline"
+                    onClick={() => setChangeService(!changeService)}
                   >
-                    {t("change")}
+                    {changeService ? t("doneServices") : t("addOrChange")}
                   </button>
                 )}
-                {options?.services
-                  .filter((s) => !service || changeService || s.id === serviceId)
-                  .map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={s.id === serviceId}
-                      onClick={() => {
-                        setChangeService(false);
-                        if (serviceId === s.id) return;
-                        setServiceId(s.id);
-                        setSlots(null);
-                        setChosen(null);
-                      }}
-                      className={`rounded-button border px-3 py-2 text-start ${s.id === serviceId ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
-                    >
-                      <span className="block text-[15px] font-medium">
-                        {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
-                      </span>
-                      <span className="num block text-[13px] text-muted">
-                        {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
-                        {formatMoney(s.priceFils, locale)}
-                      </span>
-                    </button>
-                  ))}
                 {options && options.services.length === 0 && (
                   <p className="text-[14px] text-muted">{t("noServices")}</p>
                 )}
               </div>
+              {serviceIds.length > 1 && (
+                <p role="status" className="num text-[14px] text-muted">
+                  {t("totalMinutes", {
+                    n: formatNumber(
+                      (options?.services ?? [])
+                        .filter((s) => serviceIds.includes(s.id))
+                        .reduce((sum, s) => sum + s.durationMin, 0),
+                      locale,
+                    ),
+                  })}
+                </p>
+              )}
             </section>
 
             <section aria-label={t("time")} className="flex flex-col gap-2">
@@ -714,6 +740,7 @@ export function NewAppointment({ className, children }: { className: string; chi
                       <ScheduleEditor
                         start={pick.start}
                         serviceId={service.id}
+                        extraServiceIds={serviceIds.slice(1)}
                         practitionerId={pick.practitionerId}
                         roomId={roomId || null}
                         onChange={setSchedule}
