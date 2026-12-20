@@ -17,7 +17,7 @@ import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from 
 const section = "rounded-card border border-line bg-surface p-5";
 const h2 = "text-[17px] font-semibold";
 
-export const FINANCE_TABS = ["overview", "expenses", "debts", "reports", "shares"] as const;
+export const FINANCE_TABS = ["overview", "expenses", "debts", "discounts", "reports", "shares"] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number];
 
 async function MonthNav({ month, tab }: { month: string; locale?: Locale; tab?: FinanceTab }) {
@@ -110,6 +110,7 @@ export async function FinanceView({
   sharesPanel = null,
   branchesPanel = null,
   debtsPanel = null,
+  discountsPanel = null,
   canOpenPatient,
 }: {
   period?: Period;
@@ -125,6 +126,7 @@ export async function FinanceView({
   branchesPanel?: React.ReactNode;
   /** Debts that aren't patients': only loaded on that tab. */
   debtsPanel?: React.ReactNode;
+  discountsPanel?: React.ReactNode;
   /** Balance names link to the patient only for members who can open patients (not the accountant). */
   canOpenPatient: boolean;
 }) {
@@ -451,6 +453,7 @@ export async function FinanceView({
       )}
 
       {tab === "debts" && debtsPanel}
+      {tab === "discounts" && discountsPanel}
       {tab === "shares" && sharesPanel}
       {tab === "reports" && (
         <>

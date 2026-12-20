@@ -870,13 +870,16 @@
     "beforeDiscount": "Before the discount: {price}",
     "partPaid": "Price {price}, part paid earlier",
     "forgiven": "Forgiven",
-    "addDiscount": "Add a discount",
+    "addDiscount": "Set the price or a discount",
+    "discountIs": "{pct}% off ({amount}) · the patient pays {due}",
+    "agreedPrice": "Agreed price",
     "addService": "Add services",
     "addServiceLabel": "Also done in today's visit",
     "addServiceConfirm": "Add to the bill",
     "discountLimit": "up to {max}% ({amount})",
     "discountUnit": "Discount type",
     "units": {
+      "price": "Price",
       "jd": "JD",
       "pct": "%"
     },
@@ -1978,7 +1981,8 @@
       "debts": "Other debts",
       "reports": "Reports",
       "tabsLabel": "Finance sections",
-      "shares": "Doctor shares"
+      "shares": "Doctor shares",
+      "discounts": "Discounts"
     },
     "title": "Finance",
     "ownTitle": "Value of my visits",
@@ -2213,6 +2217,11 @@
       "applied": "Selected dates",
       "rates": "Rates shown are for the final month. Each visit uses the rate in effect at the time.",
       "recurring": "Recurring bills show the final month selected."
+    },
+    "discounts": {
+      "title": "Discounts · {total}",
+      "none": "No discounts in this period.",
+      "by": "By {name}"
     }
   },
   "Book": {

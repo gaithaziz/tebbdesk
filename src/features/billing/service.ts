@@ -361,6 +361,8 @@ export async function getCollection(tx: Tx, a: Actor, patientId: string, now = n
       previous.reduce((s, i) => s + i.outstandingFils, 0) +
       (current ? current.outstandingFils - visitShare(current) : 0),
     maxDiscountPct: discountLimitFor(a),
+    /** The part of each amount this member may waive with no percentage limit: their own work (the doctor's price). */
+    freeDiscountFils: await freeDiscount(tx, a, patientId, current),
     /** Today's finished visit, which services can be added to at checkout (null: nothing to add to). */
     visit: await todaysVisit(tx, patientId, now),
     /** What can be added: the clinic's active services at their price. Empty for members who only read. */
@@ -482,6 +484,17 @@ async function priceScope(tx: Tx, a: Actor, patientId: string) {
   };
 }
 
+/**
+ * How much of «this visit» and of «everything owed» a member with a limited discount may still waive in full: the
+ * unpaid amount of their own work. Members with no limit, or none at all, get zero (their percentage covers it).
+ */
+async function freeDiscount(tx: Tx, a: Actor, patientId: string, current: OpenInvoice | null) {
+  if (!current || grantOf(asMember(a), "payments.discount")?.level !== "limit") return { visit: 0, all: 0 };
+  const { scoped, eligibleFils } = await priceScope(tx, a, patientId);
+  const newest = scoped.find((s) => s.inv.id === current.id)?.outstandingFils ?? 0;
+  return { visit: Math.min(newest, visitShare(current)), all: eligibleFils };
+}
+
 /** For screens: how much this member may set a price on here (0 = show no button; the payment window does it). */
 export async function priceableFils(tx: Tx, a: Actor, patientId: string): Promise<number> {
   const grant = grantOf(asMember(a), "payments.discount");
@@ -512,6 +525,15 @@ export async function getPriceView(tx: Tx, a: Actor, patientId: string, now = ne
   };
 }
 
+/** Two people waiving or paying the same bill take turns. */
+async function lockOpenInvoices(tx: Tx, patientId: string) {
+  await tx
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.patientId, patientId), inArray(invoices.status, [...OPEN])))
+    .for("update");
+}
+
 export type SetPriceResult = { ok: true } | { ok: false; error: "no_invoice" | "invalid_amount" };
 
 /**
@@ -524,11 +546,7 @@ export async function setAgreedPrice(
   a: Actor,
   input: { patientId: string; priceFils: number; note?: string | null },
 ): Promise<SetPriceResult> {
-  await tx
-    .select({ id: invoices.id })
-    .from(invoices)
-    .where(and(eq(invoices.patientId, input.patientId), inArray(invoices.status, [...OPEN])))
-    .for("update");
+  await lockOpenInvoices(tx, input.patientId);
   const { scoped, eligibleFils } = await priceScope(tx, a, input.patientId);
   if (eligibleFils === 0) return { ok: false, error: "no_invoice" };
   const price = input.priceFils;
@@ -633,6 +651,7 @@ export async function collectPayment(
   now = new Date(),
 ): Promise<CollectResult> {
   if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
+  await lockOpenInvoices(tx, input.patientId);
   const list = await openInvoices(tx, input.patientId);
   const current = list.at(-1);
   if (!current) return { ok: false, error: "no_invoice" };
@@ -648,10 +667,19 @@ export async function collectPayment(
     return { ok: false, error: "invalid_amount" };
   if (input.amountFils === 0 && discount === 0) return { ok: false, error: "invalid_amount" };
 
+  // Past the percentage limit only on the member's own work, and then only those bills are lowered.
+  let ownOnly: { id: string; outstandingFils: number }[] | null = null;
   if (discount > 0) {
     if (!grantOf(asMember(a), "payments.discount")) throw new ForbiddenError();
-    if (discount > discountFor(basis, discountLimitFor(a)))
-      return { ok: false, error: "discount_over_limit" };
+    if (discount > discountFor(basis, discountLimitFor(a))) {
+      const free = await freeDiscount(tx, a, input.patientId, current);
+      if (discount > (input.includePrevious ? free.all : free.visit))
+        return { ok: false, error: "discount_over_limit" };
+      const { scoped } = await priceScope(tx, a, input.patientId);
+      ownOnly = scoped
+        .filter((s) => s.outstandingFils > 0 && scope.some((i) => i.id === s.inv.id))
+        .map((s) => ({ id: s.inv.id, outstandingFils: s.outstandingFils }));
+    }
     if (!input.discountReason?.trim()) return { ok: false, error: "discount_reason_required" };
   }
 
@@ -662,7 +690,7 @@ export async function collectPayment(
   if (discount > 0) {
     // Within "this visit", the share is capped at the newest invoice's outstanding, so it always fits.
     const spread = allocate(
-      scope.map((i) => ({ id: i.id, outstandingFils: i.outstandingFils })),
+      ownOnly ?? scope.map((i) => ({ id: i.id, outstandingFils: i.outstandingFils })),
       discount,
     )!;
     const why = input.discountReason!.trim().slice(0, 200);

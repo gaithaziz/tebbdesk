@@ -7,6 +7,7 @@ import type { AppointmentView } from "@/features/appointments/service";
 import { WalkIn } from "@/features/appointments/walk-in";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { CollectDialog } from "@/features/billing/collect-dialog";
 import { PriceDialog } from "@/features/billing/price-dialog";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { AutoRefresh } from "./auto-refresh";
@@ -19,14 +20,15 @@ const secondary = `${action} border border-line-strong hover:bg-surface-2`;
 
 /**
  * Today for someone who only sees their own patients (docs/DESIGN.md › Doctor's Today): the patient in front of them
- * or the next one, with the record one tap away, then who is waiting, then their day. No desk work (payments, other
- * doctors, the hour scale).
+ * or the next one, with the record one tap away, then who is waiting, then their day. No desk work (other doctors, the
+ * hour scale); collecting only when the clinic gives the doctor role that permission.
  */
 export async function DoctorToday({
   now,
   appointments,
   canFlow,
-  toPrice,
+  finishedUnpaid,
+  canCollect,
   approvals,
   reminders,
   reminderCount,
@@ -36,8 +38,9 @@ export async function DoctorToday({
   now: Date;
   appointments: AppointmentView[];
   canFlow: boolean;
-  /** Finished today and still unpaid, with what this doctor may set a price on. */
-  toPrice: { patientId: string; name: string; fils: number }[];
+  /** Finished today and still unpaid: what is owed, or for a doctor who can't collect, what they may reprice. */
+  finishedUnpaid: { patientId: string; name: string; fils: number; canPrice: boolean }[];
+  canCollect: boolean;
   approvals?: ReactNode;
   reminders?: ReactNode;
   reminderCount: number;
@@ -160,14 +163,23 @@ export async function DoctorToday({
             )}
           </Card>
 
-          {toPrice.length > 0 && (
-            <Card title={t("finishedUnpaid")} count={n(toPrice.length)}>
+          {finishedUnpaid.length > 0 && (
+            <Card title={t("finishedUnpaid")} count={n(finishedUnpaid.length)}>
               <ul className="divide-y divide-line-soft">
-                {toPrice.map((r) => (
+                {finishedUnpaid.map((r) => (
                   <li key={r.patientId} className="flex min-h-14 flex-wrap items-center gap-3 px-5 py-2.5">
                     <span className="min-w-0 flex-1 text-[16px] font-medium">{r.name}</span>
                     <span className="num font-semibold text-amber-text">{formatMoney(r.fils, locale)}</span>
-                    <PriceDialog patientId={r.patientId} triggerClassName={secondary} />
+                    {r.canPrice && !canCollect && (
+                      <PriceDialog patientId={r.patientId} triggerClassName={secondary} />
+                    )}
+                    {canCollect && (
+                      <CollectDialog
+                        patientId={r.patientId}
+                        triggerClassName={`${action} bg-solid text-white hover:bg-solid-hover`}
+                        label={t("actions.collect")}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>

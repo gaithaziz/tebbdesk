@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatMoney, parseMoneyToFils, toAsciiDigits } from "@/lib/format";
+import { formatMoney, formatNumber, parseMoneyToFils, toAsciiDigits } from "@/lib/format";
 import { addVisitServiceAction, collectPaymentAction, getCollectionAction } from "./actions";
 import { AddServices } from "./add-services";
 import { changeDue, discountFor, visitLines } from "./money";
@@ -20,7 +20,8 @@ const segBtn = (on: boolean) =>
 
 /**
  * Collect payment (docs/DESIGN.md › PaymentDialog): what is being paid (this visit or everything owed) → optional
- * discount (an amount or a percentage, within the member's limit) → total → method → amount paid now, cash handed
+ * price or discount (what the patient pays, an amount off or a percentage; within the member's limit, none on the
+ * doctor's own work) → total → method → amount paid now, cash handed
  * over and change → what the patient will still owe, with "forgive the rest" when the member's discount limit covers
  * it (owner and accountant always). The server re-checks every limit.
  */
@@ -42,7 +43,7 @@ export function CollectDialog({
   const [includePrevious, setIncludePrevious] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountValue, setDiscountValue] = useState("");
-  const [unit, setUnit] = useState<"jd" | "pct">("jd");
+  const [unit, setUnit] = useState<"price" | "jd" | "pct">("price");
   const [forgive, setForgive] = useState(false);
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState<(typeof METHODS)[number]>("cash");
@@ -56,7 +57,7 @@ export function CollectDialog({
     setIncludePrevious(false);
     setDiscountOpen(false);
     setDiscountValue("");
-    setUnit("jd");
+    setUnit("price");
     setForgive(false);
     setReason("");
     setMethod("cash");
@@ -98,10 +99,14 @@ export function CollectDialog({
   const owed = data?.totalOutstandingFils ?? 0;
   const basis = data ? (includePrevious ? owed : data.visitShareFils) : 0;
   const maxPct = data?.maxDiscountPct ?? 0;
-  const maxDiscount = discountFor(basis, maxPct);
+  // The doctor's own work has no percentage limit.
+  const free = data ? data.freeDiscountFils[includePrevious ? "all" : "visit"] : 0;
+  const maxDiscount = Math.max(discountFor(basis, maxPct), free);
 
   // The discount typed in the discount row, in fils.
   const typed = discountValue.trim();
+  // «The patient pays 70»: the rest is the discount. A price above the amount due is refused.
+  const priceToDiscount = (price: number | null) => (price === null || price > basis ? null : basis - price);
   const pctNum = /^\d{1,3}$/.test(toAsciiDigits(typed)) ? Number(toAsciiDigits(typed)) : null;
   const typedDiscount =
     !discountOpen || typed === ""
@@ -110,7 +115,9 @@ export function CollectDialog({
         ? pctNum !== null && pctNum <= 100
           ? discountFor(basis, pctNum)
           : null
-        : parseMoneyToFils(typed);
+        : unit === "jd"
+          ? parseMoneyToFils(typed)
+          : priceToDiscount(parseMoneyToFils(typed));
   const typedProblem =
     typedDiscount === null
       ? "invalid_discount"
@@ -126,7 +133,9 @@ export function CollectDialog({
 
   // "Forgive the rest": the unpaid part of what is being collected becomes the discount.
   const shortBy = amountFils !== null ? basis - amountFils : 0;
-  const canForgive = maxPct > 0 && amountFils !== null && shortBy > 0 && shortBy <= maxDiscount;
+  // Only when paying less than the price already set: otherwise there is no rest to forgive.
+  const canForgive =
+    maxPct > 0 && amountFils !== null && amountFils < dueBeforeForgive && shortBy <= maxDiscount;
   const forgiving = forgive && canForgive;
   const discount = forgiving ? shortBy : manualDiscount;
   const due = basis - discount;
@@ -135,7 +144,9 @@ export function CollectDialog({
     amountFils === null || amountFils > owed - discount || (amountFils === 0 && discount === 0)
       ? "invalid_amount"
       : null;
-  const needsReason = discount > 0 && reason.trim() === "";
+  // With no limit (owner, accountant, or the doctor's own work) the note is optional, as in «set the price».
+  const noteOptional = maxPct >= 100 || (discount > 0 && discount <= free);
+  const needsReason = discount > 0 && !noteOptional && reason.trim() === "";
   const valid = data?.current && !discountProblem && !amountProblem && !needsReason;
   const leftAfter = amountFils !== null ? Math.max(0, owed - discount - amountFils) : owed;
   const receivedFils = method === "cash" ? parseMoneyToFils(received) : null;
@@ -148,7 +159,7 @@ export function CollectDialog({
         patientId,
         includePrevious,
         discountFils: discount,
-        discountReason: discount > 0 ? reason : null,
+        discountReason: discount > 0 ? reason.trim() || t("agreedPrice") : null,
         method,
         amount: filsToInput(amountFils),
       });
@@ -296,8 +307,8 @@ export function CollectDialog({
                     <div className="flex items-end gap-2">
                       <label className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="text-[13px] text-muted">
-                          {t("discount")}
-                          {maxPct < 100 && (
+                          {t(unit === "price" ? "pricePays" : "discount")}
+                          {maxDiscount < basis && (
                             <> · {t("discountLimit", { max: maxPct, amount: m(maxDiscount) })}</>
                           )}
                         </span>
@@ -314,14 +325,15 @@ export function CollectDialog({
                           className={`${field} num`}
                         />
                       </label>
-                      <div role="group" aria-label={t("discountUnit")} className={`${segment} grid-cols-2`}>
-                        {(["jd", "pct"] as const).map((u) => (
+                      <div role="group" aria-label={t("discountUnit")} className={`${segment} grid-cols-3`}>
+                        {(["price", "jd", "pct"] as const).map((u) => (
                           <button
                             key={u}
                             type="button"
                             aria-pressed={unit === u}
                             onClick={() => {
                               setUnit(u);
+                              setDiscountValue("");
                               setAmount(null);
                             }}
                             className={`${segBtn(unit === u)} min-w-12`}
@@ -342,6 +354,15 @@ export function CollectDialog({
                         {t("removeDiscount")}
                       </button>
                     </div>
+                    {!discountProblem && manualDiscount > 0 && (
+                      <p className="num text-[14px] text-good-text">
+                        {t("discountIs", {
+                          pct: formatNumber(Math.round((manualDiscount / basis) * 100), locale),
+                          amount: m(manualDiscount),
+                          due: m(dueBeforeForgive),
+                        })}
+                      </p>
+                    )}
                     {discountProblem && typed !== "" && (
                       <p role="alert" className="text-[13px] text-red-text-2">
                         {t(`errors.${discountProblem}`)}
@@ -421,7 +442,9 @@ export function CollectDialog({
 
                 {discount > 0 && (
                   <label className="flex flex-col gap-1">
-                    <span className="text-[13px] text-muted">{t("discountReason")}</span>
+                    <span className="text-[13px] text-muted">
+                      {t(noteOptional ? "priceNote" : "discountReason")}
+                    </span>
                     <input
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}

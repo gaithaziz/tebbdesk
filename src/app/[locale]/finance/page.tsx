@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { FINANCE_TABS, FinanceView, OwnIncomeView } from "@/features/finance/finance-view";
 import { financeMonth, monthKeyOf, ownIncome, recurringFor, reports } from "@/features/finance/service";
 import { BranchMoneyPanel, SharesPanel } from "@/features/finance/shares-view";
+import { listDiscounts } from "@/features/finance/discounts";
+import { DiscountsPanel } from "@/features/finance/discounts-view";
 import { listDebts } from "@/features/finance/debts";
 import { DebtsPanel } from "@/features/finance/debts-view";
 import { moneyByBranch, ownShare, shareFormOptions, sharesFor } from "@/features/finance/shares";
@@ -62,6 +64,7 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
             options: tab === "shares" ? await shareFormOptions(tx) : null,
             byBranch: tab === "reports" ? await moneyByBranch(tx, actor, month, period) : null,
             debts: tab === "debts" ? await listDebts(tx, actor, now) : null,
+            discounts: tab === "discounts" ? await listDiscounts(tx, actor, month, period) : null,
           }));
           return (
             <FinanceView
@@ -80,6 +83,15 @@ export default function FinancePage({ searchParams }: PageProps<"/[locale]/finan
               }
               debtsPanel={
                 extra.debts ? <DebtsPanel view={extra.debts} today={dateKeyOf(now)} locale={locale} /> : null
+              }
+              discountsPanel={
+                extra.discounts ? (
+                  <DiscountsPanel
+                    data={extra.discounts}
+                    canOpenPatient={can(ctx.member, "patients.manage", { mode: "read" })}
+                    locale={locale}
+                  />
+                ) : null
               }
               branchesPanel={
                 extra.byBranch ? <BranchMoneyPanel rows={extra.byBranch} locale={locale} /> : null

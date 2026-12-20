@@ -7,7 +7,7 @@ import { ClinicsView } from "@/features/admin/clinics-view";
 import { listClinics } from "@/features/admin/service";
 import { platformDb } from "@/server/db/platform";
 import { Suspense } from "react";
-import { collectedOn, patientsToPay, priceableFils } from "@/features/billing/service";
+import { collectedOn, patientBalance, patientsToPay, priceableFils } from "@/features/billing/service";
 import { getBookingOptions, firstFreeSlot, listDay, type Actor } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { setupProgress } from "@/features/settings/clinic";
@@ -117,20 +117,23 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         // A doctor sees only their own patients, so they get their own screen rather than the desk's.
         const ownOnly = grantOf(ctx.member, "appointments.view_book")?.level === "own";
         const tab = sp.tab === "reminders" ? ("reminders" as const) : ("coming" as const);
-        // The doctor's finished visits that nobody has paid yet: where they set the price.
-        const toPrice =
+        // The doctor's finished visits that nobody has paid yet: where they set the price, and collect it too when the
+        // clinic lets the doctor role take payments (a clinic with no reception).
+        const canCollect = can(ctx.member, "payments.collect", { mode: "write" });
+        const finishedUnpaid =
           ownOnly && !ctx.member.readOnly
             ? await withTenant(ctx.clinic.id, async (tx) => {
-                const rows: { patientId: string; name: string; fils: number }[] = [];
+                const rows: { patientId: string; name: string; fils: number; canPrice: boolean }[] = [];
                 const done = data.appointments.filter(
                   (a) => a.status === "completed" && billing.unpaid.has(a.patient.id),
                 );
                 for (const { patient } of done) {
                   if (rows.some((r) => r.patientId === patient.id)) continue;
                   const price = { ...actor, discountLimitPct: ctx.member.discountLimitPct };
-                  const fils = await priceableFils(tx, price, patient.id);
+                  const priceable = await priceableFils(tx, price, patient.id);
+                  const fils = canCollect ? await patientBalance(tx, patient.id) : priceable;
                   const name = locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr;
-                  if (fils > 0) rows.push({ patientId: patient.id, name, fils });
+                  if (fils > 0) rows.push({ patientId: patient.id, name, fils, canPrice: priceable > 0 });
                 }
                 return rows;
               })
@@ -157,7 +160,8 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 now={now}
                 appointments={data.appointments}
                 canFlow={canFlow[ctx.member.id] ?? false}
-                toPrice={toPrice}
+                finishedUnpaid={finishedUnpaid}
+                canCollect={canCollect}
                 approvals={approvalsCard}
                 reminders={remindersCard}
                 reminderCount={reminderCount}
