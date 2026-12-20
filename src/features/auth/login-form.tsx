@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Link, getPathname } from "@/i18n/navigation";
@@ -138,17 +139,19 @@ export function LoginForm({
         <span className="text-[14px] font-medium text-ink-2">{t("email")}</span>
         <input name="email" type="email" autoComplete="username" required dir="ltr" className={inputClass} />
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] font-medium text-ink-2">{t("password")}</span>
-        <input
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="login-1" className="text-[14px] font-medium text-ink-2">
+          {t("password")}
+        </label>
+        <PasswordInput
+          id="login-1"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           dir="ltr"
           className={inputClass}
         />
-      </label>
+      </div>
       {errorBox}
       <button type="submit" disabled={pending} className={`${buttonClass} mt-2`}>
         {pending ? t("signingIn") : t("submit")}

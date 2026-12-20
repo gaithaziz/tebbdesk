@@ -146,3 +146,12 @@ describe.skipIf(!appUrl || !ownerUrl)("services and hours (real Postgres)", () =
     expect(await as(clinicB, (tx) => tx.select().from(services))).toEqual([]);
   });
 });
+
+describe("service price", () => {
+  it("takes an empty box or 0 as a free service, and still refuses words", () => {
+    const price = (v: string) =>
+      serviceSchema.safeParse({ nameAr: "فحص", durationMin: 15, price: v, isBookableOnline: true });
+    expect([price(""), price("0"), price("٠")].map((r) => r.data?.price)).toEqual([0, 0, 0]);
+    expect(price("مجاني").success).toBe(false);
+  });
+});

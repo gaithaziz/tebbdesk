@@ -1,6 +1,7 @@
 import { fixtureDb } from "./fixture-db";
 import postgres from "postgres";
 import { expect, test, type Page } from "@playwright/test";
+import { bundleFlow } from "./bundle-flow";
 import { financeChartsAndPlans } from "./finance-plans";
 import { localeOf, msg, PASSWORD, totp, url, type Locale } from "./helpers";
 
@@ -88,6 +89,7 @@ async function deleteFromReceipt(page: Page, locale: Locale, optionKey: "reopen"
 test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone with it", async ({
   page,
 }, info) => {
+  test.slow();
   const locale = localeOf(info);
   await signInAsOwner(page, locale);
   await expect(
@@ -137,6 +139,7 @@ test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone w
 
   // 3. Same owner session: finance charts and mixed plans (see finance-plans.ts).
   await financeChartsAndPlans(page, locale);
+  await bundleFlow(page, locale);
   for (const width of [390, 1366]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(url(locale, "/settings"));

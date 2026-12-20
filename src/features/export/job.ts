@@ -44,6 +44,7 @@ export const EXPORT_TABLES = [
   "debts",
   "debt_payments",
   "services",
+  "bundles",
   "rooms",
   "calendar_blocks",
   "branches",

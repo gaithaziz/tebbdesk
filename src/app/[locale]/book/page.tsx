@@ -81,14 +81,22 @@ async function Booking({ searchParams }: { searchParams: Promise<{ branch?: stri
           {formatPhone(clinic.phone)}
         </a>
       )}
-      {options.services.length > 0 && <p className="mb-5 text-[15px] text-muted">{t("intro")}</p>}
-      {options.services.length === 0 ? (
+      {options.services.length + options.bundles.length > 0 && (
+        <p className="mb-5 text-[15px] text-muted">{t("intro")}</p>
+      )}
+      {options.services.length + options.bundles.length === 0 ? (
         <p className="text-muted">{t("noServices")}</p>
       ) : (
         <BookingFlow
           branchName={clinic.branches.find((b) => b.id === clinic.branchId)?.name}
           approval={clinic.settings.requireApproval}
-          services={options.services}
+          services={[
+            ...options.services,
+            ...options.bundles.map(({ serviceId, sessions, ...b }) => ({
+              ...b,
+              bundle: { serviceId, sessions },
+            })),
+          ]}
           doctors={options.practitioners}
           turnstileSiteKey={turnstileMode() === "required" ? (getEnv().TURNSTILE_SITE_KEY ?? null) : null}
           branchId={clinic.branches.length > 1 ? clinic.branchId : null}

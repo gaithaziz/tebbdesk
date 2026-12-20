@@ -15,6 +15,8 @@ export type FlowService = {
   durationMin: number;
   /** Null when the clinic hides prices from patients. */
   priceFils: number | null;
+  /** Set on a ready bundle: the visit booked is for `serviceId`, and `id` is the bundle's. */
+  bundle?: { serviceId: string; sessions: number };
 };
 export type FlowDoctor = { id: string; name: string };
 
@@ -58,6 +60,8 @@ export function BookingFlow({
   const chosen = serviceIds.flatMap((id) => services.find((s) => s.id === id) ?? []);
   const service = chosen[0] ?? null;
   const extraServiceIds = serviceIds.slice(1);
+  const bundleId = service?.bundle ? service.id : null;
+  const realServiceId = service?.bundle?.serviceId ?? service?.id;
   const price = chosen.every((s) => s.priceFils !== null)
     ? chosen.reduce((sum, s) => sum + (s.priceFils ?? 0), 0)
     : null;
@@ -76,8 +80,9 @@ export function BookingFlow({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          serviceId: service.id,
+          serviceId: realServiceId,
           extraServiceIds,
+          bundleId,
           practitionerId: doctorId,
           startsAt: start,
           name,
@@ -142,8 +147,12 @@ export function BookingFlow({
                     onClick={() => {
                       // The first pick closes the list; changing it afterwards keeps it open until «done».
                       if (!editingService && on) return;
-                      if (!on && serviceIds.length >= 6) return;
-                      setServiceIds(on ? serviceIds.filter((id) => id !== s.id) : [...serviceIds, s.id]);
+                      // A bundle is booked on its own.
+                      const alone = Boolean(s.bundle || bundleId);
+                      if (!on && !alone && serviceIds.length >= 6) return;
+                      setServiceIds(
+                        on ? serviceIds.filter((id) => id !== s.id) : alone ? [s.id] : [...serviceIds, s.id],
+                      );
                       setStart(null);
                     }}
                     className={`flex min-h-12 w-full items-center gap-3 border-s-4 px-3 py-2 text-start ${on ? "border-brand bg-surface-2" : "border-transparent hover:bg-surface-3"}`}
@@ -151,6 +160,11 @@ export function BookingFlow({
                     <span className="min-w-0 flex-1 text-[16px] font-medium">
                       {editingService && on && <span aria-hidden>✓ </span>}
                       {label(s)}
+                      {s.bundle && (
+                        <span className="num block text-[13px] font-normal text-muted">
+                          {t("bundleSessions", { n: formatNumber(s.bundle.sessions, locale) })}
+                        </span>
+                      )}
                     </span>
                     <span className="num shrink-0 text-[14px] text-muted">
                       {t("minutes", { n: formatNumber(s.durationMin, locale) })}
@@ -203,7 +217,8 @@ export function BookingFlow({
           )}
           <SlotPicker
             key={`${serviceIds.join()}:${doctorId}`}
-            serviceId={service.id}
+            serviceId={realServiceId!}
+            bundleId={bundleId}
             extraServiceIds={extraServiceIds}
             practitionerId={doctorId}
             branchId={branchId}

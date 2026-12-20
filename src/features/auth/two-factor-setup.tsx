@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import QRCode from "qrcode";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent } from "react";
@@ -94,18 +95,20 @@ export function TwoFactorSetup() {
   if (step === "password") {
     return (
       <form onSubmit={onPassword} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[14px] text-muted">{t("confirmPassword")}</span>
-          <input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="two-factor-1" className="text-[14px] text-muted">
+            {t("confirmPassword")}
+          </label>
+          <PasswordInput
+            id="two-factor-1"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             autoFocus
             dir="ltr"
             className={inputClass}
           />
-        </label>
+        </div>
         {errorBox}
         <button type="submit" disabled={pending} className={primary}>
           {t("start")}

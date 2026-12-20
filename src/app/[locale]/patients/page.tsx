@@ -15,6 +15,7 @@ import { DentalSummary } from "@/features/dental/summary";
 import { listChartEntries } from "@/features/dental/service";
 import { nextPlannedItem } from "@/features/plans/service";
 import { getPack } from "@/features/packs";
+import { pendingBundles } from "@/features/bundles/service";
 import { OldBalance } from "@/features/billing/old-balance";
 import { PackagesSection } from "@/features/packages/packages-section";
 import { listPackages } from "@/features/packages/service";
@@ -155,6 +156,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
               }
             : null,
         packages: p ? await listPackages(tx, p) : [],
+        pendingBundles: p ? await pendingBundles(tx, p) : [],
         sellable: p
           ? await tx
               .select({ id: services.id, name: services.nameAr, priceFils: services.priceFils })
@@ -170,7 +172,8 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   }
   const { list, open, balance, pending, openInvoices, account, appointments: patientAppointments } = data;
   // Every specialty can sell courses; dental has its own treatment plan instead (docs/DOMAIN.md › Plans).
-  const showPackages = data.packages.length > 0 || ctx.clinic.specialtyPack !== "dental";
+  const showPackages =
+    data.packages.length > 0 || data.pendingBundles.length > 0 || ctx.clinic.specialtyPack !== "dental";
   const closeParams = new URLSearchParams();
   if (q) closeParams.set("q", q);
   if (page > 1) closeParams.set("page", String(page));
@@ -225,6 +228,8 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
                     packages={data.packages}
                     services={data.sellable}
                     canSell={can(ctx.member, "payments.collect", { mode: "write" })}
+                    canEnd={can(ctx.member, "payments.delete", { mode: "write" })}
+                    pending={data.pendingBundles}
                     locale={locale}
                   />
                 )}

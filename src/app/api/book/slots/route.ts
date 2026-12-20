@@ -7,6 +7,7 @@ import { db, withTenant } from "@/server/db";
 const query = z.object({
   service: z.uuid(),
   extra: z.array(z.uuid()).max(5),
+  bundle: z.uuid().optional(),
   practitioner: z.uuid().optional(),
   day: z
     .string()
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
   const input = {
     serviceId: q.data.service,
     extraServiceIds: q.data.extra,
+    bundleId: q.data.bundle ?? null,
     practitionerId: q.data.practitioner ?? null,
   };
   return reply(

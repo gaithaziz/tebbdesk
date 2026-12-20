@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { BillBundle, EndPlan } from "@/features/bundles/plan-controls";
+import type { PendingBundle } from "@/features/bundles/service";
 import { SellPackage } from "./sell-package";
 import type { PackageView } from "./service";
 
@@ -10,12 +12,18 @@ export async function PackagesSection({
   packages,
   services,
   canSell,
+  canEnd,
+  pending,
   locale,
 }: {
   patientId: string;
   packages: PackageView[];
   services: { id: string; name: string; priceFils: number }[];
   canSell: boolean;
+  /** May end a plan early and hand money back. */
+  canEnd: boolean;
+  /** Bundles booked but not started yet. */
+  pending: PendingBundle[];
   locale: Locale;
 }) {
   const t = await getTranslations("Packages");
@@ -32,7 +40,7 @@ export async function PackagesSection({
     <ul className="mt-2 flex flex-col gap-4">
       {groups.map((g) => (
         <li key={g[0].planId ?? g[0].id}>
-          {g.length > 1 && (
+          {(g.length > 1 || g[0].planTitle) && (
             <p className="mb-1.5 flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">
                 {g[0].planTitle ?? t("planLines", { n: formatNumber(g.length, locale) })}
@@ -63,7 +71,8 @@ export async function PackagesSection({
                       <span className="text-[13px] text-muted">{t("perVisitBadge")}</span>
                     )}
                     {p.expired && <span className="text-[13px] text-red-text-2">{t("expired")}</span>}
-                    {!p.expired && left === 0 && (
+                    {p.cancelled && <span className="text-[13px] text-muted">{t("ended")}</span>}
+                    {!p.expired && !p.cancelled && left === 0 && (
                       <span className="text-[13px] text-muted">{t("finished")}</span>
                     )}
                   </p>
@@ -92,6 +101,7 @@ export async function PackagesSection({
               );
             })}
           </ul>
+          {canEnd && active(g) && <EndPlan packageId={g[0].id} />}
         </li>
       ))}
     </ul>
@@ -99,7 +109,20 @@ export async function PackagesSection({
   return (
     <section aria-label={t("title")} className="border-b border-line px-6 py-4">
       <h3 className="text-[14px] font-semibold text-muted">{t("title")}</h3>
-      {packages.length === 0 ? (
+      {pending.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-2">
+          {pending.map((b) => (
+            <li key={b.bundleId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-medium">{b.name}</span>
+              <span className="num text-[14px] text-muted">
+                {t("notStarted", { amount: formatMoney(b.priceFils, locale) })}
+              </span>
+              {canSell && <BillBundle patientId={patientId} bundleId={b.bundleId} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {packages.length === 0 && pending.length === 0 ? (
         <p className="mt-1.5 text-muted">{t("none")}</p>
       ) : (
         <>

@@ -106,6 +106,7 @@ export async function PatientAccountView({ account, locale }: { account: Patient
                     <span className="rounded-chip bg-surface-2 px-2 py-0.5 text-[12px] text-muted">
                       {tb(`methods.${c.method === "bank" ? "card" : c.method}`)}
                     </span>
+                    {c.amountFils < 0 && <span className="font-medium text-red-text-2">{t("refund")}</span>}
                     <span className="num ms-auto flex items-baseline gap-2 text-[16px] font-semibold">
                       {m(c.amountFils)}
                       <Chevron />
@@ -115,13 +116,15 @@ export async function PatientAccountView({ account, locale }: { account: Patient
                     <p>{t("for", { items: c.forItems.join("، ") })}</p>
                     <div className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted">
                       <span>{t("by", { name: c.receivedByName })}</span>
-                      <Link
-                        href={`/receipts/${c.receiptId}`}
-                        className="font-medium text-brand hover:underline"
-                      >
-                        {t("receipt")}
-                      </Link>
-                      {account.canDelete && (
+                      {c.amountFils > 0 && (
+                        <Link
+                          href={`/receipts/${c.receiptId}`}
+                          className="font-medium text-brand hover:underline"
+                        >
+                          {t("receipt")}
+                        </Link>
+                      )}
+                      {account.canDelete && c.amountFils > 0 && (
                         <DeleteReceiptButton
                           paymentId={c.receiptId}
                           canDeleteWithBill={c.canDeleteWithBill}

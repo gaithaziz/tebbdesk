@@ -1,3 +1,4 @@
+import { sessionShare } from "@/features/packages/service";
 import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { hasFeature } from "@/features/subscription/catalog";
 import { dateKeyOf } from "@/lib/tz";
@@ -14,6 +15,8 @@ import {
   practitionerShares,
   services,
   users,
+  packages,
+  packageUses,
 } from "@/server/db/schema";
 import { grantOf } from "@/server/permissions/can";
 import { ForbiddenError } from "@/server/permissions/errors";
@@ -43,6 +46,43 @@ type Line = {
   collectedFils: number;
 };
 
+/**
+ * Sessions of a plan paid as one sum (a bundle, or a package billed up front) have no line of their own, so each
+ * counts here for the practitioner who did it: its share of the plan's price, collected as far as that bill is paid.
+ */
+async function packageSessions(tx: Tx, from: Date, to: Date, only?: string) {
+  const rows = await tx
+    .select({
+      startsAt: appointments.startsAt,
+      practitionerId: appointments.practitionerId,
+      serviceId: packages.serviceId,
+      branchId: appointments.branchId,
+      price: packages.priceFils,
+      total: packages.sessionsTotal,
+      paid: invoices.paidFils,
+      subtotal: invoices.subtotalFils,
+      nth: sql<number>`(select count(*) from package_uses u where u.package_id = ${packages.id} and u.undone_at is null and (u.created_at, u.id) < (${packageUses.createdAt}, ${packageUses.id}))`,
+    })
+    .from(packageUses)
+    .innerJoin(packages, eq(packages.id, packageUses.packageId))
+    .innerJoin(invoices, eq(invoices.id, packages.invoiceId))
+    .innerJoin(appointments, eq(appointments.id, packageUses.appointmentId))
+    .where(
+      and(
+        isNull(packageUses.undoneAt),
+        eq(packages.billMode, "upfront"),
+        isNull(invoices.deletedAt),
+        sql`${invoices.status} <> 'void'`,
+        sql`${appointments.startsAt} >= ${from.toISOString()}::timestamptz and ${appointments.startsAt} < ${to.toISOString()}::timestamptz`,
+        only ? eq(appointments.practitionerId, only) : undefined,
+      ),
+    );
+  return rows.map(({ price, total, nth, ...r }) => ({
+    ...r,
+    lineFils: sessionShare(price, total, Number(nth)),
+  }));
+}
+
 /** Every invoice line of a visit in the month, with its collected value. */
 async function visitLines(tx: Tx, month: string, only?: string, period?: Period): Promise<Line[]> {
   const { from, to } = bounds(month, period);
@@ -68,7 +108,7 @@ async function visitLines(tx: Tx, month: string, only?: string, period?: Period)
         only ? eq(appointments.practitionerId, only) : undefined,
       ),
     );
-  return rows.map((r) => {
+  return [...rows, ...(await packageSessions(tx, from, to, only))].map((r) => {
     const lineFils = Number(r.lineFils);
     const subtotal = Number(r.subtotal);
     const collectedFils = subtotal > 0 ? Math.round((lineFils * Number(r.paid)) / subtotal) : 0;

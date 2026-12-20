@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link } from "@/i18n/navigation";
@@ -43,31 +44,38 @@ export function SetPasswordForm({ token, kind }: { token: string; kind: "invite"
       }}
     >
       <p className="text-muted">{t(kind === "invite" ? "inviteBody" : "resetBody")}</p>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] text-muted">{t("password")}</span>
-        <input
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="set-password-1" className="text-[14px] text-muted">
+          {t("password")}
+        </label>
+        <PasswordInput
+          id="set-password-1"
+          aria-describedby="set-password-1-hint"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={10}
           dir="ltr"
           className={inputClass}
         />
-        <span className="text-[13px] text-muted">{t("hint")}</span>
-      </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] text-muted">{t("confirm")}</span>
-        <input
+        <span id="set-password-1-hint" className="text-[13px] text-muted">
+          {t("hint")}
+        </span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="set-password-2" className="text-[14px] text-muted">
+          {t("confirm")}
+        </label>
+        <PasswordInput
+          id="set-password-2"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           required
           minLength={10}
           dir="ltr"
           className={inputClass}
         />
-      </label>
+      </div>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}

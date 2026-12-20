@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { changeOneTimePasswordAction } from "@/features/auth/password-actions";
@@ -38,10 +39,12 @@ export function ChangePasswordSettings() {
         });
       }}
     >
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] font-medium text-ink-2">{t("current")}</span>
-        <input
-          type="password"
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="password-settings-1" className="text-[14px] font-medium text-ink-2">
+          {t("current")}
+        </label>
+        <PasswordInput
+          id="password-settings-1"
           required
           dir="ltr"
           autoComplete="current-password"
@@ -49,14 +52,13 @@ export function ChangePasswordSettings() {
           onChange={(e) => setCurrent(e.target.value)}
           className={field}
         />
-      </label>
+      </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="new-password" className="text-[14px] font-medium text-ink-2">
           {t("next")}
         </label>
-        <input
+        <PasswordInput
           id="new-password"
-          type="password"
           required
           dir="ltr"
           minLength={10}
@@ -70,10 +72,12 @@ export function ChangePasswordSettings() {
           {t("hint")}
         </span>
       </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[14px] font-medium text-ink-2">{t("confirm")}</span>
-        <input
-          type="password"
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="password-settings-2" className="text-[14px] font-medium text-ink-2">
+          {t("confirm")}
+        </label>
+        <PasswordInput
+          id="password-settings-2"
           required
           dir="ltr"
           minLength={10}
@@ -82,7 +86,7 @@ export function ChangePasswordSettings() {
           onChange={(e) => setAgain(e.target.value)}
           className={field}
         />
-      </label>
+      </div>
       {error && (
         <p role="alert" className="rounded-control bg-red-bg px-3 py-2 text-[14px] text-red-text">
           {error}

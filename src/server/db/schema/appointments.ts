@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { deletedAt, id, platformRead, tenantIsolation, timestamps } from "./_helpers";
 import { branches, clinics, members, patients } from "./clinics";
-import { services } from "./services";
+import { bundles, services } from "./services";
 
 /** docs/DOMAIN.md › State machines › Appointment */
 export type AppointmentStatus =
@@ -41,6 +41,8 @@ export const appointments = pgTable(
       .notNull()
       .references(() => services.id),
     /** More services booked for the same visit (same doctor, one block). Each is billed when the session ends. */
+    /** Booked as a ready bundle: it starts (and is billed) at collection or when this visit ends. */
+    bundleId: uuid("bundle_id").references(() => bundles.id),
     extraServiceIds: uuid("extra_service_ids")
       .array()
       .notNull()

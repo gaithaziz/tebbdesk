@@ -364,7 +364,8 @@
         "not_found": "We couldn't find this service.",
         "unknown": "Couldn't save. Try again.",
         "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed."
-      }
+      },
+      "priceFree": "Leave empty if the service is free."
     },
     "hours": {
       "title": "Working hours",
@@ -628,6 +629,29 @@
       "reorder": "Reorder",
       "rename": "Rename",
       "done": "Done"
+    },
+    "bundles": {
+      "title": "Bundles",
+      "add": "New bundle",
+      "edit": "Edit",
+      "editTitle": "Edit bundle",
+      "nameAr": "Bundle name in Arabic",
+      "nameEn": "Name in English (optional)",
+      "lines": "What the bundle includes",
+      "service": "Service",
+      "sessions": "Sessions",
+      "addLine": "+ Add another service",
+      "removeLine": "Remove line {n}",
+      "price": "Bundle price (JD)",
+      "validDays": "Valid for (days)",
+      "bookableOnline": "Can be booked online",
+      "save": "Save",
+      "cancel": "Cancel",
+      "stop": "Stop bundle",
+      "start": "Turn bundle on",
+      "empty": "No bundles yet. For example, 10 sessions for one price.",
+      "invalid": "Couldn't save. Check the name, price and sessions, and don't repeat a service.",
+      "lineStopped": "Has a stopped service, can't be booked"
     }
   },
   "Appointments": {
@@ -755,7 +779,8 @@
       },
       "addOrChange": "Add or change services",
       "doneServices": "Done",
-      "totalMinutes": "{n} minutes in total"
+      "totalMinutes": "{n} minutes in total",
+      "bundleSessions": "Bundle of {n} sessions"
     },
     "errors": {
       "overlap": "This time is taken for the doctor.",
@@ -997,7 +1022,8 @@
     "short": "Shortage",
     "excess": "Excess",
     "matches": "Cash matches",
-    "management": "Manage cash box"
+    "management": "Manage cash box",
+    "refund": "Refund"
   },
   "Clinical": {
     "sectionsMenu": "Sections",
@@ -1617,7 +1643,9 @@
     "planLines": "{n} services",
     "past": "Past packages",
     "dueToday": "Due today",
-    "totalLabel": "Package total"
+    "totalLabel": "Package total",
+    "ended": "Ended",
+    "notStarted": "Booked, not started · {amount}"
   },
   "Plans": {
     "names": {
@@ -2320,7 +2348,8 @@
     "requestHint": "This is a request. The clinic must approve the appointment.",
     "changeService": "Add or change services",
     "doneServices": "Done",
-    "total": "Total · {n} min"
+    "total": "Total · {n} min",
+    "bundleSessions": "{n} sessions · you book the first one"
   },
   "Booking": {
     "approvals": {
@@ -2707,7 +2736,8 @@
     "by": "Taken by {name}",
     "receipt": "Receipt",
     "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}.",
-    "lifetime": "Lifetime totals"
+    "lifetime": "Lifetime totals",
+    "refund": "Refund"
   },
   "PatientDetails": {
     "title": "Patient details",
@@ -2735,5 +2765,37 @@
       "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
       "unknown": "Couldn't save. Try again."
     }
+  },
+  "PasswordInput": {
+    "show": "Show",
+    "hide": "Hide"
+  },
+  "Bundles": {
+    "bill": "Add to the bill",
+    "end": "End bundle",
+    "summary": "{used} of {total} sessions used · price {price}",
+    "refund": "Amount refunded (JD)",
+    "refundMax": "At most {amount}. Leave empty if nothing is handed back.",
+    "method": "Refund method",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "cliq": "CliQ"
+    },
+    "waive": "Take off what the patient still owes (JD)",
+    "owed": "Unpaid part of the bundle: {amount}",
+    "confirm": "End bundle",
+    "cancel": "Back",
+    "errors": {
+      "invalid_amount": "That amount is too high or not valid.",
+      "cash_box_closed": "Today's cash box is closed, so money can't be handed back.",
+      "no_branch": "There is no branch.",
+      "not_found": "This bundle has no sessions left.",
+      "forbidden": "You don't have permission to do this.",
+      "read_only": "The clinic is read-only.",
+      "signed_out": "Your session ended. Sign in again.",
+      "unknown": "Couldn't save. Try again."
+    },
+    "endLine": "Bundle ended"
   }
 }

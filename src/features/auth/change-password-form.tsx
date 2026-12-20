@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -27,10 +28,12 @@ export function ChangePasswordForm() {
         });
       }}
     >
-      <label className="flex flex-col gap-1">
-        <span className="text-[14px] font-medium">{t("current")}</span>
-        <input
-          type="password"
+      <div className="flex flex-col gap-1">
+        <label htmlFor="change-password-1" className="text-[14px] font-medium">
+          {t("current")}
+        </label>
+        <PasswordInput
+          id="change-password-1"
           required
           dir="ltr"
           autoComplete="current-password"
@@ -38,11 +41,14 @@ export function ChangePasswordForm() {
           onChange={(e) => setCurrent(e.target.value)}
           className={field}
         />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="text-[14px] font-medium">{t("next")}</span>
-        <input
-          type="password"
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="change-password-2" className="text-[14px] font-medium">
+          {t("next")}
+        </label>
+        <PasswordInput
+          id="change-password-2"
+          aria-describedby="change-password-2-hint"
           required
           dir="ltr"
           minLength={10}
@@ -51,8 +57,10 @@ export function ChangePasswordForm() {
           onChange={(e) => setNext(e.target.value)}
           className={field}
         />
-        <span className="text-[13px] text-muted">{t("hint")}</span>
-      </label>
+        <span id="change-password-2-hint" className="text-[13px] text-muted">
+          {t("hint")}
+        </span>
+      </div>
       {error && (
         <p role="alert" className="text-[14px] text-red-text-2">
           {error}

@@ -18,7 +18,7 @@ import { appointments } from "./appointments";
 import { deletedAt, id, removal, tenantIsolation, timestamps } from "./_helpers";
 import { files } from "./clinical";
 import { branches, clinics, members, patients } from "./clinics";
-import { services } from "./services";
+import { services, bundles } from "./services";
 
 /** docs/DOMAIN.md › Invoice. Money is integer fils everywhere. */
 export type InvoiceStatus = "draft" | "issued" | "partially_paid" | "paid" | "void";
@@ -141,7 +141,8 @@ export const payments = pgTable(
   (t) => [
     index("payments_clinic_box_idx").on(t.clinicId, t.cashBoxId),
     index("payments_clinic_invoice_idx").on(t.clinicId, t.invoiceId),
-    check("payments_positive", sql`${t.amountFils} > 0`),
+    /* Negative: money handed back when a bundle is ended early. */
+    check("payments_nonzero", sql`${t.amountFils} <> 0`),
     tenantIsolation(),
   ],
 );
@@ -172,6 +173,8 @@ export const packages = pgTable(
     /** Lines of one mixed plan share a plan id (reception sells several services at once); null for a single package. */
     planId: uuid("plan_id"),
     planTitle: text("plan_title"),
+    /** Set when the plan came from a ready bundle. */
+    bundleId: uuid("bundle_id").references(() => bundles.id),
     /** `upfront`: the price went on the invoice at sale. `per_visit`: each visit bills its share when it ends. */
     billMode: text("bill_mode").$type<"upfront" | "per_visit">().notNull().default("upfront"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
