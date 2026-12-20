@@ -115,8 +115,18 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                   <ul className="divide-y divide-line-soft rounded-card border border-line">
                     {data.bundles.map((b) => (
                       <li key={b.id} className="flex items-center gap-3 px-4 py-2.5">
-                        <span className="min-w-0 flex-1 truncate">
-                          {locale === "en" && b.nameEn ? b.nameEn : b.nameAr}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">
+                            {locale === "en" && b.nameEn ? b.nameEn : b.nameAr}
+                          </span>
+                          <span className="block text-[13px] text-muted">
+                            {b.lines
+                              .map(
+                                (l) =>
+                                  `${locale === "en" && l.nameEn ? l.nameEn : l.nameAr} × ${formatNumber(l.sessions, locale)}`,
+                              )
+                              .join(" · ")}
+                          </span>
                         </span>
                         <span className="num text-[14px] text-muted">{formatMoney(b.priceFils, locale)}</span>
                       </li>
