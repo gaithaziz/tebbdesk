@@ -5,13 +5,7 @@ import type { Plan } from "@/server/db/schema";
  * limits, PLAN.md §10). Seats, branches and storage are enforced on the server from here; Pro-only features are checked
  * with `hasFeature` in every action and page that uses them. Prices are in fils and include the 16% tax.
  */
-export const FEATURES = [
-  "custom_roles",
-  "doctor_shares",
-  "multi_branch",
-  "cross_branch_reports",
-  "custom_whatsapp_text",
-] as const;
+export const FEATURES = ["custom_roles", "doctor_shares", "multi_branch", "cross_branch_reports"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /**
@@ -23,7 +17,6 @@ export const FEATURE_LIVE: Record<Feature, boolean> = {
   doctor_shares: true,
   multi_branch: true,
   cross_branch_reports: true,
-  custom_whatsapp_text: true,
 };
 
 export type PlanSpec = {

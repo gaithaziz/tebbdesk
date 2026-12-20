@@ -32,6 +32,8 @@ export async function DoctorToday({
   approvals,
   reminders,
   reminderCount,
+  followUps,
+  followUpCount,
   tab,
   locale,
 }: {
@@ -44,7 +46,9 @@ export async function DoctorToday({
   approvals?: ReactNode;
   reminders?: ReactNode;
   reminderCount: number;
-  tab: "coming" | "reminders";
+  followUps: ReactNode;
+  followUpCount: number;
+  tab: "coming" | "reminders" | "followups";
   locale: Locale;
 }) {
   const t = await getTranslations("Today");
@@ -211,22 +215,24 @@ export async function DoctorToday({
         </div>
 
         <div className="min-w-0 lg:col-span-5">
-          <nav aria-label={t("lists")} className="mb-4 flex gap-1 border-b border-line">
-            {(["coming", "reminders"] as const).map((k) => (
+          <nav aria-label={t("lists")} className="mb-4 flex flex-wrap gap-1 border-b border-line">
+            {(["coming", "reminders", "followups"] as const).map((k) => (
               <Link
                 key={k}
                 href={{ pathname: "/", query: { tab: k } }}
                 aria-current={tab === k ? "page" : undefined}
-                className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`-mb-px border-b-2 px-3 py-2.5 text-[15px] sm:px-4 ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
-                {k === "coming" ? t("doctor.day") : tr("title")}
+                {k === "coming" ? t("doctor.day") : k === "reminders" ? tr("title") : t("followups")}
                 <span className="num ms-2 text-[13px] text-muted">
-                  {n(k === "coming" ? counts.total : reminderCount)}
+                  {n(k === "coming" ? counts.total : k === "reminders" ? reminderCount : followUpCount)}
                 </span>
               </Link>
             ))}
           </nav>
-          {tab === "reminders" ? (
+          {tab === "followups" ? (
+            followUps
+          ) : tab === "reminders" ? (
             reminders
           ) : (
             <Card label={t("doctor.day")}>

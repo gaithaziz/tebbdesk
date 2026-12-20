@@ -328,7 +328,8 @@ Must-haves regardless of host: automated **daily backups + point-in-time restore
 | Non-clinical staff | unlimited | unlimited | unlimited |
 | File storage | 25 GB | 100 GB | custom |
 | All clinical features, specialty packs, online booking, WhatsApp reminders, finance, reports | ✅ | ✅ | ✅ |
-| Custom roles, doctor commissions, cross-branch reports, custom WhatsApp templates | — | ✅ | ✅ |
+| Custom roles, doctor commissions, cross-branch reports | — | ✅ | ✅ |
+| Own WhatsApp message texts (every plan since 2026-12-20) | ✅ | ✅ | ✅ |
 
 Rules:
 - **Basic is never stripped down clinically.** Plans differ by size (branches, practitioners, storage) and by multi-branch/admin features. A solo dentist gets the full product.
@@ -548,3 +549,4 @@ Your pick. Checked 2026-11-28:
 | 2026-12-20 | The accountant collects from the patient balances list (`/finance/debts`), not by getting patient access. | The role already had `payments.collect` and `payments.discount` but no screen showed them the button. Giving it patient access would have shown more patient data and forced two-step login on edited roles. |
 | 2026-12-20 | «رصيد سابق»: a debt with no visit or sessions is added straight to the patient's bill, by anyone with `payments.collect`. | Clinics move in with debts written on paper; the package-sale workaround left a fake 0-of-1 session on the file. |
 | 2026-12-20 | Bundles are their own table, shown under Services and booked like one; billed at collection or first visit, never at booking. «إنهاء الباقة» refunds as a negative payment. | A separate table keeps a bundle out of every single-service list. A charge at online booking would leave debts for no-shows. A negative payment reaches every total without new report code. |
+| 2026-12-20 | Message texts are editable on every plan (was Pro) under a new permission; a follow-up after the visit is sent by hand from Today; bundles are an optional clinic-setup step. | Owner asked for it for all clinics. Manual WhatsApp costs nothing, so there is no cost per clinic. |

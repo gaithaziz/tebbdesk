@@ -3,24 +3,28 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { saveReminderTextAction } from "./actions";
+import { saveMessageTextAction } from "./actions";
 import {
   REMINDER_MAX,
-  REMINDER_PLACEHOLDERS,
-  renderReminder,
-  validateReminderText,
-  type ReminderVars,
+  MESSAGE_FIELDS,
+  renderMessage,
+  validateMessageText,
+  type MessageField,
 } from "./custom-text";
 
-/** Edit the clinic's reminder text: placeholder chips insert at the cursor, a live preview uses sample data. */
+/** Edit one of the clinic's message texts: placeholder chips insert at the cursor, a live preview uses sample data. */
 export function ReminderTextForm({
+  field,
+  label,
   initial,
   defaultText,
   sample,
 }: {
+  field: MessageField;
+  label: string;
   initial: string;
   defaultText: string;
-  sample: ReminderVars;
+  sample: Record<string, string>;
 }) {
   const t = useTranslations("ReminderText");
   const router = useRouter();
@@ -28,7 +32,7 @@ export function ReminderTextForm({
   const [text, setText] = useState(initial || defaultText);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const check = validateReminderText(text);
+  const check = validateMessageText(field, text);
 
   function insert(name: string) {
     const el = ref.current;
@@ -47,7 +51,7 @@ export function ReminderTextForm({
   function save(value: string) {
     setMessage(null);
     start(async () => {
-      const res = await saveReminderTextAction(value);
+      const res = await saveMessageTextAction(field, value);
       if (res.ok) {
         setMessage({ kind: "ok", text: t(value.trim() ? "saved" : "resetDone") });
         router.refresh();
@@ -70,11 +74,11 @@ export function ReminderTextForm({
           save(text);
         }}
       >
-        <label htmlFor="reminder-text" className="text-[14px] font-medium text-ink-2">
-          {t("label")}
+        <label htmlFor={field} className="text-[16px] font-semibold">
+          {label}
         </label>
         <div className="flex flex-wrap gap-2" aria-label={t("insert")}>
-          {REMINDER_PLACEHOLDERS.map((p) => (
+          {MESSAGE_FIELDS[field].placeholders.map((p) => (
             <button
               key={p}
               type="button"
@@ -86,16 +90,16 @@ export function ReminderTextForm({
           ))}
         </div>
         <textarea
-          id="reminder-text"
+          id={field}
           ref={ref}
-          rows={6}
+          rows={field === "reminderText" || field === "followupText" ? 5 : 3}
           value={text}
           maxLength={REMINDER_MAX + 50}
           onChange={(e) => setText(e.target.value)}
-          aria-describedby="reminder-help"
+          aria-describedby={`${field}-help`}
           className="w-full rounded-button border border-line-strong bg-surface px-3.5 py-3 text-[15px] leading-[1.8] outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
         />
-        <p id="reminder-help" className="flex justify-between gap-4 text-[13px] text-muted">
+        <p id={`${field}-help`} className="flex justify-between gap-4 text-[13px] text-muted">
           <span>{check.ok ? t("help") : t(`errors.${check.error}`)}</span>
           <span className="num">
             {text.trim().length}/{REMINDER_MAX}
@@ -134,7 +138,7 @@ export function ReminderTextForm({
         <p className="mb-2 text-[14px] font-medium text-ink-2">{t("preview")}</p>
         <div className="rounded-card border border-wa-line bg-wa-bg p-4">
           <p dir="rtl" lang="ar" className="whitespace-pre-wrap text-[15px] leading-[1.8] text-ink">
-            {renderReminder(text, sample)}
+            {renderMessage(text, sample)}
           </p>
         </div>
         <p className="mt-2 text-[13px] text-muted">{t("previewNote")}</p>

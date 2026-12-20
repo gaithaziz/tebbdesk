@@ -17,6 +17,8 @@ import { DoctorToday } from "@/features/today/doctor-today";
 import { TodayView } from "@/features/today/today-view";
 import { PendingApprovals } from "@/features/booking/approvals";
 import { pendingApprovals } from "@/features/booking/service";
+import { FollowUps } from "@/features/reminders/follow-up-view";
+import { listFollowUps } from "@/features/reminders/follow-up";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
 import { ensureReminders, listReminders } from "@/features/reminders/service";
 import { addDays, dateKeyOf, dayBounds } from "@/lib/tz";
@@ -95,6 +97,11 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
                 return listReminders(tx, actor, addDays(dateKey, 1));
               });
+        // Today's finished visits, for the thank-you message. Same sessions as reminders.
+        const followUpRows =
+          ctx.support || !can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })
+            ? []
+            : await withTenant(ctx.clinic.id, (tx) => listFollowUps(tx, actor, dateKey));
         // Online bookings waiting for a yes or no (only roles that can book see them).
         const approvals = can(ctx.member, "appointments.view_book", { ownedByMember: true })
           ? await withTenant(ctx.clinic.id, (tx) => pendingApprovals(tx, actor))
@@ -116,7 +123,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
         const todayLabels = await getTranslations("Today");
         // A doctor sees only their own patients, so they get their own screen rather than the desk's.
         const ownOnly = grantOf(ctx.member, "appointments.view_book")?.level === "own";
-        const tab = sp.tab === "reminders" ? ("reminders" as const) : ("coming" as const);
+        const tab = sp.tab === "reminders" || sp.tab === "followups" ? sp.tab : ("coming" as const);
         // The doctor's finished visits that nobody has paid yet: where they set the price, and collect it too when the
         // clinic lets the doctor role take payments (a clinic with no reception).
         const canCollect = can(ctx.member, "payments.collect", { mode: "write" });
@@ -145,7 +152,17 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
             rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
           />
         );
-        const remindersCard = <RemindersToSend rows={reminderRows} locale={locale} />;
+        const remindersCard = (
+          <RemindersToSend
+            rows={reminderRows}
+            canEdit={can(ctx.member, "messages.templates", { mode: "write" })}
+            locale={locale}
+          />
+        );
+        const followUpsCard = (
+          <FollowUps rows={followUpRows} canEdit={can(ctx.member, "messages.templates", { mode: "write" })} />
+        );
+        const followUpCount = followUpRows.filter((r) => !r.sent).length;
         return (
           <>
             {showSetup && (
@@ -165,6 +182,8 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 approvals={approvalsCard}
                 reminders={remindersCard}
                 reminderCount={reminderCount}
+                followUps={followUpsCard}
+                followUpCount={followUpCount}
                 tab={tab}
                 locale={locale}
               />
@@ -185,6 +204,8 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 approvals={approvalsCard}
                 tab={tab}
                 reminderCount={reminderCount}
+                followUps={followUpsCard}
+                followUpCount={followUpCount}
                 reminders={remindersCard}
                 unpaid={billing.unpaid}
                 collected={billing.collected}

@@ -38,8 +38,11 @@ type Props = {
   reminderCount?: number;
   /** Online bookings waiting for approval, shown above the day's numbers. */
   approvals?: ReactNode;
+  /** «متابعة»: thank-you messages for today's finished visits. */
+  followUps?: ReactNode;
+  followUpCount?: number;
   /** Which list the tabs show under the queue. */
-  tab?: "coming" | "reminders";
+  tab?: "coming" | "reminders" | "followups";
   /** May read patient records. */
   opensRecord?: boolean;
   locale: Locale;
@@ -64,6 +67,8 @@ export async function TodayView({
   canWalkIn,
   reminders,
   reminderCount = 0,
+  followUps,
+  followUpCount = 0,
   approvals,
   tab = "coming",
   opensRecord = false,
@@ -167,21 +172,22 @@ export async function TodayView({
 
   const lists = (
     <>
-      <nav aria-label={t("lists")} className="flex gap-1 border-b border-line">
-        {(["coming", "reminders"] as const).map((k) => (
+      <nav aria-label={t("lists")} className="flex flex-wrap gap-1 border-b border-line">
+        {(["coming", "reminders", "followups"] as const).map((k) => (
           <Link
             key={k}
             href={{ pathname: "/", query: { tab: k } }}
             aria-current={tab === k ? "page" : undefined}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-[15px] sm:px-4 ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
-            {k === "coming" ? t("columns.coming") : tr("title")}
+            {k === "coming" ? t("columns.coming") : k === "reminders" ? tr("title") : t("followups")}
             <span className="num ms-2 text-[13px] text-muted">
-              {n(k === "coming" ? columns.coming.length : reminderCount)}
+              {n(k === "coming" ? columns.coming.length : k === "reminders" ? reminderCount : followUpCount)}
             </span>
           </Link>
         ))}
       </nav>
+      {tab === "followups" && followUps}
       {tab === "coming" && (
         <Card bodyClassName="">
           {columns.coming.length === 0 ? (

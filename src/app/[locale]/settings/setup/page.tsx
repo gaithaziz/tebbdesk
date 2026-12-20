@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
+import { BundleFormDialog } from "@/features/bundles/bundle-form";
+import { listBundles } from "@/features/bundles/service";
 import { BookingSettingsForm } from "@/features/booking/booking-settings-form";
 import { getBookingAdmin } from "@/features/booking/service";
 import { ClinicForm } from "@/features/settings/clinic-form";
@@ -25,11 +27,11 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-const STEP_KEYS = ["identity", "hours", "services", "team", "booking"] as const;
+const STEP_KEYS = ["identity", "hours", "services", "bundles", "team", "booking"] as const;
 type StepKey = (typeof STEP_KEYS)[number];
 
 /**
- * Guided setup (docs/MVP-COMPLETION-PLAN.md › M1.5): the five steps of the Today checklist, one at a time, each with the
+ * Guided setup (docs/MVP-COMPLETION-PLAN.md › M1.5): the steps of the Today checklist, one at a time, each with the
  * same form as its settings page. Every step can be skipped; only missing operational prerequisites appear on Today.
  */
 export default function SetupWizardPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
@@ -97,6 +99,40 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                     {t("allServices")}
                   </Link>
                 </div>
+              </div>
+            );
+          } else if (key === "bundles") {
+            const data = await withTenant(ctx.clinic.id, async (tx) => ({
+              services: await listServices(tx, actor),
+              bundles: await listBundles(tx),
+            }));
+            const options = data.services
+              .filter((s) => s.active)
+              .map((s) => ({ id: s.id, name: locale === "en" && s.nameEn ? s.nameEn : s.nameAr }));
+            body = (
+              <div className="flex flex-col gap-4">
+                {data.bundles.length > 0 && (
+                  <ul className="divide-y divide-line-soft rounded-card border border-line">
+                    {data.bundles.map((b) => (
+                      <li key={b.id} className="flex items-center gap-3 px-4 py-2.5">
+                        <span className="min-w-0 flex-1 truncate">
+                          {locale === "en" && b.nameEn ? b.nameEn : b.nameAr}
+                        </span>
+                        <span className="num text-[14px] text-muted">{formatMoney(b.priceFils, locale)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {options.length > 0 ? (
+                  <div>
+                    <BundleFormDialog
+                      services={options}
+                      triggerClassName="rounded-button bg-brand px-4 py-2 font-medium text-white hover:bg-brand-hover"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-muted">{t("bundlesNeedService")}</p>
+                )}
               </div>
             );
           } else if (key === "team") {

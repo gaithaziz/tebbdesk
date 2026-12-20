@@ -189,7 +189,8 @@
       "day": "My appointments",
       "progress": "{done} of {total} done"
     },
-    "finishedUnpaid": "Finished, not paid yet"
+    "finishedUnpaid": "Finished, not paid yet",
+    "followups": "Follow-up"
   },
   "Security": {
     "title": "Security",
@@ -484,7 +485,8 @@
         "hours": "Working hours",
         "services": "Services and prices",
         "team": "Clinic team",
-        "booking": "Online booking"
+        "booking": "Online booking",
+        "bundles": "Bundles"
       },
       "start": "Guided setup"
     },
@@ -578,20 +580,22 @@
         "hours": "The days and hours the clinic takes appointments.",
         "services": "What you offer, how long it takes and the price. Add a few now, the rest later.",
         "team": "Add the doctors and reception staff. Each person chooses their own password.",
-        "booking": "Let patients book from your own page. You can keep this off until you are ready."
+        "booking": "Let patients book from your own page. You can keep this off until you are ready.",
+        "bundles": "Optional. If you sell several sessions for one price (10 sessions, say), add them here."
       },
       "core": "Core setup {n} of 3",
       "solo": "I work alone",
       "phoneOnly": "We book by phone",
-      "noPractitioner": "Add an active practitioner to book appointments"
+      "noPractitioner": "Add an active practitioner to book appointments",
+      "bundlesNeedService": "Add a service first."
     },
     "plan": {
       "title": "Plan",
       "hint": "What your plan includes and what you use"
     },
     "reminders": {
-      "title": "WhatsApp reminder",
-      "hint": "The text patients get the day before"
+      "title": "WhatsApp messages",
+      "hint": "Appointment reminder and after-visit message"
     },
     "roles": {
       "title": "Roles",
@@ -1188,7 +1192,8 @@
     "markSent": "Mark as sent",
     "leavePending": "Leave pending",
     "stale": "Chat unavailable or appointment changed. Refresh and try again.",
-    "history": "Reminder history"
+    "history": "Reminder history",
+    "edit": "Edit the message text"
   },
   "Receipt": {
     "actionsMenu": "Receipt actions",
@@ -1669,8 +1674,7 @@
       "custom_roles": "Custom roles",
       "doctor_shares": "Doctor shares",
       "multi_branch": "More than one branch",
-      "cross_branch_reports": "Cross-branch reports",
-      "custom_whatsapp_text": "Your own WhatsApp reminder text"
+      "cross_branch_reports": "Cross-branch reports"
     },
     "everyPlan": "Every plan includes patients and clinical records, appointments and online booking, billing and finance, WhatsApp reminders and data export.",
     "usage": {
@@ -2555,8 +2559,8 @@
     }
   },
   "ReminderText": {
-    "title": "WhatsApp reminder text",
-    "body": "Patients get this the day before their appointment, in Arabic, when reception taps «Send» in the reminders list.",
+    "title": "WhatsApp messages",
+    "body": "The appointment reminder and the follow-up after a visit. Change the wording, or go back to the original.",
     "label": "Your text",
     "insert": "Insert",
     "placeholders": {
@@ -2564,14 +2568,15 @@
       "clinic": "Clinic name",
       "date": "Date",
       "time": "Time",
-      "doctor": "Doctor"
+      "doctor": "Doctor",
+      "amount": "Amount"
     },
-    "help": "Tap a field to insert it. The date and time are required; links aren't allowed.",
+    "help": "Tap a field to insert it. Links are not allowed.",
     "preview": "What the patient sees",
-    "previewNote": "Sample patient and appointment. Real reminders use each patient's details.",
+    "previewNote": "A sample patient, visit and amount. Real messages use each patient’s details.",
     "save": "Save text",
     "reset": "Use the default text",
-    "saved": "Saved. Tomorrow's reminders use your text.",
+    "saved": "Saved.",
     "resetDone": "Back to the default text.",
     "samplePatient": "ليلى",
     "sampleDoctor": "د. هبة",
@@ -2579,13 +2584,18 @@
       "empty": "Write the text, or use the default.",
       "too_long": "Too long: 600 characters at most.",
       "unknown_placeholder": "Only these fields can go between braces: patient, clinic, date, time, doctor.",
-      "missing_date_time": "Include the date and the time.",
       "has_link": "Links aren't allowed in reminders.",
-      "plan_required": "This is part of the Pro plan.",
       "forbidden": "Only the clinic owner can change this.",
       "read_only": "The clinic is read-only right now.",
       "unknown": "Couldn't save. Try again.",
-      "signed_out": "Your session ended. Sign in again."
+      "signed_out": "Your session ended. Sign in again.",
+      "missing_required": "A required field is missing: date and time for the appointment line, the amount for the money line."
+    },
+    "fields": {
+      "reminderText": "Reminder before the visit",
+      "followupText": "Follow-up after the visit",
+      "followupNextLine": "Next appointment line (added when one is booked)",
+      "followupMoneyLine": "Remaining amount line (added when you tick it)"
     }
   },
   "RoleEditor": {
@@ -2614,7 +2624,8 @@
       "cashbox_manage": "Cash box",
       "finance_view": "Finance and income",
       "team_manage": "Team",
-      "settings_manage": "Clinic settings"
+      "settings_manage": "Clinic settings",
+      "messages_templates": "Edit WhatsApp message texts"
     },
     "levels": {
       "none": "No access",
@@ -2797,5 +2808,21 @@
       "unknown": "Couldn't save. Try again."
     },
     "endLine": "Bundle ended"
+  },
+  "FollowUp": {
+    "empty": "No finished visits today for patients who agreed to WhatsApp messages.",
+    "write": "Follow-up message",
+    "again": "Send again",
+    "sent": "Sent",
+    "addAmount": "Add the remaining amount ({amount})",
+    "open": "Open WhatsApp",
+    "markSent": "I sent it",
+    "failed": "That didn't work. Reload the page and try again.",
+    "edit": "Edit the message text",
+    "defaults": {
+      "followupText": "مرحبًا {patient}، شكرًا لزيارتك {clinic}. نتمنى لك دوام الصحة.",
+      "followupNextLine": "موعدك القادم يوم {date} الساعة {time} مع {doctor}.",
+      "followupMoneyLine": "المبلغ المتبقي عليك: {amount}."
+    }
   }
 }

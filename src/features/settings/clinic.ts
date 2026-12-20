@@ -1,3 +1,4 @@
+import { listBundles } from "@/features/bundles/service";
 import { currentBranch } from "@/server/branch";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -106,7 +107,7 @@ export async function dismissSetup(tx: Tx, actor: Actor) {
 }
 
 export type SetupStep = {
-  key: "identity" | "hours" | "services" | "team" | "booking";
+  key: "identity" | "hours" | "services" | "bundles" | "team" | "booking";
   done: boolean;
   href: string;
 };
@@ -149,6 +150,8 @@ export async function setupProgress(
       href: "/settings/hours",
     },
     { key: "services", done: Number(svc?.n ?? 0) > 0, href: "/settings/services" },
+    // Optional: a clinic with no packages just skips it.
+    { key: "bundles", done: (await listBundles(tx)).length > 0, href: "/settings/services" },
     { key: "team", done: Number(team?.n ?? 0) > 1, href: "/settings/team" },
     { key: "booking", done: id.bookingEnabled, href: "/settings/booking" },
   ];
