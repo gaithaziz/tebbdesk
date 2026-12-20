@@ -23,7 +23,7 @@ How Tebbak is built. Principle: **one boring monolith, one database, no per-clin
 | WhatsApp | Meta Cloud API as a Tech Provider: Embedded Signup + coexistence |
 | Hosting | **Fully managed, no server to run.** App on **Render** (Frankfurt, one web service from our Dockerfile, auto-deploy from GitHub). Database on **Neon** (Frankfurt). Files on **R2**. Cloudflare for DNS and Turnstile |
 | Cost guardrails | Neon autoscaling max **1 CU** with scale-to-zero when idle; Render plan fixed (Starter $7 → Standard $25); R2 storage capped by plan limits. Expected ~$20–50/month at 50 clinics (PLAN.md §10) |
-| Errors | Sentry (`@sentry/node`, server side only, off without `SENTRY_DSN`; `src/server/monitoring.ts` keeps only the error type, stack and a route or action label, and drops messages, requests, users and breadcrumbs because database errors carry query values) |
+| Errors | Sentry (`@sentry/node`, server side only, off without `SENTRY_DSN`; `src/server/monitoring.ts` keeps only the error type, stack and a route or action label, and drops messages, requests, users and breadcrumbs because database errors carry query values; a database error's title still shows its SQLSTATE code and fixed name, e.g. `error: 53000 insufficient_resources`) |
 | Tests | Vitest (unit, permissions, RLS against real Postgres), Playwright (flows in AR + EN) |
 
 **Not used, on purpose:** a self-managed server (nobody on the team runs ops), Vercel (per-seat pricing, no in-process jobs, less portable), a separate worker service, Redis, microservices, GraphQL, a separate API server, Kubernetes, paid UI kits, a database per clinic. Add one only with a written reason in `PLAN.md`.

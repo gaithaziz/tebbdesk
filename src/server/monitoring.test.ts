@@ -53,6 +53,27 @@ describe("scrubEvent", () => {
   });
 });
 
+describe("scrubEvent title for database errors", () => {
+  const event = (code: string) =>
+    ({
+      tags: { where: "jobs.pgboss", db_code: code },
+      exception: {
+        values: [{ type: "error", value: "error: password=hunter2 Key (phone)=(+962791234567)" }],
+      },
+    }) as unknown as ErrorEvent;
+
+  it("shows the SQLSTATE code and its fixed name, never the server's text", () => {
+    const clean = scrubEvent(event("53000"));
+    expect(clean.exception?.values?.[0].value).toBe("error: 53000 insufficient_resources");
+    expect(JSON.stringify(clean)).not.toMatch(/hunter2|962791234567/);
+  });
+
+  it("names a code outside the list generically, and ignores a malformed code", () => {
+    expect(scrubEvent(event("99999")).exception?.values?.[0].value).toBe("error: 99999 database error");
+    expect(scrubEvent(event("a b; drop")).exception?.values?.[0].value).toBe("error");
+  });
+});
+
 describe("dbErrorTags", () => {
   it("keeps the code and names from a wrapped database error, never the message or values", () => {
     const driver = Object.assign(new Error("permission denied for table branches"), {
