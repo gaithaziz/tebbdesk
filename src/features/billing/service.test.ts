@@ -1,3 +1,6 @@
+import { listDiscounts } from "@/features/finance/discounts";
+import { clearRememberedGrants, rememberGrants } from "@/server/permissions/custom-grants";
+import { DEFAULT_MATRIX } from "@/server/permissions/matrix";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -681,5 +684,45 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     ).toEqual([]);
     expect(await set(doc, 0)).toEqual({ ok: true });
     expect(await as(clinicA, (tx) => patientBalance(tx, p))).toBe(0);
+  });
+  it("a doctor who collects can waive past their limit on their own work while taking the payment", async () => {
+    const p = uuidv7();
+    await owner.insert(patients).values({
+      id: p,
+      clinicId: clinicA,
+      fileNo: 71,
+      nameAr: "مريض التحصيل",
+      phone: "+962791000171",
+      phoneKey: "791000171",
+    });
+    await visit(p); // the doctor's own, 35 JD
+    const doc = actor("doc", "doctor");
+    // The clinic gives the doctor role «collect payments» (recorded per member, as the staff context does).
+    rememberGrants(doc.memberId, { ...DEFAULT_MATRIX.doctor, "payments.collect": { level: "full" } });
+    try {
+      const allowed = await as(clinicA, async (tx) => ({
+        view: await getCollection(tx, doc, p),
+        // 30 of 35 waived: far past the doctor's 20%.
+        result: await collectPayment(
+          tx,
+          doc,
+          input({ patientId: p, discountFils: 30_000, discountReason: "سعر متفق عليه", amountFils: 5_000 }),
+          DAY,
+        ),
+      }));
+      expect(allowed.view?.freeDiscountFils).toEqual({ visit: 35_000, all: 35_000 });
+      expect(allowed.result).toMatchObject({ ok: true, paidFils: 5_000, remainingFils: 0 });
+      // The owner sees it under Finance › Discounts with who and why; a doctor can't open that list.
+      const month = new Date().toISOString().slice(0, 7);
+      const list = await as(clinicA, (tx) => listDiscounts(tx, own, month));
+      expect(list.rows.find((r) => r.patientId === p)).toMatchObject({
+        fils: 30_000,
+        by: "doc",
+        note: "سعر متفق عليه",
+      });
+      await expect(as(clinicA, (tx) => listDiscounts(tx, doc, month))).rejects.toThrow();
+    } finally {
+      clearRememberedGrants();
+    }
   });
 });

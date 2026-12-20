@@ -870,13 +870,16 @@
     "beforeDiscount": "السعر قبل الخصم {price}",
     "partPaid": "السعر {price}، دُفع جزء منه سابقًا",
     "forgiven": "مُسقَط",
-    "addDiscount": "إضافة خصم",
+    "addDiscount": "تحديد السعر أو خصم",
+    "discountIs": "خصم {pct}٪ ({amount}) · يدفع المريض {due}",
+    "agreedPrice": "سعر متفق عليه",
     "addService": "إضافة خدمات",
     "addServiceLabel": "خدمات أخرى في زيارة اليوم",
     "addServiceConfirm": "إضافة إلى الفاتورة",
     "discountLimit": "حتى {max}٪ ({amount})",
     "discountUnit": "نوع الخصم",
     "units": {
+      "price": "السعر",
       "jd": "د.أ",
       "pct": "٪"
     },
@@ -1978,7 +1981,8 @@
       "debts": "ديون أخرى",
       "reports": "التقارير",
       "tabsLabel": "أقسام المالية",
-      "shares": "نِسب الأطباء"
+      "shares": "نِسب الأطباء",
+      "discounts": "الخصومات"
     },
     "title": "المالية",
     "ownTitle": "قيمة زياراتي",
@@ -2213,6 +2217,11 @@
       "applied": "الفترة المحددة",
       "rates": "النسب المعروضة لشهر نهاية الفترة، ويُحسب نصيب كل زيارة حسب النسبة السارية وقتها.",
       "recurring": "الفواتير الدورية لشهر نهاية الفترة."
+    },
+    "discounts": {
+      "title": "الخصومات · {total}",
+      "none": "لا خصومات في هذه الفترة.",
+      "by": "من {name}"
     }
   },
   "Book": {
