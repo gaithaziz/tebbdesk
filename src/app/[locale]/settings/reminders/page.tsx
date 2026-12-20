@@ -2,11 +2,10 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
-import { savedReminderText } from "@/features/reminders/custom-text";
+import { savedText, type MessageField } from "@/features/reminders/custom-text";
 import { ReminderTextForm } from "@/features/reminders/reminder-text-form";
 import { StaffGate } from "@/features/staff/staff-gate";
-import { SALES_WHATSAPP, hasFeature } from "@/features/subscription/catalog";
-import { formatDate, formatTime } from "@/lib/format";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { can } from "@/server/permissions/can";
 
 export async function generateMetadata() {
@@ -14,18 +13,17 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-/** Settings › WhatsApp reminder: the clinic's own text (Pro). Other plans see the default text and how to upgrade. */
+/** Settings › WhatsApp messages: the clinic's own reminder and follow-up texts, on every plan. */
 export default function ReminderTextPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "settings.manage")}>
+      <StaffGate active="settings" allowed={(ctx) => can(ctx.member, "messages.templates")}>
         {async (ctx) => {
           const t = await getTranslations("ReminderText");
           const ts = await getTranslations("Settings");
-          const tPlans = await getTranslations("Plans");
-          const ta = await getTranslations({ locale: "ar", namespace: "Reminders" });
-          const defaultText = ta.raw("template") as string;
-          // A sample appointment tomorrow at 10:30 Amman time, shown the way patients get it (Arabic).
+          const reminder = await getTranslations({ locale: "ar", namespace: "Reminders" });
+          const follow = await getTranslations({ locale: "ar", namespace: "FollowUp" });
+          // A sample appointment at 10:30 Amman time, shown the way patients get it (Arabic).
           const at = new Date(Date.UTC(2026, 11, 3, 7, 30));
           const sample = {
             patient: t("samplePatient"),
@@ -33,38 +31,31 @@ export default function ReminderTextPage() {
             doctor: t("sampleDoctor"),
             date: formatDate(at, "ar"),
             time: formatTime(at, "ar", { suffix: true }),
+            amount: formatMoney(15_000, "ar"),
           };
-          const allowed = hasFeature(ctx.clinic.plan, "custom_whatsapp_text");
+          const fields: [MessageField, string][] = [
+            ["reminderText", reminder.raw("template") as string],
+            ["followupText", follow.raw("defaults.followupText") as string],
+            ["followupNextLine", follow.raw("defaults.followupNextLine") as string],
+            ["followupMoneyLine", follow.raw("defaults.followupMoneyLine") as string],
+          ];
           return (
             <Page narrow="xl">
               <PageHeader back={{ href: "/settings", label: ts("title") }} title={t("title")} />
-              <Card bodyClassName="p-5 sm:p-6">
-                <p className="mb-6 max-w-2xl text-[15px] text-muted">{t("body")}</p>
-                {allowed ? (
-                  <ReminderTextForm
-                    initial={savedReminderText(ctx.clinic.settings) ?? ""}
-                    defaultText={defaultText}
-                    sample={sample}
-                  />
-                ) : (
-                  <div className="flex flex-col gap-4">
-                    <div className="rounded-card border border-wa-line bg-wa-bg p-4">
-                      <p dir="rtl" lang="ar" className="whitespace-pre-wrap text-[15px] leading-[1.8]">
-                        {ta("template", sample)}
-                      </p>
-                    </div>
-                    <p className="text-[15px] text-muted">{tPlans("required")}</p>
-                    <a
-                      href={`https://wa.me/${SALES_WHATSAPP}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-11 w-fit items-center rounded-button border border-line-strong px-4 text-[15px] font-medium hover:bg-surface-3"
-                    >
-                      {tPlans("upgrade.cta")}
-                    </a>
-                  </div>
-                )}
-              </Card>
+              <p className="mb-4 max-w-2xl text-[15px] text-muted">{t("body")}</p>
+              <div className="flex flex-col gap-4">
+                {fields.map(([field, defaultText]) => (
+                  <Card key={field} bodyClassName="p-5 sm:p-6">
+                    <ReminderTextForm
+                      field={field}
+                      label={t(`fields.${field}`)}
+                      initial={savedText(ctx.clinic.settings, field) ?? ""}
+                      defaultText={defaultText}
+                      sample={sample}
+                    />
+                  </Card>
+                ))}
+              </div>
             </Page>
           );
         }}

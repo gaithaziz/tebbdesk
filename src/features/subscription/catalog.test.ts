@@ -25,7 +25,7 @@ describe("plan catalogue (docs/DOMAIN.md › Plans and limits)", () => {
       expect(hasFeature(plan, "custom_roles")).toBe(true);
       expect(hasFeature(plan, "doctor_shares")).toBe(true);
     }
-    for (const f of ["multi_branch", "cross_branch_reports", "custom_whatsapp_text"] as const) {
+    for (const f of ["multi_branch", "cross_branch_reports"] as const) {
       expect(hasFeature("basic", f)).toBe(false);
       expect(hasFeature("pro", f)).toBe(true);
       expect(hasFeature("custom", f)).toBe(true);

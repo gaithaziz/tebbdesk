@@ -25,6 +25,23 @@ export async function bundleFlow(page: Page, locale: Locale) {
   await expect(page.getByText(bundleName)).toBeVisible();
   await shot("bundle-2-services");
 
+  // The setup steps offer bundles too.
+  await page.goto(url(locale, "/settings/setup?step=4"));
+  await expect(page.getByRole("button", { name: msg(locale, "Settings.bundles.add") })).toBeVisible();
+  await expect(page.getByText(bundleName)).toBeVisible();
+  await shot("bundle-setup-step");
+
+  // The owner rewords the follow-up.
+  await page.goto(url(locale, "/settings/reminders"));
+  const follow = page.getByLabel(msg(locale, "ReminderText.fields.followupText"));
+  await follow.fill(`شكرًا {patient} على زيارتك ${stamp}`);
+  const card = page.locator("form").filter({ has: follow });
+  await card.getByRole("button", { name: msg(locale, "ReminderText.save") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.saved"))).toBeVisible();
+  await shot("messages-settings");
+  await card.getByRole("button", { name: msg(locale, "ReminderText.reset") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.resetDone"))).toBeVisible();
+
   await page.goto(url(locale, "/"));
   await page
     .getByRole("button", { name: msg(locale, "Appointments.new.button") })

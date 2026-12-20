@@ -149,6 +149,7 @@ One role per member. Permission keys (`area.action`), with an optional **scope**
 | `finance.view` (reports, expenses) | ✓ | ✓ | own income only | — | ✓ | — |
 | `team.manage` | ✓ | ✓ | — | — | — | — |
 | `settings.manage` (clinic, booking, WhatsApp) | ✓ | ✓ | — | — | — | — |
+| `messages.templates` (WhatsApp message texts) | ✓ | ✓ | — | — | — | — |
 
 - These are the **defaults**. The owner or a co-owner can **edit each default role for their own clinic** (Settings › Roles): every permission to a level it allows, or reset to these defaults. The edit applies to everyone on that role in that clinic only; other clinics keep the defaults. Discount limits are per member (`discount_limit_pct`), defaulting from the role.
 - **Co-owner** (`co_owner`, decided 2026-12-05): every permission, like the owner, and two-step login is required. Only the owner gives or takes away the co-owner role; a co-owner can't change, disable or reset the owner or another co-owner, and can't make anyone a co-owner (`src/features/team/service.ts`, error `owner_only` / `owner_protected`). Neither role can be edited. The owner role itself is changed only by the platform.
@@ -163,7 +164,7 @@ Branches (Pro, phase 6): a clinic has one or more branches (Basic 1, Pro 3, cust
 
 Custom roles (every plan): `clinic_roles` holds two kinds of row (grants per permission; archived not deleted). `builtin = true` is the clinic's edit of a default role (`base_role`; at most one live row per role, reset archives it); members on that role without a clinic role use it. `builtin = false` is a role the clinic made itself with `members.custom_role_id`; **no new ones can be made since 2026-12-05** (owner's decision: edit the default roles instead), existing ones keep working and can be edited or archived. Either replaces the default matrix for the member (`grantOf`, recorded per request by `getStaffContext` in `src/server/permissions/custom-grants.ts`); the owner and co-owner roles are never customised; a role with full team, settings or finance access requires two-step login; allowed levels per permission are `ALLOWED_LEVELS` in `matrix.ts`.
 
-Custom WhatsApp reminder text (Pro): stored in `clinics.settings.reminderText`, validated (`src/features/reminders/custom-text.ts`: only the placeholders patient, clinic, date, time, doctor; date and time required; no links; 600 characters), used by the manual reminders list; after a downgrade the default text applies and the saved text is kept.
+Message texts (every plan since 2026-12-20): the reminder, the follow-up and its two optional lines are stored in `clinics.settings` (`reminderText`, `followupText`, `followupNextLine`, `followupMoneyLine`), validated (`src/features/reminders/custom-text.ts`: each allows only its own placeholders; no links; 600 characters). Editing needs `messages.templates` (owner and co-owner; grantable to a role). The follow-up is sent by hand from Today › «متابعة» for today's finished visits of patients who agreed to WhatsApp: thanks, the next booked visit if any, and the amount owed only when staff tick it. One `messages` row (`visit_followup`) per visit, `sent_manual` once staff confirm.
 
 The numbers below live in code in one place, `src/features/subscription/catalog.ts` (prices, seats, branches, storage, features and which features are built yet); seats, storage and Pro features are enforced from there. Names on screen: Basic «الأساسية», Pro «المتقدمة», Custom «للمراكز الطبية» (same as the landing page).
 
@@ -175,7 +176,7 @@ The numbers below live in code in one place, `src/features/subscription/catalog.
 | Non-clinical staff | unlimited | unlimited | unlimited |
 | File storage | 25 GB | 100 GB | custom |
 | Custom roles, doctor shares | ✓ | ✓ | ✓ |
-| Cross-branch reports, custom WhatsApp templates | — | ✓ | ✓ |
+| Cross-branch reports | — | ✓ | ✓ |
 
 All clinical features, specialty packs, online booking, WhatsApp reminders, finance and reports are in every plan. Limits are enforced on invite (practitioner seats), branch creation and upload (storage).
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { renderReminder, savedReminderText, validateReminderText } from "./custom-text";
+import { renderMessage, savedText, validateMessageText } from "./custom-text";
+
+const validateReminderText = (t: string) => validateMessageText("reminderText", t);
+const savedReminderText = (s: unknown) => savedText(s, "reminderText");
 
 const vars = {
   patient: "ليلى",
@@ -12,7 +15,7 @@ const vars = {
 describe("custom reminder text", () => {
   it("accepts the known placeholders and needs the date and time", () => {
     expect(validateReminderText("مرحبًا {patient}، موعدك {date} الساعة {time}")).toEqual({ ok: true });
-    expect(validateReminderText("مرحبًا {patient}")).toEqual({ ok: false, error: "missing_date_time" });
+    expect(validateReminderText("مرحبًا {patient}")).toEqual({ ok: false, error: "missing_required" });
     expect(validateReminderText("{date} {time} {phone}")).toEqual({
       ok: false,
       error: "unknown_placeholder",
@@ -36,7 +39,7 @@ describe("custom reminder text", () => {
   });
 
   it("fills the placeholders in Arabic digits as given", () => {
-    expect(renderReminder("{patient}: {date} {time} مع {doctor} في {clinic}", vars)).toBe(
+    expect(renderMessage("{patient}: {date} {time} مع {doctor} في {clinic}", vars)).toBe(
       "ليلى: ٢٩/١١/٢٠٢٦ ١٠:٣٠ ص مع د. هبة في عيادة سمايل",
     );
   });
@@ -46,5 +49,20 @@ describe("custom reminder text", () => {
     expect(savedReminderText({ reminderText: "no placeholders" })).toBeNull();
     expect(savedReminderText({})).toBeNull();
     expect(savedReminderText(null)).toBeNull();
+  });
+});
+
+describe("follow-up texts", () => {
+  it("lets each line use only its own fields, and requires the ones it exists for", () => {
+    expect(validateMessageText("followupText", "شكرًا {patient}")).toEqual({ ok: true });
+    expect(validateMessageText("followupText", "ادفع {amount}")).toEqual({
+      ok: false,
+      error: "unknown_placeholder",
+    });
+    expect(validateMessageText("followupNextLine", "يوم {date}")).toEqual({
+      ok: false,
+      error: "missing_required",
+    });
+    expect(validateMessageText("followupMoneyLine", "المتبقي {amount}")).toEqual({ ok: true });
   });
 });

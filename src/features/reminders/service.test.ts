@@ -1,4 +1,7 @@
+import { dateKeyOf } from "@/lib/tz";
+import { draftFollowUp, listFollowUps, markFollowUpSent } from "./follow-up";
 import PgBoss from "pg-boss";
+import { can } from "@/server/permissions/can";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -24,7 +27,7 @@ import {
   ForbiddenError,
   listReminders,
   markSentManual,
-  saveReminderText,
+  saveMessageText,
   type Actor,
 } from "./service";
 
@@ -338,28 +341,66 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
     ).toHaveLength(1);
   });
 
-  it("custom reminder text: Pro only, owner only, validated, and reset to the default", async () => {
+  it("message texts: every plan, permission checked, validated, and reset to the default", async () => {
     const ownerActor = { ...actor("docA", "owner") };
-    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, "{date} {time}"))).toEqual({
+    await expect(
+      as(clinicA, (tx) => saveMessageText(tx, rec, "reminderText", "{date} {time}")),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(
+      await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", "موعدك {patient}")),
+    ).toEqual({
       ok: false,
-      error: "plan_required",
+      error: "missing_required",
     });
-    await owner.update(clinics).set({ plan: "pro" }).where(eq(clinics.id, clinicA));
-    await expect(as(clinicA, (tx) => saveReminderText(tx, rec, "{date} {time}"))).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, "موعدك {patient}"))).toEqual({
-      ok: false,
-      error: "missing_date_time",
-    });
-    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, " موعدك {date} {time} "))).toEqual({
+    expect(
+      await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", " موعدك {date} {time} ")),
+    ).toEqual({
       ok: true,
     });
     const [saved] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
     expect((saved.s as { reminderText?: string }).reminderText).toBe("موعدك {date} {time}");
-    expect(await as(clinicA, (tx) => saveReminderText(tx, ownerActor, ""))).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", ""))).toEqual({
+      ok: true,
+    });
     const [reset] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
     expect("reminderText" in (reset.s as object)).toBe(false);
-    await owner.update(clinics).set({ plan: "basic" }).where(eq(clinics.id, clinicA));
+  });
+
+  it("follow-up: finished visits only, own patients for a doctor, one sent record, the next visit added", async () => {
+    await owner.update(appointments).set({ status: "completed" }).where(eq(appointments.id, appt.booked));
+    const [visit] = await owner.select().from(appointments).where(eq(appointments.id, appt.booked));
+    const day = dateKeyOf(visit.startsAt);
+    const defaults = {
+      followupText: "شكرًا {patient}",
+      followupNextLine: "القادم {date} {time}",
+      followupMoneyLine: "المتبقي {amount}",
+    };
+    const rows = await as(clinicA, (tx) => listFollowUps(tx, rec, day));
+    expect(rows.map((r) => [r.appointmentId, r.sent])).toContainEqual([appt.booked, false]);
+    expect(await as(clinicB, (tx) => listFollowUps(tx, rec, day))).toEqual([]);
+    const before = new Date(visit.startsAt.getTime() - 365 * 86_400_000);
+    const draft = await as(clinicA, (tx) => draftFollowUp(tx, rec, appt.booked, defaults, before));
+    expect(draft?.text).toMatch(/^شكرًا /);
+    expect(draft?.money).toBeNull(); // nothing owed
+    for (let i = 0; i < 2; i++)
+      expect(await as(clinicA, (tx) => markFollowUpSent(tx, rec, appt.booked))).toBe(true);
+    const sent = await owner
+      .select()
+      .from(messages)
+      .where(sql`appointment_id = ${appt.booked} and template_key = 'visit_followup'`);
+    expect(sent).toHaveLength(1);
+    const other = visit.practitionerId === ids.docA ? actor("docB", "doctor") : docA;
+    expect(await as(clinicA, (tx) => draftFollowUp(tx, other, appt.booked, defaults))).toBeNull();
+    await expect(
+      as(clinicA, (tx) => listFollowUps(tx, actor("acc", "accountant"), day)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("follow-up after a visit", () => {
+  it("is for members who can edit texts to change, and only for those", () => {
+    expect(can({ id: "x", role: "owner" }, "messages.templates", { mode: "write" })).toBe(true);
+    expect(can({ id: "x", role: "co_owner" }, "messages.templates", { mode: "write" })).toBe(true);
+    expect(can({ id: "x", role: "receptionist" }, "messages.templates", { mode: "write" })).toBe(false);
   });
 });

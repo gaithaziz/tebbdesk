@@ -15,8 +15,7 @@ import {
 import { dayBounds } from "@/lib/tz";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { hasFeature } from "@/features/subscription/catalog";
-import { validateReminderText, type ReminderTextError } from "./custom-text";
+import { validateMessageText, type MessageField, type ReminderTextError } from "./custom-text";
 import { REMINDER_TEMPLATE_KEY } from "./template";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
@@ -208,40 +207,41 @@ export async function markSentManual(
 }
 
 /**
- * Saves (or clears, with an empty text) the clinic's own reminder text. Owner only (`settings.manage`) and only on a
- * plan that includes it; the text is validated again here. Audited.
+ * Saves (or clears, with an empty text) one of the clinic's own message texts. `messages.templates`; the text is
+ * validated again here. Audited.
  */
-export async function saveReminderText(
+export async function saveMessageText(
   tx: Tx,
   actor: { clinicId: string; userId: string; memberId: string; role: RoleKey },
+  field: MessageField,
   text: string,
-): Promise<{ ok: true } | { ok: false; error: ReminderTextError | "plan_required" }> {
-  if (!can({ id: actor.memberId, role: actor.role }, "settings.manage", { mode: "write" }))
+): Promise<{ ok: true } | { ok: false; error: ReminderTextError }> {
+  if (!can({ id: actor.memberId, role: actor.role }, "messages.templates", { mode: "write" }))
     throw new ForbiddenError();
   const [clinic] = await tx
-    .select({ plan: clinics.plan, settings: clinics.settings })
+    .select({ settings: clinics.settings })
     .from(clinics)
     .where(eq(clinics.id, actor.clinicId));
   if (!clinic) throw new ForbiddenError();
-  if (!hasFeature(clinic.plan, "custom_whatsapp_text")) return { ok: false, error: "plan_required" };
   const trimmed = text.trim();
   if (trimmed) {
-    const check = validateReminderText(trimmed);
+    const check = validateMessageText(field, trimmed);
     if (!check.ok) return check;
   }
-  const { reminderText: _old, ...rest } = (clinic.settings ?? {}) as Record<string, unknown>;
-  void _old;
+  const rest = { ...((clinic.settings ?? {}) as Record<string, unknown>) };
+  delete rest[field];
   await tx
     .update(clinics)
-    .set({ settings: trimmed ? { ...rest, reminderText: trimmed } : rest })
+    .set({ settings: trimmed ? { ...rest, [field]: trimmed } : rest })
     .where(eq(clinics.id, actor.clinicId));
   await audit(tx, {
     clinicId: actor.clinicId,
     actorUserId: actor.userId,
     actorRole: actor.role,
-    action: trimmed ? "settings.reminder_text.update" : "settings.reminder_text.reset",
+    action: trimmed ? "settings.message_text.update" : "settings.message_text.reset",
     entity: "clinic",
     entityId: actor.clinicId,
+    reason: field,
   });
   return { ok: true };
 }

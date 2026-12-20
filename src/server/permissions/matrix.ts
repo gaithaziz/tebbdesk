@@ -28,6 +28,7 @@ export const PERMISSION_KEYS = [
   "finance.view",
   "team.manage",
   "settings.manage",
+  "messages.templates",
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 
@@ -108,6 +109,7 @@ export const ALLOWED_LEVELS: Record<PermissionKey, readonly Grant["level"][]> = 
   "finance.view": ["full", "own"],
   "team.manage": ["full"],
   "settings.manage": ["full"],
+  "messages.templates": ["full"],
 };
 
 /** A role that can manage the team, the settings or all the money needs two-step login, like the owner. */
