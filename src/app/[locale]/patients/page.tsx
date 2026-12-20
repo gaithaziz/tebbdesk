@@ -15,6 +15,7 @@ import { DentalSummary } from "@/features/dental/summary";
 import { listChartEntries } from "@/features/dental/service";
 import { nextPlannedItem } from "@/features/plans/service";
 import { getPack } from "@/features/packs";
+import { OldBalance } from "@/features/billing/old-balance";
 import { PackagesSection } from "@/features/packages/packages-section";
 import { listPackages } from "@/features/packages/service";
 import { eq } from "drizzle-orm";
@@ -226,6 +227,11 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
                     canSell={can(ctx.member, "payments.collect", { mode: "write" })}
                     locale={locale}
                   />
+                )}
+                {can(ctx.member, "payments.collect", { mode: "write" }) && (
+                  <div className="border-b border-line px-6 py-3">
+                    <OldBalance key={open.id} patientId={open.id} />
+                  </div>
                 )}
               </>
             ) : null

@@ -240,6 +240,34 @@ export async function addInvoiceItem(
 }
 
 /**
+ * Money a patient already owed before the clinic started using the app (or with no visit behind it): a loose line on
+ * their bill, no service and no sessions. Whoever takes payments can enter it.
+ */
+export async function addOldBalance(
+  tx: Tx,
+  a: Actor,
+  input: { patientId: string; fils: number; description: string },
+): Promise<{ ok: true } | { ok: false; error: "invalid_amount" | "invalid" }> {
+  if (!can(asMember(a), "payments.collect", { mode: "write" })) throw new ForbiddenError();
+  if (!Number.isInteger(input.fils) || input.fils <= 0 || input.fils > 100_000_000)
+    return { ok: false, error: "invalid_amount" };
+  const [patient] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(and(eq(patients.id, input.patientId), isNull(patients.deletedAt)));
+  if (!patient) return { ok: false, error: "invalid" };
+  await addInvoiceItem(tx, a, {
+    patientId: patient.id,
+    serviceId: null,
+    appointmentId: null,
+    description: input.description,
+    qty: 1,
+    unitPriceFils: input.fils,
+  });
+  return { ok: true };
+}
+
+/**
  * What "this visit" is worth on an open invoice: the latest visit's lines (its own service plus any added at
  * checkout), capped at what is still owed. A line without a visit (a package sale) counts alone. The rest of the
  * outstanding amount is the previous balance (earlier visits on the same invoice).

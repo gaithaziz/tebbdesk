@@ -101,6 +101,8 @@ undo, one step, same day: arrived → booked|confirmed · in_session → arrived
 
 `draft → issued → partially_paid → paid`, or `issued|partially_paid → void` (owner only, with a reason, audited; built: the owner voids from the patient panel). A receipt page per payment can be printed or sent on WhatsApp. The patient's balance = the sum of `total − paid` over issued and partially paid invoices.
 
+**Old balance («رصيد سابق», 2026-12-20):** whoever has `payments.collect` can add a debt with no visit or sessions behind it (from paper records, before the clinic used the app). It is a line with no service on the patient's bill, so it is collected like any other; it counts as billed on the invoice's date (an open invoice it joins keeps its own date). A wrong one is removed by voiding the invoice (owner).
+
 ### Order / test
 
 `requested → scheduled → result_uploaded → reviewed`. Overdue when `due_at` has passed and there's no result → amber in the patient panel, the record and the doctor's day.

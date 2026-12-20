@@ -1,11 +1,13 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import { parseMoneyToFils } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
 import {
+  addOldBalance,
   addVisitService,
   closeCashBox,
   collectPayment,
@@ -73,6 +75,19 @@ export async function voidInvoiceAction(input: unknown) {
   const parsed = z.object({ id: z.uuid(), reason: z.string().trim().min(1).max(200) }).safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "reason_required" as const };
   return run((a) => withTenant(a.clinicId, (tx) => voidInvoice(tx, a, parsed.data.id, parsed.data.reason)));
+}
+
+/** A debt from before, typed by staff in JD. The line is stored in Arabic, like service names on a bill. */
+export async function addOldBalanceAction(input: unknown) {
+  const parsed = z.object({ patientId: z.uuid(), amount: z.string().max(20) }).safeParse(input);
+  const fils = parsed.success ? parseMoneyToFils(parsed.data.amount) : null;
+  if (!parsed.success || fils === null) return { ok: false as const, error: "invalid_amount" as const };
+  const t = await getTranslations({ locale: "ar", namespace: "OldBalance" });
+  return run((a) =>
+    withTenant(a.clinicId, (tx) =>
+      addOldBalance(tx, a, { patientId: parsed.data.patientId, fils, description: t("line") }),
+    ),
+  );
 }
 
 /** Adds more services done in today's visit to the patient's bill. */
