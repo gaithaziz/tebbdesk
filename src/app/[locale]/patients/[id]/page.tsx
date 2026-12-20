@@ -1,4 +1,5 @@
 import { PageSkeleton } from "@/components/ui/page";
+import { OldBalance } from "@/features/billing/old-balance";
 import { PatientAccountView } from "@/features/billing/patient-account";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -276,7 +277,14 @@ async function Record({
             account={
               seesAccount ? (
                 data.account ? (
-                  <PatientAccountView account={data.account} locale={locale} />
+                  <div className="flex flex-col items-start gap-4">
+                    {can(ctx.member, "payments.collect", { mode: "write" }) && (
+                      <OldBalance patientId={patientId.data} />
+                    )}
+                    <div className="self-stretch">
+                      <PatientAccountView account={data.account} locale={locale} />
+                    </div>
+                  </div>
                 ) : (
                   <span />
                 )

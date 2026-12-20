@@ -2719,5 +2719,21 @@
     "yes": "Agreed",
     "no": "Not agreed",
     "registered": "Registered on"
+  },
+  "OldBalance": {
+    "add": "Add old balance",
+    "line": "Old balance",
+    "amount": "Amount owed (JD)",
+    "hint": "A debt from before, with no visit or sessions. It is added to the patient's bill.",
+    "save": "Add to the bill",
+    "cancel": "Cancel",
+    "errors": {
+      "invalid_amount": "That amount isn't right. Example: 50 or 12.5.",
+      "invalid": "We couldn't find this patient.",
+      "forbidden": "You don't have permission to do this.",
+      "signed_out": "Your session ended. Sign in again.",
+      "read_only": "The clinic is read-only. Nothing can be added or changed until the subscription is renewed.",
+      "unknown": "Couldn't save. Try again."
+    }
   }
 }

@@ -23,6 +23,7 @@ import {
 import { uuidv7 } from "@/server/db/uuid";
 import type { RoleKey } from "@/server/permissions/matrix";
 import {
+  addOldBalance,
   addVisitService,
   addVisitToInvoice,
   getPriceView,
@@ -724,5 +725,24 @@ describe.skipIf(!appUrl || !ownerUrl)("billing (real Postgres)", () => {
     } finally {
       clearRememberedGrants();
     }
+  });
+
+  it("adds an old balance to the bill, only for whoever takes payments and only in their clinic", async () => {
+    const id = uuidv7();
+    await owner.insert(patients).values({
+      id,
+      clinicId: clinicA,
+      fileNo: 90,
+      nameAr: "مريض رصيد",
+      phone: "+962791000990",
+      phoneKey: "791000990",
+    });
+    const add = (a: Actor, fils: number) =>
+      as(a.clinicId, (tx) => addOldBalance(tx, a, { patientId: id, fils, description: "رصيد سابق" }));
+    expect(await add(rec, 50_000)).toEqual({ ok: true });
+    expect(await as(clinicA, (tx) => patientBalance(tx, id))).toBe(50_000);
+    expect(await add(rec, 0)).toEqual({ ok: false, error: "invalid_amount" });
+    await expect(add(actor("doc", "doctor"), 1_000)).rejects.toThrow(ForbiddenError);
+    expect(await add({ ...rec, clinicId: clinicB }, 1_000)).toEqual({ ok: false, error: "invalid" });
   });
 });
