@@ -66,6 +66,8 @@ export function NewAppointment({ className, children }: { className: string; chi
   const [consent, setConsent] = useState(false);
   const [changeService, setChangeService] = useState(false);
   const [serviceIds, setServiceIds] = useState<string[]>([]);
+  /** Set when the visit is booked as a ready bundle; `serviceIds` then holds the one service of it. */
+  const [bundleId, setBundleId] = useState<string | null>(null);
   const [slots, setSlots] = useState<SlotDto[] | "failed" | null>(null);
   const [slotRetry, setSlotRetry] = useState(0);
   const [chosen, setChosen] = useState<Chosen | null>(null);
@@ -101,6 +103,7 @@ export function NewAppointment({ className, children }: { className: string; chi
     setDuplicateId(null);
     setLookupFailed(false);
     setServiceIds([]);
+    setBundleId(null);
     setChangeService(false);
     setSlots(null);
     setChosen(null);
@@ -138,7 +141,12 @@ export function NewAppointment({ className, children }: { className: string; chi
       requestAnimationFrame(() => searchInput.current?.focus());
       getBookingOptionsAction().then((res) => {
         if (res.ok && "services" in res) {
-          setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
+          setOptions({
+            services: res.services,
+            bundles: res.bundles,
+            practitioners: res.practitioners,
+            rooms: res.rooms,
+          });
           setLoadError(false);
           setManualDoc((d) => d || res.practitioners[0]?.memberId || "");
         } else setLoadError(true);
@@ -318,6 +326,7 @@ export function NewAppointment({ className, children }: { className: string; chi
         patientId: patient.id,
         serviceId: service.id,
         extraServiceIds: serviceIds.slice(1),
+        bundleId,
         practitionerId: pick.practitionerId,
         startsAt: pick.start,
         note,
@@ -539,9 +548,9 @@ export function NewAppointment({ className, children }: { className: string; chi
               <span className="text-[14px] font-medium">{t("service")}</span>
               <div className="flex flex-wrap gap-2">
                 {options?.services
-                  .filter((s) => !service || changeService || serviceIds.includes(s.id))
+                  .filter((s) => !service || changeService || (!bundleId && serviceIds.includes(s.id)))
                   .map((s) => {
-                    const on = serviceIds.includes(s.id);
+                    const on = !bundleId && serviceIds.includes(s.id);
                     return (
                       <button
                         key={s.id}
@@ -550,7 +559,9 @@ export function NewAppointment({ className, children }: { className: string; chi
                         onClick={() => {
                           // The list is open for more than one: a tap ticks or unticks.
                           if (service && !changeService) return setChangeService(true);
-                          setServiceIds(on ? serviceIds.filter((id) => id !== s.id) : [...serviceIds, s.id]);
+                          const picked = bundleId ? [] : serviceIds;
+                          setBundleId(null);
+                          setServiceIds(on ? picked.filter((id) => id !== s.id) : [...picked, s.id]);
                           setSlots(null);
                           setChosen(null);
                         }}
@@ -563,6 +574,45 @@ export function NewAppointment({ className, children }: { className: string; chi
                         <span className="num block text-[13px] text-muted">
                           {tc("minutes", { n: formatNumber(s.durationMin, locale) })} ·{" "}
                           {formatMoney(s.priceFils, locale)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                {options?.bundles
+                  .flatMap((b) => b.lines.map((line) => ({ b, line })))
+                  .filter(
+                    ({ b, line }) =>
+                      !service || changeService || (bundleId === b.id && serviceId === line.serviceId),
+                  )
+                  .map(({ b, line }) => {
+                    const on = bundleId === b.id && serviceId === line.serviceId;
+                    return (
+                      <button
+                        key={`${b.id}:${line.serviceId}`}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          if (service && !changeService) return setChangeService(true);
+                          setBundleId(on ? null : b.id);
+                          setServiceIds(on ? [] : [line.serviceId]);
+                          setSlots(null);
+                          setChosen(null);
+                        }}
+                        className={`rounded-button border px-3 py-2 text-start ${on ? "border-brand bg-surface-2" : "border-line-strong hover:bg-surface-3"}`}
+                      >
+                        <span className="block text-[15px] font-medium">
+                          {locale === "en" && b.nameEn ? b.nameEn : b.nameAr}
+                        </span>
+                        <span className="num block text-[13px] text-muted">
+                          {b.lines.length > 1 &&
+                            `${locale === "en" && line.nameEn ? line.nameEn : line.nameAr} · `}
+                          {t("bundleSessions", {
+                            n: formatNumber(
+                              b.lines.reduce((n, l) => n + l.sessions, 0),
+                              locale,
+                            ),
+                          })}{" "}
+                          · {formatMoney(b.priceFils, locale)}
                         </span>
                       </button>
                     );

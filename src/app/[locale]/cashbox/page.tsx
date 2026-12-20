@@ -142,7 +142,7 @@ export default function CashboxPage() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[15px] font-medium">
-                              {canOpenReceipt ? (
+                              {canOpenReceipt && r.amountFils > 0 ? (
                                 <Link href={`/receipts/${r.paymentId}`} className="hover:underline">
                                   {patient}
                                 </Link>
@@ -151,6 +151,7 @@ export default function CashboxPage() {
                               )}
                             </p>
                             <p className="text-[13px] text-muted">
+                              {r.amountFils < 0 && <span className="text-red-text-2">{t("refund")} · </span>}
                               {tb(`methods.${r.method}`)} · {t("receivedBy", { name: r.receivedByName })}
                             </p>
                           </div>

@@ -15,6 +15,7 @@ type Day = { day: string; free: string[]; taken: string[] };
 export function SlotPicker({
   serviceId,
   extraServiceIds = [],
+  bundleId = null,
   practitionerId,
   branchId = null,
   value,
@@ -22,6 +23,7 @@ export function SlotPicker({
 }: {
   serviceId: string;
   extraServiceIds?: string[];
+  bundleId?: string | null;
   practitionerId: string | null;
   branchId?: string | null;
   value: string | null;
@@ -36,7 +38,7 @@ export function SlotPicker({
 
   const more = extraServiceIds.map((id) => `&extra=${id}`).join("");
   const qs = (extra = "") =>
-    `/api/book/slots?service=${serviceId}${more}${practitionerId ? `&practitioner=${practitionerId}` : ""}${branchId ? `&branch=${branchId}` : ""}${extra}`;
+    `/api/book/slots?service=${serviceId}${more}${practitionerId ? `&practitioner=${practitionerId}` : ""}${branchId ? `&branch=${branchId}` : ""}${bundleId ? `&bundle=${bundleId}` : ""}${extra}`;
 
   useEffect(() => {
     let cancelled = false;

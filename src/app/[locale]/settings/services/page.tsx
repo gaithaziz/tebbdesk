@@ -1,6 +1,8 @@
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { BundleFormDialog } from "@/features/bundles/bundle-form";
+import { listBundles } from "@/features/bundles/service";
 import { ActiveToggle } from "@/features/settings/active-toggle";
 import { listServices } from "@/features/settings/service";
 import { ServiceFormDialog } from "@/features/settings/service-form";
@@ -26,7 +28,14 @@ export default function ServicesPage() {
             memberId: ctx.member.id,
             role: ctx.member.role,
           };
-          const rows = await withTenant(ctx.clinic.id, (tx) => listServices(tx, actor));
+          const { rows, bundles } = await withTenant(ctx.clinic.id, async (tx) => ({
+            rows: await listServices(tx, actor),
+            bundles: await listBundles(tx),
+          }));
+          const tb = await getTranslations("Settings.bundles");
+          const options = rows
+            .filter((r) => r.active)
+            .map((r) => ({ id: r.id, name: locale === "en" && r.nameEn ? r.nameEn : r.nameAr }));
           type Rows = typeof rows;
           const renderServices = (rows: Rows) => (
             <>
@@ -140,6 +149,66 @@ export default function ServicesPage() {
                     </details>
                   )}{" "}
                 </>
+              )}
+              {options.length > 0 && (
+                <section className="mt-8" aria-label={tb("title")}>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h2 className="text-[18px] font-semibold">{tb("title")}</h2>
+                    <BundleFormDialog
+                      services={options}
+                      triggerClassName="rounded-button border border-line-strong px-4 py-2 font-medium hover:bg-surface-2"
+                    />
+                  </div>
+                  {bundles.length === 0 ? (
+                    <p className="rounded-card border border-line bg-surface px-4 py-4 text-muted">
+                      {tb("empty")}
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-line-soft rounded-card border border-line bg-surface">
+                      {bundles.map((b) => (
+                        <li
+                          key={b.id}
+                          className={`flex items-center gap-3 px-4 py-3 ${b.active ? "" : "text-faint"}`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium">
+                              {locale === "en" && b.nameEn ? b.nameEn : b.nameAr}
+                              {!b.active && (
+                                <span className="ms-2 text-[13px] text-muted">{t("inactive")}</span>
+                              )}
+                            </p>
+                            <p className="num text-[14px] text-muted">
+                              {b.lines
+                                .map(
+                                  (l) =>
+                                    `${locale === "en" && l.nameEn ? l.nameEn : l.nameAr} × ${formatNumber(l.sessions, locale)}`,
+                                )
+                                .join(" + ")}
+                              {b.lines.some((l) => !l.active) && (
+                                <span className="ms-2 text-red-text-2">{tb("lineStopped")}</span>
+                              )}
+                            </p>
+                          </div>
+                          <span className="num whitespace-nowrap">{formatMoney(b.priceFils, locale)}</span>
+                          <BundleFormDialog
+                            services={options}
+                            triggerClassName="rounded-control px-2.5 py-1 text-[14px] hover:bg-surface-2"
+                            bundle={{
+                              id: b.id,
+                              nameAr: b.nameAr,
+                              nameEn: b.nameEn,
+                              price: formatMoney(b.priceFils, "en", { unit: false }).replace(/,/g, ""),
+                              lines: b.lines.map((l) => ({ serviceId: l.serviceId, sessions: l.sessions })),
+                              validDays: b.validDays,
+                              isBookableOnline: b.isBookableOnline,
+                              active: b.active,
+                            }}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               )}
             </Page>
           );

@@ -32,6 +32,7 @@ import {
   patients,
   payments,
   services,
+  bundles,
   subscriptionPayments,
   supportGrants,
   users,
@@ -117,6 +118,19 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       ),
     ).rejects.toThrow();
     await owner.delete(services).where(sql`clinic_id in (${clinicA}, ${clinicB})`);
+  });
+
+  it("isolates bundles per clinic and never deletes them", async () => {
+    await owner.insert(bundles).values({ clinicId: clinicA, nameAr: "باقة", priceFils: 1, lines: [] });
+    expect(await runAsTenant(app, clinicB, (tx) => tx.select().from(bundles))).toEqual([]);
+    expect(await runAsTenant(app, clinicA, (tx) => tx.select().from(bundles))).toHaveLength(1);
+    await expect(
+      runAsTenant(app, clinicB, (tx) =>
+        tx.insert(bundles).values({ clinicId: clinicA, nameAr: "تسلل", priceFils: 1, lines: [] }),
+      ),
+    ).rejects.toThrow();
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(bundles))).rejects.toThrow();
+    await owner.delete(bundles).where(sql`clinic_id = ${clinicA}`);
   });
 
   it("isolates appointments per clinic and refuses cross-clinic access", async () => {

@@ -1154,8 +1154,10 @@ export async function patientAccount(tx: Tx, a: Actor, patientId: string): Promi
     .filter((i) => OPEN.includes(i.status as (typeof OPEN)[number]))
     .map((i) => {
       const mine = lines.filter((l) => l.invoiceId === i.id);
-      const amounts = mine.map((l) => l.qty * l.unitPriceFils);
-      const left = leftPerLine(amounts, i.paidFils + i.discountFils);
+      // A negative line (a bundle ended early) covers part of the others rather than showing as something owed.
+      const amounts = mine.map((l) => Math.max(0, l.qty * l.unitPriceFils));
+      const takenBack = mine.reduce((s, l) => s - Math.min(0, l.qty * l.unitPriceFils), 0);
+      const left = leftPerLine(amounts, i.paidFils + i.discountFils + takenBack);
       return {
         id: i.id,
         number: i.number,
@@ -1271,7 +1273,7 @@ export async function getReceipt(tx: Tx, a: Actor, paymentId: string): Promise<R
     .innerJoin(patients, eq(patients.id, payments.patientId))
     .innerJoin(members, eq(members.id, payments.receivedBy))
     .innerJoin(users, eq(users.id, members.userId))
-    .where(and(eq(payments.id, paymentId), isNull(payments.deletedAt)));
+    .where(and(eq(payments.id, paymentId), isNull(payments.deletedAt), gt(payments.amountFils, 0)));
   if (!row) return null;
   const group = await tx
     .select({ payment: payments, invoice: invoices })
@@ -1368,7 +1370,8 @@ export async function deleteReceipt(
     .select()
     .from(payments)
     .where(and(eq(payments.id, paymentId), isNull(payments.deletedAt)));
-  if (!first) return { ok: false, error: "not_found" };
+  // Money handed back when a bundle ended is not a receipt that can be deleted.
+  if (!first || first.amountFils < 0) return { ok: false, error: "not_found" };
   // Locked, so two deletes of the same receipt at once can't both take its money off the bill.
   const rows = await tx
     .select()
@@ -1397,6 +1400,9 @@ export async function deleteReceipt(
     if ((await invoicesWithUsedPackage(tx, liveIds)).size > 0) return { ok: false, error: "package_used" };
   }
 
+  // Part of this money was already handed back: taking the whole receipt off would leave less than nothing paid.
+  if (bills.some((b) => b.paidFils < (perInvoice.get(b.id) ?? 0)))
+    return { ok: false, error: "bill_has_other_payments" };
   for (const b of bills) {
     const paid = b.paidFils - (perInvoice.get(b.id) ?? 0);
     const status =

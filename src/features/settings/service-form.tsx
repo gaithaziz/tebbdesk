@@ -126,7 +126,7 @@ export function ServiceFormDialog({
                 {err("durationMin")}
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[14px] font-medium">{t("price")} *</span>
+                <span className="text-[14px] font-medium">{t("price")}</span>
                 <input
                   name="price"
                   dir="ltr"
@@ -134,6 +134,7 @@ export function ServiceFormDialog({
                   defaultValue={service?.price ?? ""}
                   className={`${field} num`}
                 />
+                <span className="text-[13px] text-muted">{t("priceFree")}</span>
                 {err("price")}
               </label>
             </div>

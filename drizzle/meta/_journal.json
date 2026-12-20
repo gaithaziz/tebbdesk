@@ -512,6 +512,20 @@
       "when": 1797690231985,
       "tag": "0072_lazy_king_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797756157146,
+      "tag": "0073_easy_the_fallen",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797756157784,
+      "tag": "0074_bundles_revoke",
+      "breakpoints": true
     }
   ]
 }

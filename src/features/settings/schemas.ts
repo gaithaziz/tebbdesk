@@ -18,7 +18,8 @@ export const serviceSchema = z.object({
     .min(5, "durationInvalid")
     .max(480, "durationInvalid"),
   price: z.string().transform((v, ctx) => {
-    const fils = parseMoneyToFils(v);
+    // An empty box is a free service (a free check-up).
+    const fils = v.trim() === "" ? 0 : parseMoneyToFils(v);
     if (fils === null || fils > 100_000_000) ctx.addIssue({ code: "custom", message: "priceInvalid" });
     return fils ?? 0;
   }),

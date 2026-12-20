@@ -4,6 +4,7 @@ import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
 import {
   appointments,
+  bundles,
   members,
   messages,
   packages,
@@ -22,6 +23,7 @@ import type { RoleKey } from "@/server/permissions/matrix";
 import { patientSearchCondition } from "@/features/patients/service";
 import { dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
 import { addVisitToInvoice, removeVisitFromInvoice } from "@/features/billing/service";
+import { bookableBundles, bundleLeft, startBundle } from "@/features/bundles/service";
 import { consumePackageSession, returnPackageSession } from "@/features/packages/service";
 import { syncItemsWithAppointment } from "@/features/plans/service";
 import { expandSchedule, type ScheduleDay, type ScheduleEnd } from "./schedule";
@@ -118,7 +120,11 @@ export async function getBookingOptions(tx: Tx, a: Actor) {
   ]);
   const practitioners =
     scope === "own" ? practitionerRows.filter((p) => p.memberId === a.memberId) : practitionerRows;
-  return { services: serviceRows as ServiceOption[], practitioners: practitioners as PractitionerOption[] };
+  return {
+    services: serviceRows as ServiceOption[],
+    bundles: await bookableBundles(tx),
+    practitioners: practitioners as PractitionerOption[],
+  };
 }
 
 /** Opening hours for the calendar and slot finder (any role that can see appointments). */
@@ -185,8 +191,10 @@ export async function listAppointments(
       serviceNameAr: services.nameAr,
       serviceNameEn: services.nameEn,
       extraServiceIds: appointments.extraServiceIds,
+      bundleName: bundles.nameAr,
     })
     .from(appointments)
+    .leftJoin(bundles, eq(bundles.id, appointments.bundleId))
     .innerJoin(patients, eq(patients.id, appointments.patientId))
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .where(
@@ -237,7 +245,7 @@ export async function listAppointments(
     },
     service: {
       id: r.serviceId,
-      nameAr: named(r.serviceNameAr, r.extraServiceIds),
+      nameAr: [named(r.serviceNameAr, r.extraServiceIds), r.bundleName].filter(Boolean).join(" · "),
       nameEn: r.serviceNameEn && named(r.serviceNameEn, r.extraServiceIds, "en"),
     },
   }));
@@ -353,6 +361,8 @@ export async function createAppointment(
     serviceId: string;
     /** More services in the same visit: the block is as long as all of them. */
     extraServiceIds?: string[];
+    /** Booked as this ready bundle; `serviceId` is the service of the bundle this visit is for. */
+    bundleId?: string | null;
     practitionerId: string;
     startsAt: Date;
     note?: string | null;
@@ -392,6 +402,18 @@ export async function createAppointment(
   if (!service) return { ok: false, error: "service_not_found" };
   if (!practitioner) return { ok: false, error: "practitioner_not_found" };
   if (!branch) return { ok: false, error: "no_branch" };
+  // A patient already on this bundle just uses a session: the visit carries the bundle only when it has to start one.
+  let bundleId: string | null = null;
+  if (input.bundleId) {
+    const bundle = (await bookableBundles(tx)).find((b) => b.id === input.bundleId);
+    if (
+      !bundle ||
+      input.extraServiceIds?.length ||
+      !bundle.lines.some((l) => l.serviceId === input.serviceId)
+    )
+      return { ok: false, error: "service_not_found" };
+    if ((await bundleLeft(tx, input.patientId, bundle.id)).length === 0) bundleId = bundle.id;
+  }
   if (input.roomId) {
     const [room] = await tx
       .select({ id: rooms.id })
@@ -417,6 +439,7 @@ export async function createAppointment(
           practitionerId: input.practitionerId,
           serviceId: input.serviceId,
           extraServiceIds: service.extraIds,
+          bundleId,
           startsAt: input.startsAt,
           endsAt,
           note: input.note ?? null,
@@ -700,6 +723,7 @@ export async function flowAppointment(
   if (action === "end_session") {
     // Completing a visit uses a session from the patient's package for this service, or else bills it:
     // creates or extends the patient's open invoice.
+    if (appt.bundleId) await startBundle(tx, a, appt.patientId, appt.bundleId, now);
     for (const serviceId of [appt.serviceId, ...appt.extraServiceIds]) {
       const visit = { appointmentId: id, patientId: appt.patientId, serviceId };
       if (!(await consumePackageSession(tx, a, visit, now))) await addVisitToInvoice(tx, a, visit);
@@ -907,7 +931,10 @@ export async function createSchedule(tx: Tx, a: Actor, input: ScheduleInput): Pr
     const res = await createAppointment(
       tx,
       a,
-      first ? { ...one, startsAt } : { ...one, startsAt, overrideBlock: false, overrideRoom: false },
+      first
+        ? { ...one, startsAt }
+        : // Later visits of a series use the bundle's sessions; they never start another one.
+          { ...one, startsAt, bundleId: null, overrideBlock: false, overrideRoom: false },
       { seriesId },
     );
     if (res.ok) placed.push({ startsAt, id: res.id });

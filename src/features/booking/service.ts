@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/service";
 import { withExtraNames } from "@/features/appointments/service";
+import { bookableBundles, bundleLeft } from "@/features/bundles/service";
 import { findFreeSlots, type Busy, type Hours } from "@/features/appointments/slots";
 import { ACTIVE_STATUSES } from "@/features/appointments/state";
 import { normalizePhone, phoneSearchKey } from "@/lib/format";
@@ -12,6 +13,7 @@ import {
   appointments,
   auditLog,
   branches,
+  bundles,
   clinics,
   members,
   patients,
@@ -94,6 +96,16 @@ export type PublicOptions = {
     priceFils: number | null;
   }[];
   practitioners: { id: string; name: string }[];
+  /** Ready bundles offered online. The visit booked is for `serviceId`, the first service in the bundle. */
+  bundles: {
+    id: string;
+    nameAr: string;
+    nameEn: string | null;
+    priceFils: number | null;
+    serviceId: string;
+    durationMin: number;
+    sessions: number;
+  }[];
 };
 
 async function bookablePractitioners(tx: Tx, settings: BookingSettings) {
@@ -123,7 +135,18 @@ export async function publicOptions(tx: Tx, clinic: PublicClinic): Promise<Publi
     .where(and(eq(services.active, true), eq(services.isBookableOnline, true)))
     .orderBy(asc(services.nameAr));
   const shown = clinic.settings.showPrices ? svc : svc.map((x) => ({ ...x, priceFils: null }));
-  return { services: shown, practitioners: await bookablePractitioners(tx, clinic.settings) };
+  const bundles = (await bookableBundles(tx))
+    .filter((b) => b.isBookableOnline)
+    .map((b) => ({
+      id: b.id,
+      nameAr: b.nameAr,
+      nameEn: b.nameEn,
+      priceFils: clinic.settings.showPrices ? b.priceFils : null,
+      serviceId: b.lines[0].serviceId,
+      durationMin: b.lines[0].durationMin,
+      sessions: b.lines.reduce((n, l) => n + l.sessions, 0),
+    }));
+  return { services: shown, practitioners: await bookablePractitioners(tx, clinic.settings), bundles };
 }
 
 // ───────────────────────── slots ─────────────────────────
@@ -132,9 +155,17 @@ type SlotQuery = {
   serviceId: string;
   /** More services in the same visit: the slot is as long as all of them. */
   extraServiceIds?: string[];
+  /** Booking a bundle: its service can be booked even when it isn't offered online by itself. */
+  bundleId?: string | null;
   practitionerId?: string | null;
   exceptAppointmentId?: string;
 };
+
+/** The online bundle that holds this service, or null. */
+async function onlineBundle(tx: Tx, bundleId: string, serviceId: string) {
+  const b = (await bookableBundles(tx)).find((x) => x.id === bundleId && x.isBookableOnline);
+  return b?.lines.some((l) => l.serviceId === serviceId) ? b : null;
+}
 
 /** The services after the first one, without repeats. */
 const extrasOf = (serviceId: string, extra: string[] = []) =>
@@ -149,10 +180,18 @@ async function freeSlots(
   opts: { day?: string; ignoreBusy?: boolean } = {},
 ): Promise<{ start: Date; end: Date; practitionerId: string }[]> {
   const wanted = [q.serviceId, ...extrasOf(q.serviceId, q.extraServiceIds)];
+  const viaBundle = q.bundleId ? await onlineBundle(tx, q.bundleId, q.serviceId) : null;
+  if (q.bundleId && (!viaBundle || wanted.length > 1)) return [];
   const chosen = await tx
     .select()
     .from(services)
-    .where(and(inArray(services.id, wanted), eq(services.active, true), eq(services.isBookableOnline, true)));
+    .where(
+      and(
+        inArray(services.id, wanted),
+        eq(services.active, true),
+        viaBundle ? undefined : eq(services.isBookableOnline, true),
+      ),
+    );
   if (chosen.length !== wanted.length) return [];
   let ids = (await bookablePractitioners(tx, clinic.settings)).map((p) => p.id);
   if (q.practitionerId) ids = ids.filter((id) => id === q.practitionerId);
@@ -244,6 +283,7 @@ export async function daySlots(
 export type OnlineBookingInput = {
   serviceId: string;
   extraServiceIds?: string[];
+  bundleId?: string | null;
   /** Null or missing = any practitioner. */
   practitionerId?: string | null;
   startsAt: Date;
@@ -336,12 +376,29 @@ export async function createOnlineBooking(
     );
   if (Number(n) >= 2) return { ok: false, error: "too_many_bookings" };
 
+  // Match by phone, else create an unverified online patient.
+  const [existing] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(and(eq(patients.phone, phone), isNull(patients.deletedAt)));
+  // Someone already on the bundle uses one of its remaining sessions; nothing on the page says so.
+  let serviceId = input.serviceId;
+  let startsBundle: string | null = null;
+  if (input.bundleId) {
+    const bundle = await onlineBundle(tx, input.bundleId, input.serviceId);
+    if (!bundle || input.extraServiceIds?.length) return { ok: false, error: "slot_taken" };
+    const left = existing ? await bundleLeft(tx, existing.id, bundle.id, now) : [];
+    if (left.length === 0) startsBundle = bundle.id;
+    else if (!left.includes(serviceId)) serviceId = left[0];
+  }
+
   const slot = await chooseSlot(
     tx,
     clinic,
     {
-      serviceId: input.serviceId,
+      serviceId,
       extraServiceIds: input.extraServiceIds,
+      bundleId: input.bundleId,
       practitionerId: input.practitionerId,
     },
     input.startsAt,
@@ -349,11 +406,6 @@ export async function createOnlineBooking(
   );
   if (!slot) return { ok: false, error: "slot_taken" };
 
-  // Match by phone, else create an unverified online patient.
-  const [existing] = await tx
-    .select({ id: patients.id })
-    .from(patients)
-    .where(and(eq(patients.phone, phone), isNull(patients.deletedAt)));
   let patientId = existing?.id;
   if (!patientId) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${clinic.id}))`);
@@ -388,8 +440,9 @@ export async function createOnlineBooking(
           branchId: clinic.branchId,
           patientId: patientId!,
           practitionerId: slot.practitionerId,
-          serviceId: input.serviceId,
-          extraServiceIds: extrasOf(input.serviceId, input.extraServiceIds),
+          serviceId,
+          bundleId: startsBundle,
+          extraServiceIds: extrasOf(serviceId, input.extraServiceIds),
           startsAt: input.startsAt,
           endsAt: slot.endsAt,
           status: pending ? "booked" : "confirmed",
@@ -422,6 +475,7 @@ export type ManagedBooking = {
   pending: boolean;
   serviceId: string;
   extraServiceIds: string[];
+  bundleId: string | null;
   /** Every booked service, joined with « + ». */
   serviceNameAr: string;
   serviceNameEn: string | null;
@@ -446,9 +500,11 @@ export async function bookingByToken(
       a: appointments,
       branch: branches,
       svc: services,
+      bundle: bundles,
       practitionerName: users.name,
     })
     .from(appointments)
+    .leftJoin(bundles, eq(bundles.id, appointments.bundleId))
     .innerJoin(branches, eq(branches.id, appointments.branchId))
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .innerJoin(members, eq(members.id, appointments.practitionerId))
@@ -483,12 +539,19 @@ export async function bookingByToken(
     pending: row.a.pendingApproval,
     serviceId: row.svc.id,
     extraServiceIds: extra,
-    serviceNameAr: names(row.svc.nameAr, extra),
-    serviceNameEn: row.svc.nameEn ? names(row.svc.nameEn, extra, "en") : null,
+    bundleId: row.a.bundleId,
+    serviceNameAr: row.bundle?.nameAr ?? names(row.svc.nameAr, extra),
+    serviceNameEn: row.bundle
+      ? row.bundle.nameEn
+      : row.svc.nameEn
+        ? names(row.svc.nameEn, extra, "en")
+        : null,
     practitionerId: row.a.practitionerId,
     practitionerName: row.practitionerName,
     priceFils: clinic.settings.showPrices
-      ? extraPrices.reduce((sum, s) => sum + s.priceFils, row.svc.priceFils)
+      ? row.bundle
+        ? row.bundle.priceFils
+        : extraPrices.reduce((sum, s) => sum + s.priceFils, row.svc.priceFils)
       : null,
     canChange:
       !row.branch.deletedAt &&
@@ -537,6 +600,7 @@ export async function changeByToken(
     {
       serviceId: b.serviceId,
       extraServiceIds: b.extraServiceIds,
+      bundleId: b.bundleId,
       practitionerId,
       exceptAppointmentId: b.id,
     },

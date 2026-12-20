@@ -1,5 +1,6 @@
 "use server";
 
+import type { BundleView } from "@/features/bundles/service";
 import { z } from "zod";
 import { listRooms } from "@/features/calendar/service";
 import { withTenant } from "@/server/db";
@@ -29,6 +30,7 @@ import { SCHEDULE_MAX_SESSIONS, SCHEDULE_MAX_WEEKS } from "./schedule";
 
 export type BookingOptions = {
   services: ServiceOption[];
+  bundles: BundleView[];
   practitioners: PractitionerOption[];
   rooms: { id: string; name: string }[];
 };
@@ -94,6 +96,7 @@ const createInput = z.object({
   patientId: z.uuid(),
   serviceId: z.uuid(),
   extraServiceIds: z.array(z.uuid()).max(5).optional(),
+  bundleId: z.uuid().nullish(),
   practitionerId: z.uuid(),
   startsAt: iso,
   note: z

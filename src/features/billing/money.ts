@@ -52,9 +52,11 @@ export function statusAfterPayment(
 
 /** The latest visit's lines on an invoice (see visitShare). */
 export function visitLines<T extends { appointmentId: string | null }>(items: T[]): T[] {
-  const last = items.at(-1);
+  // Lines with a negative price are what was taken back when a bundle ended: never part of a visit.
+  const charged = items.filter((i) => ((i as { unitPriceFils?: number }).unitPriceFils ?? 0) >= 0);
+  const last = charged.at(-1);
   if (!last) return [];
-  return last.appointmentId ? items.filter((i) => i.appointmentId === last.appointmentId) : [last];
+  return last.appointmentId ? charged.filter((i) => i.appointmentId === last.appointmentId) : [last];
 }
 
 /**

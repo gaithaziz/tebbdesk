@@ -59,8 +59,7 @@ export function WalkIn({ className }: { className: string }) {
     // The first thing to fill in, not the close button (nothing to focus when the patient is already chosen).
     requestAnimationFrame(() => searchInput.current?.focus());
     getBookingOptionsAction().then((res) => {
-      if (res.ok && "services" in res)
-        setOptions({ services: res.services, practitioners: res.practitioners, rooms: res.rooms });
+      if (res.ok && "services" in res) setOptions(res);
     });
   }
 
