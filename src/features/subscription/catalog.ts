@@ -117,4 +117,4 @@ export function suggestedAmountFils(
 }
 
 /** TebbDesk's sales WhatsApp number (the same one the landing page's form opens), digits only. */
-export const SALES_WHATSAPP = "962781503346";
+export const SALES_WHATSAPP = "962722066883";
