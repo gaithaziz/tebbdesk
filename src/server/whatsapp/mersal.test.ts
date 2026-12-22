@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MersalProvider } from "./mersal";
 
+// No database or secrets needed here: CI's unit run has none of the app's settings.
+vi.mock("@/server/env", () => ({ getEnv: () => ({ NODE_ENV: "test" }) }));
+
 const provider = new MersalProvider();
 const conn = { apiKey: "test-key-not-real", displayPhone: null };
 const input = {

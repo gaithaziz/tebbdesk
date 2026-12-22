@@ -33,9 +33,11 @@ export class MersalProvider implements WhatsAppProvider {
    * have been sent, and there is no id to check, so it goes to the staff's list instead of going out twice.
    */
   async sendTemplate(conn: ProviderConnection, input: SendInput): Promise<{ providerMessageId: string }> {
+    // Read outside the `try`: a broken setting must not look like "no answer from Mersal".
+    const base = getEnv().MERSAL_API_BASE_URL ?? BASE;
     let res: Response;
     try {
-      res = await fetch(`${getEnv().MERSAL_API_BASE_URL ?? BASE}/api/MersalWhatsappApi/SendWhatsappMessage`, {
+      res = await fetch(`${base}/api/MersalWhatsappApi/SendWhatsappMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-API-KEY": conn.apiKey },
         body: JSON.stringify({
