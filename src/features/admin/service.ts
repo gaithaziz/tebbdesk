@@ -1,5 +1,6 @@
 import { hashPassword } from "better-auth/crypto";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
+import { encryptSecret } from "@/server/secrets";
 import type { Db } from "@/server/db";
 import {
   accounts,
@@ -8,12 +9,14 @@ import {
   clinics,
   files,
   members,
+  messages,
   patients,
   sessions,
   subscriptionPayments,
   supportGrants,
   twoFactors,
   users,
+  whatsappConnections,
   type ClinicStatus,
   type Plan,
   type SubscriptionMethod,
@@ -520,4 +523,147 @@ export async function setContact(
     clinicId: input.clinicId,
   });
   return true;
+}
+
+// ---- WhatsApp sending (docs/WHATSAPP-AUTOMATION-PLAN.md §4): the key for a clinic's provider account, and its mode.
+
+export type WhatsAppState = {
+  mode: "manual" | "automatic";
+  connection: {
+    provider: "mersal" | "fake";
+    status: "connected" | "revoked" | "error";
+    keyHint: string | null;
+    savedAt: Date;
+    lastError: string | null;
+  } | null;
+  /** Counts of the last 7 days: no patient, no text. */
+  week: { sent: number; delivered: number; read: number; failed: number; waiting: number };
+};
+
+export async function getWhatsAppState(db: Db, clinicId: string, now = new Date()): Promise<WhatsAppState> {
+  const [clinic] = await db
+    .select({ mode: clinics.whatsappMode })
+    .from(clinics)
+    .where(eq(clinics.id, clinicId));
+  const [conn] = await db
+    .select({
+      provider: whatsappConnections.provider,
+      status: whatsappConnections.status,
+      keyHint: whatsappConnections.keyHint,
+      savedAt: whatsappConnections.updatedAt,
+      lastError: whatsappConnections.lastError,
+    })
+    .from(whatsappConnections)
+    .where(eq(whatsappConnections.clinicId, clinicId));
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const rows = await db
+    .select({ status: messages.status, n: sql<number>`count(*)` })
+    .from(messages)
+    .where(and(eq(messages.clinicId, clinicId), eq(messages.channel, "api"), gte(messages.createdAt, since)))
+    .groupBy(messages.status);
+  const n = (s: string) => Number(rows.find((r) => r.status === s)?.n ?? 0);
+  return {
+    mode: clinic?.mode ?? "manual",
+    connection: conn ?? null,
+    week: {
+      sent: n("sent") + n("delivered") + n("read"),
+      delivered: n("delivered") + n("read"),
+      read: n("read"),
+      failed: n("failed"),
+      waiting: n("scheduled"),
+    },
+  };
+}
+
+export type KeyResult =
+  { ok: true } | { ok: false; error: "no_encryption_key" | "not_found" | "fake_not_allowed" };
+
+/**
+ * Saves (or replaces) the clinic's provider key, encrypted. The key is never read back: the console only ever sees the
+ * last four characters. Audited without the key.
+ */
+export async function saveWhatsAppKey(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; apiKey: string; provider: "mersal" | "fake" },
+  encryptionKey: string | undefined,
+  fakeAllowed: boolean,
+): Promise<KeyResult> {
+  if (!encryptionKey) return { ok: false, error: "no_encryption_key" };
+  if (input.provider === "fake" && !fakeAllowed) return { ok: false, error: "fake_not_allowed" };
+  const [clinic] = await db.select({ id: clinics.id }).from(clinics).where(eq(clinics.id, input.clinicId));
+  if (!clinic) return { ok: false, error: "not_found" };
+  const values = {
+    provider: input.provider,
+    tokenEncrypted: encryptSecret(input.apiKey, encryptionKey),
+    keyHint: input.apiKey.slice(-4),
+    status: "connected" as const,
+    lastError: null,
+    lastCheckedAt: null,
+  };
+  await db
+    .insert(whatsappConnections)
+    .values({ clinicId: input.clinicId, ...values })
+    .onConflictDoUpdate({ target: whatsappConnections.clinicId, set: values });
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "whatsapp.key_save",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+    reason: input.provider,
+  });
+  return { ok: true };
+}
+
+/** Removes the key and puts the clinic back on manual. The caller then hands waiting messages to the manual lists. */
+export async function removeWhatsAppKey(db: Db, admin: Admin, clinicId: string): Promise<boolean> {
+  await db.delete(whatsappConnections).where(eq(whatsappConnections.clinicId, clinicId));
+  const done = await db
+    .update(clinics)
+    .set({ whatsappMode: "manual" })
+    .where(eq(clinics.id, clinicId))
+    .returning({ id: clinics.id });
+  if (!done.length) return false;
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "whatsapp.key_remove",
+    entity: "clinic",
+    entityId: clinicId,
+    clinicId,
+  });
+  return true;
+}
+
+export type ModeResult = { ok: true; changed: boolean } | { ok: false; error: "no_key" | "not_found" };
+
+/** Manual ↔ automatic. Automatic needs a saved key. Audited with the old and new value. */
+export async function setWhatsAppMode(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; mode: "manual" | "automatic" },
+): Promise<ModeResult> {
+  const [clinic] = await db
+    .select({ mode: clinics.whatsappMode })
+    .from(clinics)
+    .where(eq(clinics.id, input.clinicId));
+  if (!clinic) return { ok: false, error: "not_found" };
+  if (input.mode === "automatic") {
+    const [conn] = await db
+      .select({ id: whatsappConnections.id })
+      .from(whatsappConnections)
+      .where(eq(whatsappConnections.clinicId, input.clinicId));
+    if (!conn) return { ok: false, error: "no_key" };
+  }
+  if (clinic.mode === input.mode) return { ok: true, changed: false };
+  await db.update(clinics).set({ whatsappMode: input.mode }).where(eq(clinics.id, input.clinicId));
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: "whatsapp.mode",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+    reason: `${clinic.mode} → ${input.mode}`,
+  });
+  return { ok: true, changed: true };
 }

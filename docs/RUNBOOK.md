@@ -110,3 +110,36 @@ Do these once after the first deploy, before any real clinic's data goes in (the
 4. **R2 buckets** are private (no public URL) and CORS allows only the app origins.
 5. **Neon roles:** `select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('app_user','tebbak_migrator','platform_admin');` shows `false` for `app_user` and `platform_admin` on both columns, and `rolsuper` false for the migrator.
 6. **GitHub:** the `production` environment has a required reviewer; Settings → Actions → General → Workflow permissions is "Read repository contents".
+
+## Automatic WhatsApp sending (a clinic on the Mersal plan)
+
+Status 2026-12-22: built, and tested against a fake and a stubbed Mersal. **No real message has been sent yet.** Test one clinic end to end before relying on it. It is outbound only (reminders and after-visit follow-ups): patients reply to the clinic's own WhatsApp and staff answer there.
+
+Per clinic:
+
+1. The clinic's own Mersal account (admin.mersalapp.com): connect its WhatsApp number (Connect WhatsApp; it can keep using the WhatsApp Business app). Leave Mersal's auto-reply off.
+2. In the same account, create two templates, category **Utility**, language **Arabic (`ar`)**, with exactly these names and texts, and wait for Meta's approval. The clinic's WhatsApp card in super-admin has both under «قوالب مرسال», with copy buttons.
+
+   `tebbdesk_reminder` ({{1}} patient, {{2}} clinic, {{3}} date, {{4}} time, {{5}} doctor):
+
+   ```text
+   مرحبًا {{1}}، نذكّرك بموعدك في {{2}} يوم {{3}} الساعة {{4}} مع {{5}}. للتأكيد أو الإلغاء ردّ على هذه الرسالة.
+   ```
+
+   `tebbdesk_followup` ({{1}} patient, {{2}} clinic, {{3}} details; `details` is the next visit and, if the clinic chose it, the amount owed):
+
+   ```text
+   مرحبًا {{1}}، شكرًا لزيارتك {{2}}. {{3}} نتمنى لك دوام الصحة.
+   ```
+
+3. Developer Portal › API Keys: copy the key. Super-admin › the clinic › «واتساب التلقائي»: flip the switch, paste it, press «تشغيل». The key is never shown again; the switch then turns it off and on, and «تغيير» replaces or deletes it.
+4. The clinic chooses timing under Settings › WhatsApp messages. Its own texts there apply to messages sent by hand, not to automatic ones.
+
+Behaviour and limits:
+
+- "Sent" means Mersal accepted the message. Mersal documents no delivery or read reports.
+- A refused message, a bad key or a missing template puts the reminder or follow-up on the staff's manual list. So does a timeout (the message may have gone out, so staff should check before resending); only 429 and 503 are retried.
+- To stop a clinic, turn off the switch; nearby messages return to its manual list.
+- Delivery log: Settings › WhatsApp messages › automatic message log.
+- Nothing to set on Render: clinics' keys are encrypted with a key derived from `BETTER_AUTH_SECRET` (an explicit `WHATSAPP_TOKEN_KEY` wins). Do not rotate `BETTER_AUTH_SECRET` without re-typing them.
+- Outside production nothing reaches Mersal unless `MERSAL_API_BASE_URL` is set.

@@ -56,6 +56,11 @@ export const clinics = pgTable(
     storageLimitGb: integer("storage_limit_gb"),
     /** The clinic's contact phone for TebbDesk (E.164), set by the platform; not shown to patients. */
     contactPhone: text("contact_phone"),
+    /**
+     * How WhatsApp messages go out (docs/WHATSAPP-AUTOMATION-PLAN.md). Set by the platform only: the app role has no
+     * UPDATE on this column (column grants, migration 0045). `automatic` needs a saved provider key.
+     */
+    whatsappMode: text("whatsapp_mode").$type<"manual" | "automatic">().notNull().default("manual"),
     ...timestamps,
   },
   () => [

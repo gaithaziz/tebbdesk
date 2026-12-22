@@ -39,6 +39,19 @@ export async function bundleFlow(page: Page, locale: Locale) {
   await card.getByRole("button", { name: msg(locale, "ReminderText.save") }).click();
   await expect(page.getByText(msg(locale, "ReminderText.saved"))).toBeVisible();
   await shot("messages-settings");
+
+  // The owner chooses when the reminder goes out (manual clinic: only "days before" is open), and it is kept.
+  const when = page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`));
+  await when.selectOption("days:2");
+  await page.getByRole("button", { name: msg(locale, "Messaging.save") }).click();
+  await expect(page.getByText(msg(locale, "Messaging.saved"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`))).toHaveValue(
+    "days:2",
+  );
+  await page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`)).selectOption("days:1"); // the other flows read tomorrow's list
+  await page.getByRole("button", { name: msg(locale, "Messaging.save") }).click();
+  await expect(page.getByText(msg(locale, "Messaging.saved"))).toBeVisible();
   await card.getByRole("button", { name: msg(locale, "ReminderText.reset") }).click();
   await expect(page.getByText(msg(locale, "ReminderText.resetDone"))).toBeVisible();
 

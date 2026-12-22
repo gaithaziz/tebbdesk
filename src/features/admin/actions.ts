@@ -8,6 +8,10 @@ import { captureError } from "@/server/monitoring";
 import { platformDb } from "@/server/db/platform";
 import { db as appDb, type Db } from "@/server/db";
 import { getEnv } from "@/server/env";
+import { releaseToManual } from "@/features/messaging/planner";
+import { runAsTenant } from "@/server/db";
+import { fakeAllowed } from "@/server/whatsapp";
+import { whatsappKey } from "@/server/secrets";
 import { SUPPORT_MODES } from "@/server/db/schema";
 import { issueSupportTicket } from "./support-entry";
 import {
@@ -16,10 +20,13 @@ import {
   issueOneTimePassword,
   recordPayment,
   resetTwoFactor,
+  removeWhatsAppKey,
   resumeClinic,
+  saveWhatsAppKey,
   setContact,
   setLimits,
   setStatus,
+  setWhatsAppMode,
   startSupport,
   type Admin,
 } from "./service";
@@ -182,4 +189,46 @@ export async function oneTimePasswordAction(input: unknown) {
     ok: true as const,
     password: await issueOneTimePassword(db, admin, parsed.data),
   }));
+}
+
+const keyInput = z.object({
+  clinicId: z.uuid(),
+  // The key is typed in the console. No spaces; the length is only a sanity check, not a format claim about a provider.
+  apiKey: z.string().trim().min(8).max(500).regex(/^\S+$/),
+  provider: z.enum(["mersal", "fake"]).default("mersal"),
+});
+
+export async function saveWhatsAppKeyAction(input: unknown) {
+  const parsed = keyInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("saveWhatsAppKey", (db, admin) =>
+    saveWhatsAppKey(db, admin, parsed.data, whatsappKey(getEnv()), fakeAllowed()),
+  );
+}
+
+/** Waiting automatic messages go back to the manual lists whenever a clinic stops being automatic. */
+async function handBack(clinicId: string) {
+  await runAsTenant(appDb(), clinicId, (tx) => releaseToManual(tx));
+}
+
+export async function removeWhatsAppKeyAction(clinicId: unknown) {
+  const id = z.uuid().safeParse(clinicId);
+  if (!id.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("removeWhatsAppKey", async (db, admin) => {
+    const ok = await removeWhatsAppKey(db, admin, id.data);
+    if (ok) await handBack(id.data);
+    return ok ? { ok: true as const } : { ok: false as const, error: "not_found" as const };
+  });
+}
+
+const modeInput = z.object({ clinicId: z.uuid(), mode: z.enum(["manual", "automatic"]) });
+
+export async function setWhatsAppModeAction(input: unknown) {
+  const parsed = modeInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("setWhatsAppMode", async (db, admin) => {
+    const res = await setWhatsAppMode(db, admin, parsed.data);
+    if (res.ok && res.changed && parsed.data.mode === "manual") await handBack(parsed.data.clinicId);
+    return res;
+  });
 }

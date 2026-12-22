@@ -62,6 +62,30 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   await back.getByRole("button", { name: msg(locale, "Admin.status.confirm") }).click();
   await expect(page.getByText(msg(locale, "Admin.status.active")).first()).toBeVisible();
 
+  // WhatsApp: a switch. The first time it asks for the key; off and on again; then delete. The key is never shown back.
+  const button = (key: string) =>
+    page.getByRole("button", { name: msg(locale, "Admin.whatsapp." + key), exact: true });
+  const toggle = page.getByRole("switch", { name: msg(locale, "Admin.whatsapp.title") });
+  await expect(toggle).not.toBeChecked();
+  // The two standard templates are there to copy into the clinic's Mersal account.
+  await page.getByText(msg(locale, "Admin.whatsapp.templates.title")).click();
+  await expect(page.getByText("tebbdesk_reminder", { exact: true })).toBeVisible();
+  await expect(page.getByText("tebbdesk_followup", { exact: true })).toBeVisible();
+  await toggle.click();
+  await page.getByLabel(msg(locale, "Admin.whatsapp.key")).fill("e2e-test-key-9876");
+  await button("turnOn").click();
+  await expect(page.getByText(msg(locale, "Admin.whatsapp.on"))).toBeVisible();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText(/9876/).first()).toBeVisible();
+  await expect(page.getByText("e2e-test-key-9876")).toHaveCount(0);
+  await toggle.click();
+  await expect(page.getByText(msg(locale, "Admin.whatsapp.off"))).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+  await button("changeKey").click();
+  await button("removeKey").click();
+  await expect(page.getByText(/9876/)).toHaveCount(0);
+  await expect(toggle).not.toBeChecked();
+
   // A reason is required. The default support grant is view-only and ends on the next request.
   const supportButton = (key: string) =>
     page.getByRole("button", { name: msg(locale, "Admin.support." + key), exact: true });

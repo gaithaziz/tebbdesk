@@ -113,7 +113,7 @@ undo, one step, same day: arrived → booked|confirmed · in_session → arrived
 
 ### Reminder message
 
-`scheduled → sent → delivered → read`, or `failed` (error shown to the owner). Quick replies (`confirm` / `cancel` / `reschedule`) arrive by webhook and update the appointment. In manual mode, a row is `pending_manual` until staff explicitly confirm sending after opening WhatsApp. A `sent_manual` entry records a staff report, never delivery. Active, approved bookings require both patient and appointment opt-in at launch and confirmation.
+`scheduled → sent → delivered → read`, or `failed`; also `skipped` (the visit was booked too late or too close) and `cancelled` (the visit changed or was cancelled before sending). `scheduled` rows carry `due_at`; the sender retries up to 3 times, then the first reminder and the follow-up return to the manual list (`pending_manual`) (error shown to the owner). Automatic sending is outbound only: with Mersal a message stops at `sent`, patients reply to the clinic's own WhatsApp, and staff update the appointment. Automatic messages use a standard wording; the clinic's own texts apply to messages sent by hand. In manual mode, a row is `pending_manual` until staff explicitly confirm sending after opening WhatsApp. A `sent_manual` entry records a staff report, never delivery. Active, approved bookings require both patient and appointment opt-in at launch and confirmation.
 
 ### Clinic lifecycle (subscription)
 

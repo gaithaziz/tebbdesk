@@ -128,6 +128,8 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 
 ## WhatsApp
 
+**Automatic sending (built 2026-12-22; outbound only, not yet tried with a real number).** Mersal's one call sends an approved template (`src/server/whatsapp/mersal.ts`); every clinic uses the same two standard templates, `tebbdesk_reminder` and `tebbdesk_followup` (docs/RUNBOOK.md). It offers no template submission, delivery reports or replies, so the approval states and webhook below are exercised only by the test fake. The platform owner sets each clinic to `manual` or `automatic` (`clinics.whatsapp_mode`, platform-only) and types the clinic's Mersal API key in the clinic page (stored encrypted (key derived from `BETTER_AUTH_SECRET`, or `WHATSAPP_TOKEN_KEY` if set), write-only, last 4 characters kept as a hint). The owner of the clinic picks timing under Settings › WhatsApp messages (`clinics.settings.messaging`). One pg-boss job `messages.tick` runs every minute: per automatic clinic `planClinic` writes `messages` rows with a `due_at` (`src/features/messaging/planner.ts`), then `dispatchClinic` sends what is due through the provider adapter (`src/server/whatsapp/`: `WhatsAppProvider` interface, `MersalProvider` stub with `ready=false`, `FakeProvider` for tests only). Business-initiated messages need approved templates: the owner's wording becomes a template (`whatsapp_templates`, one row per wording hash); until it is approved the last approved wording is sent. Failures hand the message back to the manual list. Webhook: `/api/webhooks/whatsapp?provider=…` verifies the provider signature, dedupes in `provider_events`, finds the clinic through `provider_message_routes`, updates delivery state and handles confirm/cancel/reschedule buttons and opt-out. Plan and decisions: `docs/WHATSAPP-AUTOMATION-PLAN.md`. The Meta-direct notes below describe the earlier design and stay as the fallback option.
+
 > **MVP: manual mode only** (built). Everything below about Meta, Embedded Signup and webhooks is Phase 2 (`PLAN.md` §12).
 
 - Tebbak is a **Meta Tech Provider**. The clinic clicks "Connect WhatsApp", Meta's Embedded Signup links the clinic's own Business account and number, and coexistence keeps their WhatsApp Business app working on the same number.
@@ -160,7 +162,7 @@ pg-boss starts inside the web process from `src/instrumentation.ts` (`register()
 | local | Docker Compose (Postgres + S3Mock) + `pnpm dev` | fake seed (Arabic demo clinic) |
 | production | `*.app.tebbdesk.com`, Render (Frankfurt) + Neon main branch + R2 | real clinics |
 
-Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`.
+Env vars (all validated): `DATABASE_URL`, `DATABASE_URL_PLATFORM`, `CLIENT_IP_HOPS` (default 1), `BETTER_AUTH_SECRET`, `APP_BASE_DOMAIN`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TOKEN_KEY`, `WHATSAPP_FAKE_PROVIDER` (non-production only), `MERSAL_API_BASE_URL` (optional override; outside production nothing is sent to Mersal without it), `TURNSTILE_SECRET`, `SENTRY_DSN`.
 
 ## Deploy
 

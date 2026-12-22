@@ -27,3 +27,15 @@ describe("secrets", () => {
     expect(() => encryptSecret("x", "c2hvcnQ=")).toThrow();
   });
 });
+
+describe("whatsappKey", () => {
+  it("uses an explicit key when set, else derives a stable 32-byte key from the auth secret", async () => {
+    const { whatsappKey } = await import("./secrets");
+    const explicit = Buffer.alloc(32, 5).toString("base64");
+    expect(whatsappKey({ WHATSAPP_TOKEN_KEY: explicit, BETTER_AUTH_SECRET: "x".repeat(40) })).toBe(explicit);
+    const a = whatsappKey({ BETTER_AUTH_SECRET: "a".repeat(40) });
+    expect(Buffer.from(a, "base64")).toHaveLength(32);
+    expect(whatsappKey({ BETTER_AUTH_SECRET: "a".repeat(40) })).toBe(a);
+    expect(whatsappKey({ BETTER_AUTH_SECRET: "b".repeat(40) })).not.toBe(a);
+  });
+});

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, notInArray } from "drizzle-orm";
 import { patientBalance } from "@/features/billing/service";
 import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import { dayBounds } from "@/lib/tz";
@@ -84,6 +84,9 @@ export async function listFollowUps(tx: Tx, a: Actor, dateKey: string): Promise<
     .where(
       and(
         eq(messages.templateKey, FOLLOWUP_TEMPLATE_KEY),
+        // Handled: sent by hand or by the app, or waiting to go out automatically. A message that fell back to the
+        // manual list (or was cancelled or skipped) still needs staff.
+        notInArray(messages.status, ["pending_manual", "cancelled", "skipped", "failed"]),
         inArray(
           messages.appointmentId,
           rows.map((r) => r.appointmentId),
@@ -182,7 +185,12 @@ export async function markFollowUpSent(
       sentAt: now,
       sentBy: a.memberId,
     })
-    .onConflictDoNothing({ target: [messages.appointmentId, messages.templateKey] })
+    .onConflictDoUpdate({
+      target: [messages.appointmentId, messages.templateKey],
+      // A follow-up that fell back to the manual list (or was cancelled or skipped) is now sent by hand.
+      set: { channel: "manual", status: "sent_manual", sentAt: now, sentBy: a.memberId },
+      setWhere: inArray(messages.status, ["pending_manual", "cancelled", "skipped", "failed"]),
+    })
     .returning({ id: messages.id });
   if (row)
     await audit(tx, {

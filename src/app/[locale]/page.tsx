@@ -20,8 +20,8 @@ import { pendingApprovals } from "@/features/booking/service";
 import { FollowUps } from "@/features/reminders/follow-up-view";
 import { listFollowUps } from "@/features/reminders/follow-up";
 import { RemindersToSend } from "@/features/reminders/reminders-view";
-import { ensureReminders, listReminders } from "@/features/reminders/service";
-import { addDays, dateKeyOf, dayBounds } from "@/lib/tz";
+import { ensureReminders, listReminders, manualListDay } from "@/features/reminders/service";
+import { dateKeyOf, dayBounds } from "@/lib/tz";
 import { redirect } from "@/i18n/navigation";
 import { withTenant } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
@@ -94,8 +94,10 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
           ctx.support || !can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })
             ? []
             : await withTenant(ctx.clinic.id, async (tx) => {
-                await ensureReminders(tx, ctx.clinic.id, addDays(dateKey, 1));
-                return listReminders(tx, actor, addDays(dateKey, 1));
+                const day = await manualListDay(tx, ctx.clinic.id, dateKey);
+                if (!day) return [];
+                await ensureReminders(tx, ctx.clinic.id, day);
+                return listReminders(tx, actor, day);
               });
         // Today's finished visits, for the thank-you message. Same sessions as reminders.
         const followUpRows =

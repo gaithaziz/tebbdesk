@@ -11,19 +11,25 @@ import {
   supportGrants,
   twoFactors,
   users,
+  whatsappConnections,
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
+import { decryptSecret } from "@/server/secrets";
 import {
   createClinic,
   endSupport,
   getClinic,
+  getWhatsAppState,
   issueOneTimePassword,
   listClinics,
   recordPayment,
+  removeWhatsAppKey,
   resetTwoFactor,
   resumeClinic,
   runLifecycle,
+  saveWhatsAppKey,
   setStatus,
+  setWhatsAppMode,
   startSupport,
 } from "./service";
 
@@ -53,6 +59,7 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
   afterAll(async () => {
     if (!owner) return;
     if (clinicId) {
+      await owner.execute(sql`delete from whatsapp_connections where clinic_id = ${clinicId}`);
       await owner.execute(sql`delete from audit_log where clinic_id = ${clinicId}`);
       await owner.delete(supportGrants).where(eq(supportGrants.clinicId, clinicId));
       await owner.delete(subscriptionPayments).where(eq(subscriptionPayments.clinicId, clinicId));
@@ -60,6 +67,7 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
       await owner.delete(members).where(eq(members.clinicId, clinicId));
       await owner.delete(clinics).where(eq(clinics.id, clinicId));
     }
+    await owner.execute(sql`delete from audit_log where actor_user_id = ${admin.userId}`);
     await owner.delete(users).where(eq(users.id, admin.userId));
     if (ownerUserId) {
       await owner.delete(sessions).where(eq(sessions.userId, ownerUserId));
@@ -296,5 +304,103 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     expect(await owner.select().from(sessions).where(eq(sessions.userId, ownerUserId))).toHaveLength(0);
     const password = await issueOneTimePassword(platform, admin, { userId: ownerUserId, clinicId });
     expect(password).toHaveLength(12);
+  });
+
+  it("saves a clinic's WhatsApp key encrypted, never shows it again, and only then allows automatic", async () => {
+    const key = Buffer.alloc(32, 7).toString("base64");
+    // Automatic needs a saved key.
+    expect(await setWhatsAppMode(platform, admin, { clinicId, mode: "automatic" })).toEqual({
+      ok: false,
+      error: "no_key",
+    });
+    // No server encryption key: refused, nothing stored.
+    expect(
+      await saveWhatsAppKey(
+        platform,
+        admin,
+        { clinicId, apiKey: "secret-key-1234", provider: "mersal" },
+        undefined,
+        false,
+      ),
+    ).toEqual({
+      ok: false,
+      error: "no_encryption_key",
+    });
+    // The test provider only where it is allowed.
+    expect(
+      await saveWhatsAppKey(
+        platform,
+        admin,
+        { clinicId, apiKey: "secret-key-1234", provider: "fake" },
+        key,
+        false,
+      ),
+    ).toEqual({
+      ok: false,
+      error: "fake_not_allowed",
+    });
+    expect(
+      await saveWhatsAppKey(
+        platform,
+        admin,
+        { clinicId, apiKey: "secret-key-1234", provider: "mersal" },
+        key,
+        false,
+      ),
+    ).toEqual({ ok: true });
+    const [stored] = await owner
+      .select()
+      .from(whatsappConnections)
+      .where(eq(whatsappConnections.clinicId, clinicId));
+    expect(stored.tokenEncrypted).not.toContain("secret-key-1234");
+    expect(decryptSecret(stored.tokenEncrypted, key)).toBe("secret-key-1234");
+    expect(stored.keyHint).toBe("1234");
+    // The console's role can't read the ciphertext back.
+    await expect(
+      platform.select({ t: whatsappConnections.tokenEncrypted }).from(whatsappConnections),
+    ).rejects.toThrow();
+    const state = await getWhatsAppState(platform, clinicId);
+    expect(state.connection).toMatchObject({ provider: "mersal", status: "connected", keyHint: "1234" });
+    expect(JSON.stringify(state)).not.toContain("secret-key");
+    // Replacing keeps one connection.
+    await saveWhatsAppKey(
+      platform,
+      admin,
+      { clinicId, apiKey: "another-key-5678", provider: "mersal" },
+      key,
+      false,
+    );
+    expect(
+      await owner.select().from(whatsappConnections).where(eq(whatsappConnections.clinicId, clinicId)),
+    ).toHaveLength(1);
+    // Switching: audited with old and new; saying the same thing twice changes nothing.
+    expect(await setWhatsAppMode(platform, admin, { clinicId, mode: "automatic" })).toEqual({
+      ok: true,
+      changed: true,
+    });
+    expect(await setWhatsAppMode(platform, admin, { clinicId, mode: "automatic" })).toEqual({
+      ok: true,
+      changed: false,
+    });
+    const audits = await owner.execute(
+      sql`select action, reason from audit_log where clinic_id = ${clinicId} and action like 'whatsapp.%'`,
+    );
+    expect(JSON.stringify(audits)).toContain("manual → automatic");
+    expect(JSON.stringify(audits)).not.toContain("secret-key");
+    expect(JSON.stringify(audits)).not.toContain("another-key");
+    // Removing the key puts the clinic back on manual.
+    expect(await removeWhatsAppKey(platform, admin, clinicId)).toBe(true);
+    expect((await getWhatsAppState(platform, clinicId)).mode).toBe("manual");
+    expect(
+      await owner.select().from(whatsappConnections).where(eq(whatsappConnections.clinicId, clinicId)),
+    ).toHaveLength(0);
+  });
+
+  it("the clinic's own role cannot change its WhatsApp mode", async () => {
+    await expect(
+      runAsTenant(app, clinicId, (tx) =>
+        tx.update(clinics).set({ whatsappMode: "automatic" }).where(eq(clinics.id, clinicId)),
+      ),
+    ).rejects.toThrow();
   });
 });

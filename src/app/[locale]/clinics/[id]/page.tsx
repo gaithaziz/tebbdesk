@@ -6,7 +6,8 @@ import { PageSkeleton } from "@/components/ui/page";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { ClinicDetail } from "@/features/admin/clinic-detail";
 import { EMPTY_USAGE, usageByClinic } from "@/features/admin/reports";
-import { getClinic } from "@/features/admin/service";
+import { getClinic, getWhatsAppState } from "@/features/admin/service";
+import { fakeAllowed } from "@/server/whatsapp";
 import type { Locale } from "@/i18n/routing";
 import { platformDb } from "@/server/db/platform";
 
@@ -26,13 +27,21 @@ async function Detail({ params }: Pick<PageProps<"/[locale]/clinics/[id]">, "par
     <AdminGate>
       {async () => {
         const now = new Date();
-        const [data, usage] = await Promise.all([
+        const [data, usage, whatsapp] = await Promise.all([
           getClinic(platformDb(), id.data),
           usageByClinic(platformDb(), new Date(now.getTime() - 30 * 86_400_000), id.data),
+          getWhatsAppState(platformDb(), id.data, now),
         ]);
         if (!data) notFound();
         return (
-          <ClinicDetail data={data} usage30={usage.get(id.data) ?? EMPTY_USAGE} locale={locale} now={now} />
+          <ClinicDetail
+            data={data}
+            usage30={usage.get(id.data) ?? EMPTY_USAGE}
+            whatsapp={whatsapp}
+            fakeProviderAllowed={fakeAllowed()}
+            locale={locale}
+            now={now}
+          />
         );
       }}
     </AdminGate>

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
+import { buildTemplate } from "@/features/messaging/templates";
 import { Page, PageHeader } from "@/components/ui/page";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -7,6 +8,7 @@ import { paymentPeriod } from "./rules";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { StatusBadge } from "./clinics-view";
 import {
+  CopyButton,
   ContactForm,
   LifecycleControls,
   LimitsForm,
@@ -15,6 +17,7 @@ import {
   StatusForm,
   OpenClinicButton,
   SupportControls,
+  WhatsAppControls,
 } from "./controls";
 import type { ClinicUsage } from "./reports";
 import { formatPhone } from "@/lib/format";
@@ -22,18 +25,22 @@ import { PlanCard } from "@/features/subscription/plan-card";
 import { PlanUsageList } from "@/features/subscription/plan-usage";
 import { branchLimit, practitionerLimit, storageLimitBytes } from "@/features/subscription/catalog";
 import { coverageEnd, suggestedAmountFils } from "./rules";
-import type { getClinic } from "./service";
+import type { getClinic, WhatsAppState } from "./service";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getClinic>>>;
 
 export async function ClinicDetail({
   data,
   usage30,
+  whatsapp,
+  fakeProviderAllowed,
   locale,
   now,
 }: {
   data: Data;
   usage30: ClinicUsage;
+  whatsapp: WhatsAppState;
+  fakeProviderAllowed: boolean;
   locale: Locale;
   now: Date;
 }) {
@@ -228,6 +235,63 @@ export async function ClinicDetail({
               extraBranches={clinic.extraBranches}
               storageLimitGb={clinic.storageLimitGb}
             />
+          </details>
+        </Card>
+        <Card title={t("whatsapp.title")} className="lg:col-span-4" bodyClassName="p-5">
+          {whatsapp.mode === "automatic" && (
+            <p className="mb-4 text-[14px] text-amber-text">
+              {whatsapp.connection?.provider === "mersal" ? t("whatsapp.needTemplates") : ""}
+              {whatsapp.connection?.status === "error" ? t("whatsapp.error") : ""}
+            </p>
+          )}
+          <WhatsAppControls
+            clinicId={clinic.id}
+            mode={whatsapp.mode}
+            hasKey={whatsapp.connection !== null}
+            keyHint={whatsapp.connection?.keyHint ?? null}
+            provider={whatsapp.connection?.provider ?? null}
+            fakeAllowed={fakeProviderAllowed}
+          />
+          <details className="mt-4 border-t border-line-soft pt-3">
+            <summary className="cursor-pointer py-1 text-[14px] font-medium">
+              {t("whatsapp.templates.title")}
+            </summary>
+            <p className="mt-2 text-[13px] text-muted">{t("whatsapp.templates.hint")}</p>
+            {(["reminder", "followup"] as const).map((kind) => {
+              const template = buildTemplate(kind);
+              return (
+                <div key={kind} className="mt-4 flex flex-col gap-2">
+                  <p className="text-[14px] font-semibold">{t(`whatsapp.templates.${kind}`)}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <code dir="ltr" className="text-[13px] break-all">
+                      {template.name}
+                    </code>
+                    <CopyButton
+                      value={template.name}
+                      label={t("whatsapp.templates.copyName", { name: template.name })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-button bg-surface-2 p-3">
+                    <p dir="rtl" lang="ar" className="text-[14px]">
+                      {template.body}
+                    </p>
+                    <CopyButton
+                      value={template.body}
+                      label={t("whatsapp.templates.copyText", { name: template.name })}
+                    />
+                  </div>
+                  <p className="text-[13px] text-muted">{t(`whatsapp.templates.${kind}Examples`)}</p>
+                </div>
+              );
+            })}
+            <a
+              href="https://admin.mersalapp.com/whatsapp-management/whatsapp-content-builder"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-block text-[14px] font-medium underline"
+            >
+              {t("whatsapp.templates.open")}
+            </a>
           </details>
         </Card>
         <Card title={t("member.title")} count={formatNumber(team.length, locale)} className="lg:col-span-8">

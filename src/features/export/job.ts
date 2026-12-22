@@ -61,6 +61,10 @@ export const EXCLUDED: Record<string, string> = {
   support_grants: "platform support sessions, kept by the platform",
   data_exports: "this feature's own bookkeeping",
   whatsapp_connections: "holds an encrypted access token: credentials are never exported",
+  whatsapp_templates:
+    "the wording history sent to WhatsApp for approval: sending machinery, not clinic records",
+  provider_events: "delivery notifications from the WhatsApp provider: technical bookkeeping",
+  provider_message_routes: "maps a provider message id to its clinic: technical bookkeeping",
 };
 
 /** Columns never exported: secrets and internal paths. */
