@@ -15,6 +15,8 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [x] 1.7 2026-12-01 Booking approval screen shows the booker's typed name when it differs (audit F7)
 - [x] 1.8 2026-12-01 Separate table with row-level security and encryption for WhatsApp tokens (audit F9)
 - [x] 1.9 2026-12-01 "Visit 3 of 8" on recurring appointments
+- [ ] 1.14 Automatic WhatsApp (Mersal): send one real message end to end on a test number before any clinic relies on it (docs/RUNBOOK.md)
+- [ ] 1.15 TODO(legal): automatic sending passes patient names, phones and visit times (and amounts owed, if the clinic chose that) to Mersal and Meta; cover it in the privacy page and the clinic DPA
 - [ ] 1.10 Invoice tax line (blocked until item 3.2)
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
   - 2026-12-01: terms, privacy and cookies pages are drafted (the DPA page was removed the same day, its key points are in the terms) in `landing/` (unreviewed): see `docs/LEGAL.md` for the assumptions and what is still open. The booking consent wording is not done.

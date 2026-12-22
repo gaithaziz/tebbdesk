@@ -20,6 +20,10 @@ const envSchema = z.object({
   CLIENT_IP_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   /** 32 random bytes as base64 (`openssl rand -base64 32`): encrypts clinics' WhatsApp tokens (Phase 2). Needed only once WhatsApp is connected. */
   WHATSAPP_TOKEN_KEY: z.string().min(1).optional(),
+  /** Lets the console pick the built-in fake provider (tests and local development only; refused in production). */
+  WHATSAPP_FAKE_PROVIDER: z.enum(["1", "0"]).default("0"),
+  /** Overrides Mersal's address. Outside production nothing is sent to Mersal unless this is set. */
+  MERSAL_API_BASE_URL: z.url().optional(),
   /** Resend API key for staff invitations and password resets. Without it, email is printed to the console outside production and unavailable in production. */
   RESEND_API_KEY: z.string().min(1).optional(),
   /** The sender, e.g. `TebbDesk <no-reply@tebbdesk.com>` (the domain must be verified in Resend). Defaults to no-reply@<APP_BASE_DOMAIN>. */

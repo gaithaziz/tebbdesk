@@ -1,11 +1,24 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 /**
  * Encrypts a small secret (a clinic's WhatsApp token) before it is stored. AES-256-GCM with a fresh random nonce per
  * value; `key` is 32 random bytes as base64 (`openssl rand -base64 32`), held only in the environment
- * (`WHATSAPP_TOKEN_KEY`), never in the database. Output: `v1.<nonce>.<tag>.<data>`, all base64url.
+ * (see `whatsappKey`), never in the database. Output: `v1.<nonce>.<tag>.<data>`, all base64url.
  * A wrong key or a changed value fails to decrypt (the tag is checked); nothing is logged.
  */
+/**
+ * The key for clinics' WhatsApp keys. `WHATSAPP_TOKEN_KEY` if one is set (an explicit key wins and keeps old values
+ * readable); otherwise derived with HKDF from `BETTER_AUTH_SECRET`, which every deployment already has, so there is
+ * nothing extra to set up. Rotating `BETTER_AUTH_SECRET` without `WHATSAPP_TOKEN_KEY` makes saved keys unreadable
+ * (the clinic shows a connection error and the key is typed again).
+ */
+export function whatsappKey(env: { WHATSAPP_TOKEN_KEY?: string; BETTER_AUTH_SECRET: string }): string {
+  if (env.WHATSAPP_TOKEN_KEY) return env.WHATSAPP_TOKEN_KEY;
+  return Buffer.from(
+    hkdfSync("sha256", env.BETTER_AUTH_SECRET, "tebbdesk", "whatsapp-secrets-v1", 32),
+  ).toString("base64");
+}
+
 function keyBytes(key: string): Buffer {
   const bytes = Buffer.from(key, "base64");
   if (bytes.length !== 32) throw new Error("the secrets key must be 32 bytes of base64");

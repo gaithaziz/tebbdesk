@@ -10,6 +10,7 @@ import {
   calendarBlocks,
   rooms,
   whatsappConnections,
+  whatsappTemplates,
   clinicRoles,
   practitionerShares,
   dentalConditions,
@@ -518,11 +519,32 @@ describe.skipIf(!appUrl || !ownerUrl)("row-level security", () => {
       { storageLimitGb: 9999 },
       { extraPractitioners: 99 },
       { slug: `taken-${clinicA.slice(-6)}` },
+      { whatsappMode: "automatic" as const },
     ]) {
       await expect(
         runAsTenant(app, clinicA, (tx) => tx.update(clinics).set(forbidden).where(eq(clinics.id, clinicA))),
       ).rejects.toThrow();
     }
+  });
+  it("keeps a clinic's WhatsApp wording history inside that clinic, and never deletes it", async () => {
+    await owner.execute(sql`insert into whatsapp_templates (id, clinic_id, kind, wording_hash, body, variable_order, provider_template_name)
+      values (${uuidv7()}, ${clinicA}, 'reminder', 'h1', 'b', '[]'::jsonb, 'n1'), (${uuidv7()}, ${clinicB}, 'reminder', 'h1', 'b', '[]'::jsonb, 'n2')`);
+    const seen = await runAsTenant(app, clinicA, (tx) => tx.select().from(whatsappTemplates));
+    expect(seen.map((r) => r.providerTemplateName)).toEqual(["n1"]);
+    await expect(
+      runAsTenant(app, clinicA, (tx) =>
+        tx.insert(whatsappTemplates).values({
+          clinicId: clinicB,
+          kind: "reminder",
+          wordingHash: "h2",
+          body: "x",
+          variableOrder: [],
+          providerTemplateName: "x",
+        }),
+      ),
+    ).rejects.toThrow();
+    await expect(runAsTenant(app, clinicA, (tx) => tx.delete(whatsappTemplates))).rejects.toThrow();
+    await owner.execute(sql`delete from whatsapp_templates where clinic_id in (${clinicA}, ${clinicB})`);
   });
   it("keeps a clinic's WhatsApp connection inside that clinic", async () => {
     await owner.insert(whatsappConnections).values([

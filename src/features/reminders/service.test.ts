@@ -205,7 +205,8 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
         .from(messages)
         .where(sql`clinic_id = ${clinicB}`),
     ).toEqual([]);
-  });
+    // It walks every clinic in the (shared) test database, so it gets more time than a single-clinic test.
+  }, 30_000);
 
   it("lists tomorrow's reminders for reception, soonest first, with confirmed and unconfirmed", async () => {
     const list = await as(clinicA, (tx) => listReminders(tx, rec, DAY));

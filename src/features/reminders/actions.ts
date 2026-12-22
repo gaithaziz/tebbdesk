@@ -3,13 +3,13 @@
 import { z } from "zod";
 import { runStaff } from "@/server/action";
 import { withTenant } from "@/server/db";
-import { markSentManual, saveMessageText } from "./service";
+import { manualListDay, markSentManual, saveMessageText } from "./service";
 
 import { listReminders } from "./service";
 import { getTranslations } from "next-intl/server";
 import { getStaffContext } from "@/server/session";
 import { formatDate, formatTime } from "@/lib/format";
-import { addDays, dateKeyOf } from "@/lib/tz";
+import { dateKeyOf } from "@/lib/tz";
 import { MESSAGE_FIELDS, renderMessage, savedText, type MessageField } from "./custom-text";
 import { draftFollowUp, markFollowUpSent } from "./follow-up";
 import { whatsappLink } from "./template";
@@ -20,16 +20,17 @@ export async function manualReminderAction(input: unknown, confirm: unknown) {
   const stale = { ok: false, error: "stale" } as const;
   if (!parsed.success || typeof confirm !== "boolean") return stale;
   const { id, startsAt } = parsed.data;
-  const tomorrow = addDays(dateKeyOf(new Date()), 1);
-  if (dateKeyOf(new Date(startsAt)) !== tomorrow) return stale;
+  const today = dateKeyOf(new Date());
   return runStaff(
     "reminders",
     async (a) => {
+      const listDay = await withTenant(a.clinicId, (tx) => manualListDay(tx, a.clinicId, today));
+      if (!listDay || dateKeyOf(new Date(startsAt)) !== listDay) return stale;
       if (confirm) return withTenant(a.clinicId, (tx) => markSentManual(tx, a, id, new Date(startsAt)));
       const ctx = await getStaffContext();
       if (ctx.kind !== "ok" || ctx.clinic.id !== a.clinicId) return stale;
       const t = await getTranslations({ locale: "ar", namespace: "Reminders" });
-      const rows = await withTenant(a.clinicId, (tx) => listReminders(tx, a, tomorrow));
+      const rows = await withTenant(a.clinicId, (tx) => listReminders(tx, a, listDay));
       const r = rows.find(
         (row) => row.id === id && row.startsAt.toISOString() === startsAt && row.status === "pending_manual",
       );

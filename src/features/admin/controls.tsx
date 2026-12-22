@@ -11,6 +11,9 @@ import {
   endSupportAction,
   oneTimePasswordAction,
   recordPaymentAction,
+  removeWhatsAppKeyAction,
+  saveWhatsAppKeyAction,
+  setWhatsAppModeAction,
   setContactAction,
   resetTwoFactorAction,
   setLimitsAction,
@@ -758,5 +761,149 @@ export function ContactForm({ clinicId, contactPhone }: { clinicId: string; cont
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * One clinic's automatic WhatsApp: on or off, and its provider key (typed here, never shown again). The first time,
+ * one button saves the key and turns it on.
+ */
+export function WhatsAppControls({
+  clinicId,
+  mode,
+  hasKey,
+  keyHint,
+  provider,
+  fakeAllowed,
+}: {
+  clinicId: string;
+  mode: "manual" | "automatic";
+  hasKey: boolean;
+  keyHint: string | null;
+  provider: "mersal" | "fake" | null;
+  fakeAllowed: boolean;
+}) {
+  const t = useTranslations("Admin.whatsapp");
+  const { run, pending, error } = useRun();
+  const [key, setKey] = useState("");
+  const [prov, setProv] = useState<"mersal" | "fake">(provider ?? "mersal");
+  const [editing, setEditing] = useState(false);
+  const on = mode === "automatic";
+  // With no key yet, the switch opens the key box; saving the key is what turns sending on.
+  const [adding, setAdding] = useState(false);
+  // With no key yet the switch already shows as on, and the line beside it asks for the key.
+  const waiting = !on && !hasKey && adding;
+  const checked = on || waiting;
+  const flip = () => {
+    if (!hasKey) return setAdding(!adding);
+    run(() => setWhatsAppModeAction({ clinicId, mode: on ? "manual" : "automatic" }));
+  };
+  const done = () => {
+    setKey("");
+    setEditing(false);
+    setAdding(false);
+  };
+  // Saves the typed key; the first time it also turns automatic sending on.
+  const save = async () => {
+    const saved = await saveWhatsAppKeyAction({ clinicId, apiKey: key, provider: prov });
+    if (!saved.ok || hasKey) return saved;
+    return setWhatsAppModeAction({ clinicId, mode: "automatic" });
+  };
+  const showForm = hasKey ? editing : adding;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[15px] font-medium">{on ? t("on") : waiting ? t("needKey") : t("off")}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-label={t("title")}
+          disabled={pending}
+          onClick={flip}
+          className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
+            checked ? "justify-end bg-good-text" : "justify-start bg-line-strong"
+          }`}
+        >
+          <span aria-hidden className={`size-6 rounded-full shadow ${checked ? "bg-surface" : "bg-white"}`} />
+        </button>
+      </div>
+      {showForm && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(save, done);
+          }}
+        >
+          {fakeAllowed && (
+            <Field label={t("provider")}>
+              <select
+                value={prov}
+                onChange={(e) => setProv(e.target.value as "mersal" | "fake")}
+                className={input}
+              >
+                <option value="mersal">Mersal</option>
+                <option value="fake">{t("fake")}</option>
+              </select>
+            </Field>
+          )}
+          <Field label={t("key")}>
+            <input
+              type="password"
+              dir="ltr"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              className={input}
+            />
+          </Field>
+          <button type="submit" disabled={pending || key.trim().length < 8} className={primary}>
+            {hasKey ? t("saveKey") : t("turnOn")}
+          </button>
+        </form>
+      )}
+      <Err message={error} />
+      {hasKey && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
+          <span>{t("keySaved", { hint: keyHint ?? "" })}</span>
+          <span className="flex gap-3">
+            <button type="button" className="underline" onClick={() => setEditing(!editing)}>
+              {editing ? t("cancel") : t("changeKey")}
+            </button>
+            {editing && (
+              <button
+                type="button"
+                disabled={pending}
+                className="underline"
+                onClick={() => run(() => removeWhatsAppKeyAction(clinicId), done)}
+              >
+                {t("removeKey")}
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Copies a template's name or text, to paste into the clinic's Mersal account. */
+export function CopyButton({ value, label }: { value: string; label: string }) {
+  const t = useTranslations("Admin.whatsapp.templates");
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="shrink-0 rounded-button border border-line-strong px-3 py-1 text-[13px] font-medium hover:bg-surface-2"
+      aria-label={label}
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }}
+    >
+      {copied ? t("copied") : t("copy")}
+    </button>
   );
 }

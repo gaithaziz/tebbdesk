@@ -1176,12 +1176,12 @@
   },
   "Reminders": {
     "title": "Reminders to send",
-    "empty": "No reminders for tomorrow.",
+    "empty": "No reminders to send.",
     "send": "Open WhatsApp",
     "sent": "Sent",
     "unconfirmed": "Unconfirmed",
     "confirmed": "Confirmed",
-    "tomorrow": "Tomorrow's appointments",
+    "tomorrow": "Upcoming appointments",
     "template": "Hello {patient}, a reminder of your appointment at {clinic} on {date} at {time} with {doctor}. Reply to this message to confirm or cancel.",
     "errors": {
       "unknown": "Couldn't record the send.",
@@ -1268,7 +1268,10 @@
       "not_paused": "This clinic isn’t paused or archived.",
       "no_grant": "Start support access first, or it has ended.",
       "signed_out": "Your session ended. Sign in again.",
-      "read_only": "The clinic is read-only right now. Nothing can be added or changed."
+      "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
+      "no_encryption_key": "The server's encryption key (WHATSAPP_TOKEN_KEY) is not set.",
+      "fake_not_allowed": "The test provider is not enabled.",
+      "no_key": "Save the connection key first."
     },
     "status": {
       "trial": "Trial",
@@ -1449,6 +1452,36 @@
       "live": "Clinics",
       "archived": "Archived",
       "none": "No archived clinics."
+    },
+    "whatsapp": {
+      "title": "Automatic WhatsApp",
+      "on": "On for this clinic",
+      "off": "Off: staff send by hand",
+      "needKey": "Paste the key, then press Turn on",
+      "error": "There is a problem with the key.",
+      "turnOn": "Turn on",
+      "key": "This clinic's Mersal key",
+      "saveKey": "Save key",
+      "keySaved": "Key: ••••{hint}",
+      "changeKey": "Change",
+      "cancel": "Cancel",
+      "removeKey": "Delete",
+      "provider": "Provider",
+      "fake": "Test provider (testing only)",
+      "needTemplates": "The two templates must be created in this clinic's Mersal account, or messages stay manual.",
+      "templates": {
+        "title": "Mersal templates (once per clinic)",
+        "hint": "Create both templates in this clinic's Mersal account. Category: Utility, language: Arabic (ar). Copy the name and text exactly, then wait for WhatsApp's approval.",
+        "reminder": "Reminder",
+        "followup": "Follow-up",
+        "reminderExamples": "Sample values: '{{1}}' سارة, '{{2}}' عيادة النور, '{{3}}' 03/12/2026, '{{4}}' 10:30, '{{5}}' د. أحمد",
+        "followupExamples": "Sample values: '{{1}}' سارة, '{{2}}' عيادة النور, '{{3}}' موعدك القادم يوم ١٠/١٢/٢٠٢٦.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyName": "Copy the name {name}",
+        "copyText": "Copy the text of {name}",
+        "open": "Open Mersal's template page"
+      }
     }
   },
   "Password": {
@@ -2822,7 +2855,103 @@
     "defaults": {
       "followupText": "مرحبًا {patient}، شكرًا لزيارتك {clinic}. نتمنى لك دوام الصحة.",
       "followupNextLine": "موعدك القادم يوم {date} الساعة {time} مع {doctor}.",
-      "followupMoneyLine": "المبلغ المتبقي عليك: {amount}."
+      "followupMoneyLine": "المبلغ المتبقي عليك: {amount}.",
+      "detailsFallback": "نسعد بخدمتك دائمًا."
+    },
+    "automatic": "مرحبًا {patient}، شكرًا لزيارتك {clinic}. {details} نتمنى لك دوام الصحة."
+  },
+  "Messaging": {
+    "title": "Sending and timing",
+    "on": "On",
+    "saved": "Timing saved.",
+    "manualNote": "This clinic sends by hand. Exact-hour timing works with automatic sending only. To switch to automatic, contact TebbDesk.",
+    "reminder": {
+      "title": "Reminder timing",
+      "when": "When to send",
+      "first": {
+        "days": "{n, plural, one {# day before the visit} other {# days before the visit}}",
+        "hours": "{n, plural, one {# hour before the visit} other {# hours before the visit}}"
+      },
+      "sendAt": "Time of sending",
+      "second": "Second reminder (optional)",
+      "noSecond": "None"
+    },
+    "followup": {
+      "title": "Follow-up timing",
+      "when": "Send the follow-up",
+      "hours": "{n, plural, one {# hour after the visit ends} other {# hours after the visit ends}}",
+      "morning": "The next morning",
+      "nextVisit": "Add the next visit when there is one",
+      "amount": "Remaining amount",
+      "amountNever": "Don't add the amount",
+      "amountOwed": "Add it when the patient owes something",
+      "amountWarning": "The amount will appear in the patient's WhatsApp message."
+    },
+    "quiet": {
+      "title": "Quiet hours",
+      "from": "From",
+      "to": "To",
+      "hint": "No messages are sent in these hours; they wait until they end."
+    },
+    "next": {
+      "reminderDays": "For example: for tomorrow's visit the reminder arrives today at {time}. Set to {days, plural, one {# day} other {# days}} before the visit.",
+      "reminderHours": "The reminder arrives {hours, plural, one {# hour} other {# hours}} before the visit.",
+      "reminderOff": "The reminder is off.",
+      "followHours": "The message arrives {hours, plural, one {# hour} other {# hours}} after the visit ends.",
+      "followMorning": "The message arrives the next morning.",
+      "followOff": "The follow-up is off."
+    },
+    "save": "Save settings",
+    "errors": {
+      "invalid": "Check the choices.",
+      "forbidden": "You don't have permission for this.",
+      "unknown": "Couldn't save. Try again.",
+      "signed_out": "Your session ended. Sign in again.",
+      "read_only": "The clinic is read-only."
+    },
+    "status": {
+      "manual": "Sending: manual",
+      "automatic": "Sending: automatic",
+      "reason": {
+        "no_key": "Automatic sending is waiting for the number to be connected.",
+        "connection_error": "There is a problem with the number connection. Nearby messages stay on the manual list.",
+        "provider_not_ready": "Automatic sending is waiting for the provider connection to be finished. Messages stay on the manual list.",
+        "manual": ""
+      },
+      "contact": "To switch this clinic to automatic sending, contact TebbDesk.",
+      "standardText": "Automatic messages use a standard wording approved by WhatsApp. Your edits to the texts apply to messages sent by hand."
+    },
+    "log": {
+      "title": "Automatic message log",
+      "empty": "No automatic messages in the last 14 days.",
+      "kind": {
+        "reminder": "Reminder",
+        "followup": "Follow-up"
+      },
+      "status": {
+        "scheduled": "Waiting to send",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "read": "Read",
+        "failed": "Failed",
+        "skipped": "Not sent",
+        "cancelled": "Cancelled"
+      },
+      "reason": {
+        "visit_changed": "The visit changed",
+        "too_late": "Too late",
+        "booked_late": "Booked too late",
+        "reschedule_requested": "The patient asked to reschedule",
+        "provider_not_ready": "Connection not ready",
+        "automatic_unavailable": "Automatic sending unavailable",
+        "invalid_number": "Invalid number",
+        "unknown": "Unknown error",
+        "rejected": "Mersal refused the message",
+        "bad_key": "The key is not valid",
+        "no_answer": "No answer; check before sending again",
+        "busy": "The provider is busy"
+      },
+      "link": "Automatic message log"
     }
   }
 }

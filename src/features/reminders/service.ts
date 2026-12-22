@@ -12,7 +12,9 @@ import {
   services,
   users,
 } from "@/server/db/schema";
-import { dayBounds } from "@/lib/tz";
+import { addDays, dayBounds } from "@/lib/tz";
+import { sendingState } from "@/features/messaging/connection";
+import { manualDaysAhead, readMessaging } from "@/features/messaging/settings";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
 import { validateMessageText, type MessageField, type ReminderTextError } from "./custom-text";
@@ -65,17 +67,39 @@ export async function ensureReminders(tx: Tx, clinicId: string, dateKey: string)
   return inserted.length;
 }
 
-/** The daily job body: every clinic that may still send reminders gets tomorrow's list built. */
-export async function buildRemindersForAllClinics(database: Db, dateKey: string): Promise<number> {
+/**
+ * The daily job body (16:00 Amman): every clinic that may still send reminders gets its manual list built for the day
+ * its "days before" choice points at. A clinic whose automatic sending is working has no manual list, and one that
+ * switched reminders off gets none (docs/WHATSAPP-AUTOMATION-PLAN.md D9).
+ */
+export async function buildRemindersForAllClinics(database: Db, today: string): Promise<number> {
   const open = await database
     .select({ id: clinics.id })
     .from(clinics)
     .where(inArray(clinics.status, ["trial", "active", "past_due"])); // read_only and later pause reminders
   let created = 0;
   for (const c of open) {
-    created += await runAsTenant(database, c.id, (tx) => ensureReminders(tx, c.id, dateKey));
+    created += await runAsTenant(database, c.id, async (tx) => {
+      const [row] = await tx.select({ settings: clinics.settings }).from(clinics).where(eq(clinics.id, c.id));
+      const m = readMessaging(row?.settings);
+      if (!m.reminder.enabled) return 0;
+      if ((await sendingState(tx, c.id)).active) return 0;
+      return ensureReminders(tx, c.id, addDays(today, manualDaysAhead(m)));
+    });
   }
   return created;
+}
+
+/**
+ * The day whose visits the manual reminder list shows for this clinic, or null when it has no manual list: reminders are
+ * switched off, or automatic sending is working. Follows the owner's "days before" choice.
+ */
+export async function manualListDay(tx: Tx, clinicId: string, today: string): Promise<string | null> {
+  const [row] = await tx.select({ settings: clinics.settings }).from(clinics).where(eq(clinics.id, clinicId));
+  const m = readMessaging(row?.settings);
+  if (!m.reminder.enabled) return null;
+  if ((await sendingState(tx, clinicId)).active) return null;
+  return addDays(today, manualDaysAhead(m));
 }
 
 export type ReminderRow = {
