@@ -72,6 +72,13 @@ export function formatTime(date: Date, locale: Locale, options: { suffix?: boole
   return `${core} ${suffix}`;
 }
 
+/** A stored time of day ("16:00", Amman) → ٤:٠٠ م */
+export function formatClock(hhmm: string, locale: Locale): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const core = `${digits(h % 12 || 12, locale)}:${digits(m, locale, 2)}`;
+  return `${core} ${locale === "ar" ? (h < 12 ? "ص" : "م") : h < 12 ? "AM" : "PM"}`;
+}
+
 /** File numbers are identifiers, not quantities: no thousands separator (١٠٤٢). */
 export function formatFileNo(n: number, locale: Locale): string {
   return digits(n, locale);

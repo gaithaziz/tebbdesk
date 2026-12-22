@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatDate, formatFileNo, formatMoney, formatTime } from "@/lib/format";
+import { formatDate, formatFileNo, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { DeleteReceiptButton } from "./delete-receipt-button";
 import type { PatientAccount } from "./service";
 
@@ -138,7 +138,9 @@ export async function PatientAccountView({ account, locale }: { account: Patient
           </ul>
         )}
         {account.voidedCount > 0 && (
-          <p className="mt-2 text-[13px] text-muted">{t("voided", { count: account.voidedCount })}</p>
+          <p className="mt-2 text-[13px] text-muted">
+            {t("voided", { count: account.voidedCount, shown: formatNumber(account.voidedCount, locale) })}
+          </p>
         )}
       </section>
     </div>

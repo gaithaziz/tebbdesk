@@ -20,7 +20,7 @@ export default function DeliveryLogPage() {
     <Suspense fallback={<PageSkeleton />}>
       <StaffGate
         active="settings"
-        allowed={(ctx) => can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true })}
+        allowed={(ctx) => can(ctx.member, "appointments.view_book", { ownedByMember: true })}
       >
         {async (ctx) => {
           const t = await getTranslations("Messaging");

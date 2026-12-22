@@ -1,8 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatNumber } from "@/lib/format";
 import { saveMessageTextAction } from "./actions";
 import {
   REMINDER_MAX,
@@ -27,6 +29,7 @@ export function ReminderTextForm({
   sample: Record<string, string>;
 }) {
   const t = useTranslations("ReminderText");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(initial || defaultText);
@@ -102,7 +105,7 @@ export function ReminderTextForm({
         <p id={`${field}-help`} className="flex justify-between gap-4 text-[13px] text-muted">
           <span>{check.ok ? t("help") : t(`errors.${check.error}`)}</span>
           <span className="num">
-            {text.trim().length}/{REMINDER_MAX}
+            {formatNumber(text.trim().length, locale)}/{formatNumber(REMINDER_MAX, locale)}
           </span>
         </p>
         {message && (

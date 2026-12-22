@@ -2779,7 +2779,7 @@
     "for": "For: {items}",
     "by": "Taken by {name}",
     "receipt": "Receipt",
-    "voided": "{count, plural, one {# voided invoice isn't counted} other {# voided invoices aren't counted}}.",
+    "voided": "{count, plural, one {{shown} voided invoice isn't counted} other {{shown} voided invoices aren't counted}}.",
     "lifetime": "Lifetime totals",
     "refund": "Refund"
   },
@@ -2869,8 +2869,8 @@
       "title": "Reminder timing",
       "when": "When to send",
       "first": {
-        "days": "{n, plural, one {# day before the visit} other {# days before the visit}}",
-        "hours": "{n, plural, one {# hour before the visit} other {# hours before the visit}}"
+        "days": "{n, plural, one {{shown} day before the visit} other {{shown} days before the visit}}",
+        "hours": "{n, plural, one {{shown} hour before the visit} other {{shown} hours before the visit}}"
       },
       "sendAt": "Time of sending",
       "second": "Second reminder (optional)",
@@ -2879,7 +2879,7 @@
     "followup": {
       "title": "Follow-up timing",
       "when": "Send the follow-up",
-      "hours": "{n, plural, one {# hour after the visit ends} other {# hours after the visit ends}}",
+      "hours": "{n, plural, one {{shown} hour after the visit ends} other {{shown} hours after the visit ends}}",
       "morning": "The next morning",
       "nextVisit": "Add the next visit when there is one",
       "amount": "Remaining amount",
@@ -2894,10 +2894,10 @@
       "hint": "No messages are sent in these hours; they wait until they end."
     },
     "next": {
-      "reminderDays": "For example: for tomorrow's visit the reminder arrives today at {time}. Set to {days, plural, one {# day} other {# days}} before the visit.",
-      "reminderHours": "The reminder arrives {hours, plural, one {# hour} other {# hours}} before the visit.",
+      "reminderDays": "For example: for tomorrow's visit the reminder arrives today at {time}. Set to {days, plural, one {{shown} day} other {{shown} days}} before the visit.",
+      "reminderHours": "The reminder arrives {hours, plural, one {{shown} hour} other {{shown} hours}} before the visit.",
       "reminderOff": "The reminder is off.",
-      "followHours": "The message arrives {hours, plural, one {# hour} other {# hours}} after the visit ends.",
+      "followHours": "The message arrives {hours, plural, one {{shown} hour} other {{shown} hours}} after the visit ends.",
       "followMorning": "The message arrives the next morning.",
       "followOff": "The follow-up is off."
     },
