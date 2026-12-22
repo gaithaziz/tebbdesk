@@ -22,10 +22,8 @@ export type LogRow = {
 export async function listDeliveryLog(tx: Tx, a: Actor, now = new Date()): Promise<LogRow[]> {
   const member = { id: a.memberId, role: a.role };
   const grant = grantOf(member, "appointments.view_book");
-  if (
-    !grant ||
-    !can(member, "appointments.view_book", { mode: "write", ownedByMember: grant.level === "own" })
-  )
+  // Reading only, so a read-only clinic and a view-only support visit may see it.
+  if (!grant || !can(member, "appointments.view_book", { ownedByMember: grant.level === "own" }))
     throw new ForbiddenError();
   const since = new Date(now.getTime() - 14 * 86_400_000);
   const rows = await tx

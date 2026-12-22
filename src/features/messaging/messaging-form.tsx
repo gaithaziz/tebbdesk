@@ -1,8 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { formatClock, formatNumber } from "@/lib/format";
 import { saveMessagingAction } from "./actions";
 import { messagingSchema, type Messaging } from "./settings";
 
@@ -23,6 +25,9 @@ const delayValue = (m: Messaging) =>
 export function MessagingForm({ initial, automatic }: { initial: Messaging; automatic: boolean }) {
   const t = useTranslations("Messaging");
   const router = useRouter();
+  const locale = useLocale() as Locale;
+  // `n` picks the plural form; `shown` is the same number in the screen's digits.
+  const amount = (n: number) => ({ n, shown: formatNumber(n, locale) });
   const [m, setM] = useState<Messaging>(initial);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -51,13 +56,20 @@ export function MessagingForm({ initial, automatic }: { initial: Messaging; auto
   const first = m.reminder.first;
   const nextReminder =
     first.kind === "days"
-      ? t("next.reminderDays", { days: first.days, time: m.reminder.sendAt })
-      : t("next.reminderHours", { hours: first.hours });
+      ? t("next.reminderDays", {
+          days: first.days,
+          shown: formatNumber(first.days, locale),
+          time: formatClock(m.reminder.sendAt, locale),
+        })
+      : t("next.reminderHours", { hours: first.hours, shown: formatNumber(first.hours, locale) });
   const nextFollow = !m.followup.enabled
     ? t("next.followOff")
     : m.followup.delay.kind === "nextMorning"
       ? t("next.followMorning")
-      : t("next.followHours", { hours: m.followup.delay.hours });
+      : t("next.followHours", {
+          hours: m.followup.delay.hours,
+          shown: formatNumber(m.followup.delay.hours, locale),
+        });
 
   return (
     <div className="flex flex-col gap-5">
@@ -99,7 +111,7 @@ export function MessagingForm({ initial, automatic }: { initial: Messaging; auto
               const [kind, n] = v.split(":");
               return (
                 <option key={v} value={v} disabled={!automatic && kind === "hours" && firstValue(m) !== v}>
-                  {t(`reminder.first.${kind}`, { n: Number(n) })}
+                  {t(`reminder.first.${kind}`, amount(Number(n)))}
                 </option>
               );
             })}
@@ -134,7 +146,7 @@ export function MessagingForm({ initial, automatic }: { initial: Messaging; auto
             <option value="none">{t("reminder.noSecond")}</option>
             {[6, 3, 2, 1].map((h) => (
               <option key={h} value={h}>
-                {t("reminder.first.hours", { n: h })}
+                {t("reminder.first.hours", amount(h))}
               </option>
             ))}
           </select>
@@ -171,8 +183,8 @@ export function MessagingForm({ initial, automatic }: { initial: Messaging; auto
               })
             }
           >
-            <option value="hours:1">{t("followup.hours", { n: 1 })}</option>
-            <option value="hours:3">{t("followup.hours", { n: 3 })}</option>
+            <option value="hours:1">{t("followup.hours", amount(1))}</option>
+            <option value="hours:3">{t("followup.hours", amount(3))}</option>
             <option value="morning">{t("followup.morning")}</option>
           </select>
         </label>

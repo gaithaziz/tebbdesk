@@ -11,6 +11,7 @@ import {
   normalizePhone,
   parseMoneyToFils,
   phoneSearchKey,
+  formatClock,
 } from "./format";
 
 // 07:30 UTC = 10:30 in Amman (UTC+3)
@@ -117,5 +118,12 @@ describe("phoneQueryKey", () => {
     expect(phoneQueryKey("+962 79 533")).toBe("79533");
     expect(phoneQueryKey("00962795331204")).toBe("795331204");
     expect(phoneQueryKey("795331204")).toBe("795331204");
+  });
+});
+
+describe("formatClock", () => {
+  it("shows a stored time of day in the screen's digits, on a 12-hour clock", () => {
+    expect(formatClock("16:00", "ar")).toBe("٤:٠٠ م");
+    expect(formatClock("00:05", "en")).toBe("12:05 AM");
   });
 });
