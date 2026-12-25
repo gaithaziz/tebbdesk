@@ -50,6 +50,6 @@ next-env.d.ts
 /.vitest/
 
 # landing page: the design kit's check output and screenshots
-landing/.taste-skill/
+.taste-skill/
 landing/shots/
 .playwright-mcp/

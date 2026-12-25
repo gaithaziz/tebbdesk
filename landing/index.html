@@ -1,18 +1,24 @@
 <!doctype html>
-<html lang="ar" dir="rtl" class="look-navy look-brand look-live look-switch look-trust" data-type="software" data-radius="soft" data-buttons="arrow" data-motion>
+<html lang="ar" dir="rtl" class="look-navy look-brand look-trust" data-type="software" data-radius="soft" data-buttons="arrow" data-motion>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>طبّ ديسك: برنامج إدارة العيادات في الأردن</title>
-<meta name="description" content="المواعيد وملفات المرضى والفواتير وتذكيرات واتساب لعيادات الأسنان والعلاج الطبيعي والجلدية والطب العام، بالعربية أولًا.">
+<meta name="description" content="المواعيد وملفات المرضى والفواتير وتذكيرات واتساب لعيادات الأسنان والعلاج الطبيعي والجلدية والطب العام وغيرها، بالعربية أولًا.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="طبّ ديسك: برنامج إدارة العيادات في الأردن">
 <meta property="og:description" content="يوم العيادة كله في شاشة واحدة، من الحجز إلى الصندوق. ٢٠ دينارًا في الشهر شاملة الضريبة.">
-<meta property="og:image" content="share.jpg">
+<meta property="og:url" content="https://tebbdesk.com/">
+<meta property="og:site_name" content="طبّ ديسك">
+<meta property="og:locale" content="ar_JO">
+<meta property="og:image" content="https://tebbdesk.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="طبّ ديسك: من ينتظر؟ ومن عند الطبيب؟ وكم دخل الصندوق؟ وبجانبها شاشة اليوم">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/mark.png" type="image/png">
 <meta name="theme-color" content="#ffffff">
-<!-- <link rel="canonical" href="https://[the TebbDesk domain]/"> : add once the domain is chosen -->
+<link rel="canonical" href="https://tebbdesk.com/">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,359 +30,22 @@
 <link rel="stylesheet" href="assets/motion/motion.css">
 <link rel="stylesheet" href="assets/layout/layout.css">
 <link rel="stylesheet" href="rtl.css">
-<style>
-:root {
-  /* the logo's navy is the one accent; the rest is the product's own ink on white (docs/DESIGN.md) */
-  --p-bg: #ffffff; --p-surface: #f4f3ef; --p-ink: #161616; --p-muted: #6f6b63;
-  --p-accent: #12313f; --p-accent-ink: #ffffff; --p-action: #12313f; --p-action-ink: #ffffff;
-  --p-inv-bg: #12313f; --p-inv-surface: #1b3d4c; --p-inv-ink: #ffffff; --p-inv-muted: #a9bac2;
-  --p-inv-accent: #ffffff; --p-inv-accent-ink: #12313f; --p-inv-action: #ffffff; --p-inv-action-ink: #12313f;
-  --font-display: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-text: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-num: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --display-weight: 600;
-  --display-tracking: 0;
-  --display-tracking-xl: 0;
-  --ly-scale: 0.96;
-  /* meaning colours from the product (docs/DESIGN.md › Colour roles) */
-  --amber-text: #9a5b00; --amber-bg: #fffcf5; --amber-line: #f3d9a4; --amber-fill: #e9a93a;
-  --red-text: #8f1d14; --red-bg: #fdecea; --red-fill: #d64535;
-  --wa-bg: #eef8f2; --wa-text: #14532d; --wa-line: #cfe7d8;
-  --done: #d9d6cf;
-}
-body { font-family: var(--font-text); }
-.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.nav__logo img { display: block; height: 30px; width: auto; }
-.footer .nav__logo img { height: 34px; }
-
-/* ---------- drawn product screens (inside the visuals only) ---------- */
-.mock { --m-line: #eceae5; --m-soft: #f1efeb; background: #fff; color: var(--ink); border: 1px solid var(--m-line); border-radius: 12px; font-size: 14px; line-height: 1.45; text-align: start; overflow: hidden; }
-.mock .num { font-size: inherit; }
-.mock__bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--m-line); }
-.mock__bar b { font-weight: 600; font-size: 15px; }
-.mock__bar .sp { flex: 1; }
-.mock__muted { color: var(--muted); }
-.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 4px; font-size: 13px; font-weight: 500; background: #f4f3ef; color: var(--ink); white-space: nowrap; }
-.chip--amber { background: var(--amber-bg); color: var(--amber-text); box-shadow: inset 0 0 0 1px var(--amber-line); }
-.chip--red { background: var(--red-bg); color: var(--red-text); }
-.chip--wa { background: var(--wa-bg); color: var(--wa-text); box-shadow: inset 0 0 0 1px var(--wa-line); }
-.chip--now { background: var(--accent); color: #fff; }
-.chip--ink { background: var(--ink); color: #fff; }
-.person-chip { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.person-chip i { width: 24px; height: 24px; border-radius: 50%; background: #f4f3ef; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; color: var(--ink); }
-
-/* the day view */
-.day__sum { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid var(--m-line); }
-.day__cash { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: var(--muted); }
-.day__cash b { color: var(--ink); font-size: 15px; font-weight: 600; }
-.day__track { display: flex; height: 10px; border-radius: 4px; overflow: hidden; gap: 2px; }
-.day__track span { display: block; height: 100%; }
-.day__legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
-.day__legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-inline-end: 6px; background: var(--c); }
-.day__rows { list-style: none; margin: 0; padding: 0; }
-.day__rows li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-bottom: 1px solid var(--m-soft); }
-.day__rows li:last-child { border-bottom: 0; }
-.day__rows .t { font-family: var(--font-num); color: var(--muted); font-size: 14px; }
-.day__rows .who { display: grid; }
-.day__rows .who b { font-weight: 500; font-size: 15px; }
-.day__rows .who small { font-size: 13px; color: var(--muted); }
-.day__rows li.is-done { color: var(--muted); }
-.day__rows li.is-done .who b { color: var(--muted); }
-.day__rows li.is-now { background: color-mix(in oklab, var(--accent) 5%, #fff); box-shadow: inset -3px 0 0 var(--accent); }
-
-/* the hero frame: the day view on the surface, cut by the frame's foot */
-.hero-app { position: absolute; inset-block-start: var(--s-7); inset-inline: var(--s-7); box-shadow: 0 1px 0 rgba(0,0,0,.02); }
-.hero__media.hero__media--ui { background: var(--surface); }
-.hero__media--ui::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: 0; height: 96px; background: linear-gradient(to top, var(--surface), transparent); pointer-events: none; z-index: 1; }
-
-
-/* booking dialog */
-.dlg__body { display: grid; gap: 14px; padding: 16px; }
-.dlg__field { display: grid; gap: 6px; }
-.dlg__field > span:first-child { font-size: 13px; color: var(--muted); }
-.dlg__input { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 12px; background: #f4f3ef; border-radius: 4px; }
-.dlg__chips, .dlg__slots { display: flex; flex-wrap: wrap; gap: 8px; }
-.slot { display: grid; gap: 2px; padding: 8px 12px; border-radius: 4px; background: #f4f3ef; font-size: 13px; color: var(--muted); }
-.slot b { font-family: var(--font-num); font-size: 15px; font-weight: 500; color: var(--ink); }
-.slot.is-picked { background: var(--accent); color: #fff; } .slot.is-picked b { color: #fff; }
-.dlg__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #faf9f7; border-top: 1px solid var(--m-line); }
-.fake-btn { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 500; font-size: 14px; }
-.fake-btn--ink { background: var(--ink); }
-.tick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
-.tick::before { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
-
-/* whatsapp thread */
-.wa { background: #efeae2; }
-.wa .mock__bar { background: #fff; }
-.wa__thread { display: grid; gap: 10px; padding: 16px; min-height: 236px; align-content: start; }
-.wa__msg { max-width: 82%; padding: 8px 12px 6px; border-radius: 8px; background: #fff; font-size: 14px; line-height: 1.55; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
-.wa__msg small { display: block; margin-top: 2px; font-family: var(--font-num); font-size: 12px; color: var(--muted); text-align: end; }
-.wa__msg--out { justify-self: start; background: #d9fdd3; }
-.wa__msg--in { justify-self: end; }
-.wa__state { justify-self: center; }
-
-/* patient record */
-.rec__alert { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--red-bg); color: var(--red-text); font-weight: 500; font-size: 14px; }
-.rec__tabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--m-line); font-size: 14px; color: var(--muted); }
-.rec__tabs span { padding: 10px 0; }
-.rec__tabs .is-on { color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
-.rec__notes { display: grid; padding: 4px 16px 8px; }
-.rec__note { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--m-soft); }
-.rec__note:last-child { border-bottom: 0; }
-.rec__note small { font-size: 13px; color: var(--muted); }
-.rec__audit { padding: 10px 16px; font-size: 13px; color: var(--muted); background: #faf9f7; border-top: 1px solid var(--m-line); }
-
-/* invoice and cash box */
-.inv__rows { list-style: none; margin: 0; padding: 8px 16px; }
-.inv__rows li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--m-soft); }
-.inv__total { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 16px; }
-.inv__total b { font-family: var(--font-num); font-size: 28px; font-weight: 600; }
-.inv__box { display: grid; gap: 8px; padding: 14px 16px; background: #faf9f7; border-top: 1px solid var(--m-line); }
-.inv__box-row { display: flex; justify-content: space-between; font-size: 14px; }
-
-/* specialty panels */
-#specialties .panel { --p-h: 260px; background: var(--surface); }
-#specialties .panel { height: auto; min-height: var(--p-h); display: grid; }
-.sp-mock { position: relative; z-index: 1; display: grid; place-items: center; padding: var(--s-6); }
-.sp-mock > .mock { width: min(100%, 560px); font-size: 15px; }
-/* a tablet keeps the three plans side by side */
-@media (min-width: 640px) and (max-width: 1023px) {
-  #pricing .group > .grid > .card--plan { grid-column: auto / span 4; padding: var(--s-5); }
-  #pricing .card--plan .t-stat { font-size: 32px; }
-  #pricing .checks li { font-size: 15px; }
-}
-@media (max-width: 639px) {
-  #pricing .faq > .faq__item { padding: var(--s-3) 0; }
-  #pricing .section-head { gap: var(--s-3); margin-bottom: var(--s-5); }
-}
-.teeth { display: grid; gap: 10px; padding: 16px; }
-.teeth__row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-.tooth { aspect-ratio: 3 / 4; border: 1.5px solid #d4d0c8; border-radius: 6px 6px 10px 10px; background: #fff; display: grid; place-items: end center; padding-bottom: 2px; font-family: var(--font-num); font-size: 11px; color: var(--muted); }
-.teeth__row--low .tooth { border-radius: 10px 10px 6px 6px; place-items: start center; padding: 2px 0 0; }
-.tooth--done { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tooth--plan { background: var(--amber-bg); border-color: var(--amber-fill); color: var(--amber-text); }
-.tooth--bad { border-color: var(--red-fill); color: var(--red-text); }
-.teeth__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
-.teeth__legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; background: var(--c); border: 1.5px solid var(--b, var(--c)); }
-.ex-rows { list-style: none; margin: 0; padding: 4px 16px; }
-.ex-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--m-soft); }
-.ex-rows li:last-child { border-bottom: 0; }
-.meter { display: grid; gap: 6px; padding: 12px 16px 14px; border-top: 1px solid var(--m-line); font-size: 13px; color: var(--muted); }
-.meter__track { position: relative; height: 8px; border-radius: 4px; background: #f4f3ef; }
-.meter__fill { position: absolute; inset-block: 0; inset-inline-start: 0; width: 72%; border-radius: 4px; background: var(--accent); }
-.body-map { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
-.body-map svg { width: 96px; height: auto; }
-.series { display: grid; gap: 8px; }
-.series__row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--m-soft); font-size: 14px; }
-.series__row:last-child { border-bottom: 0; }
-.rx { display: grid; gap: 2px; padding: 12px 16px; border-bottom: 1px solid var(--m-soft); }
-.rx b { font-weight: 500; direction: ltr; text-align: end; font-family: "IBM Plex Sans Arabic", sans-serif; }
-.rx small { color: var(--muted); font-size: 13px; }
-
-/* the public booking page on a phone */
-.phone { width: min(300px, 100%); margin-inline: auto; border: 8px solid var(--ink); border-radius: 36px; background: #fff; overflow: hidden; }
-.phone__head { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; border-bottom: 1px solid #eceae5; }
-.phone__logo { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
-.phone__body { display: grid; gap: 14px; padding: 14px 16px 18px; font-size: 14px; }
-.phone__label { font-size: 13px; color: var(--muted); }
-.phone__days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.phone__day { display: grid; justify-items: center; gap: 2px; padding: 6px 0; border-radius: 4px; background: #f4f3ef; font-size: 12px; color: var(--muted); }
-.phone__day b { font-family: var(--font-num); font-size: 14px; font-weight: 500; color: var(--ink); }
-.phone__day.is-on { background: var(--accent); color: #fff; } .phone__day.is-on b { color: #fff; }
-.phone__times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.phone__time { padding: 8px 0; text-align: center; border-radius: 4px; background: #f4f3ef; font-family: var(--font-num); font-size: 13px; }
-.phone__time.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.phone__time.is-off { background: none; color: var(--muted); text-decoration: line-through; }
-.phone .fake-btn { justify-content: center; height: 44px; }
-.booking-visual { min-width: 0; display: grid; place-items: center; padding: var(--s-7) var(--s-5); border-radius: var(--r-lg); background: var(--surface); }
-
-/* pricing and the lead form */
-/* product panels sit on the flat surface, never the kit's lit ground */
-#start .panel.setup-panel, #specialties .panel { --p-h: 400px; background: var(--surface); background-image: none; }
-:is(#start .setup-panel, #specialties .panel)::before { content: none; }
-#specialties .panel { --p-h: 260px; }
-.setup li.is-done > span:first-child { color: var(--muted); text-decoration: line-through; text-decoration-color: #d4d0c8; }
-.price .t-stat { font-family: var(--font-num); }
-.legal-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
-.legal-links a { font-size: var(--t-small); color: var(--muted); }
-.legal-links a:hover { color: var(--ink); }
-.form__note a { color: inherit; }
-.plan-note { font-size: var(--t-small); color: var(--muted); }
-.form-card { padding: var(--s-7); border-radius: var(--r-lg); background: var(--surface); }
-.form__step { display: contents; }
-.form__step > legend { grid-column: 1 / -1; padding: 0; font-weight: 500; font-size: var(--t-card); }
-.form__nav { display: none; }
-.form__progress { display: none; }
-.form__note { grid-column: 1 / -1; font-size: var(--t-small); color: var(--muted); }
-/* with script the form asks one group at a time */
-.form.is-stepped .form__step { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); border: 0; margin: 0; padding: 0; min-width: 0; }
-.form.is-stepped { gap: var(--s-6); }
-
-.form.is-stepped .form__step[hidden] { display: none; }
-.form.is-stepped .form__step.is-in { animation: step-in 280ms var(--m-ease-enter, ease) both; }
-@keyframes step-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
-.form.is-stepped .form__progress { display: grid; grid-column: 1 / -1; gap: var(--s-2); font-size: var(--t-small); color: var(--muted); }
-.form__track { height: 4px; border-radius: 2px; background: #e6e3dd; overflow: hidden; }
-.form__track span { display: block; height: 100%; background: var(--accent); transform-origin: right; transform: scaleX(var(--p, .333)); transition: transform 320ms var(--m-ease-enter, ease); }
-.form.is-stepped .form__nav { display: flex; grid-column: 1 / -1; gap: var(--s-3); align-items: center; }
-.form.is-stepped .form__nav[hidden], .form.is-stepped .btn-row[hidden] { display: none; }
-.form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.form select { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23161616' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") left 14px center / 12px no-repeat; padding-inline-end: 36px; }
-@media (prefers-reduced-motion: reduce) { .form.is-stepped .form__step.is-in { animation: none; } .form__track span { transition: none; } }
-@media (max-width: 639px) {
-  .form.is-stepped .form__step { grid-template-columns: minmax(0, 1fr); }
-  .form-card { padding: var(--s-5); }
-  #specialties .panel { --p-h: 0px; }
-  #specialties .sp-mock > .mock { font-size: 13px; }
-  #pricing .card--plan { padding: var(--s-5); gap: var(--s-3); }
-  #pricing .checks { gap: var(--s-2); }
-  #pricing #faq .muted { display: none; }
-  .sp-mock { padding: var(--s-4); }
-  .hero-app { inset-inline: var(--s-4); inset-block-start: var(--s-4); }
-  .hero-app .person-chip { display: none; }
-  .hero-app .mock__bar { white-space: nowrap; }
-}
-
-/* ---------- rhythm ----------
-   Every section takes its content's height and is parted from the next by one even space. The owner
-   asked for less distance between sections (2026-12-01), so this replaces the kit's rule that every
-   section fills exactly one or two screens. The hero still fills the first screen. */
-:root { --sec: 128px; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
-@media (max-width: 1023px) { :root { --sec: 104px; } }
-@media (max-width: 639px) { :root { --sec: 80px; } }
-html body main > section.section:not(.hero),
-html body footer.closing { display: block; height: auto; min-height: 0; padding: var(--sec) 0 0; }
-html body main > section.section:not(.hero) > .wrap,
-html body footer.closing > .wrap { display: block; height: auto; }
-html body footer.closing { padding-bottom: var(--s-6); }
-.group + .grid { margin-top: var(--gutter); }
-#pricing #faq { margin-top: var(--sec); }
-/* scene.js pulls the next section up by the empty space under the pinned stage's content, so the gap
-   after the clinic day is the same as between any two sections */
-#pricing .group > .grid, #specialties .grid { align-items: stretch; }
-
-/* ---------- the clinic day (scene.js) ----------
-   At rest (no script, reduced motion, a screen under 560px tall) each step is a row: its words and
-   its screen. Live, the section holds on screen and the visitor's scroll moves through the four
-   steps: about 85% of a screen of scroll each, and 45% more after the last, so every step finishes
-   before the section lets go. Only opacity and transform move. */
-.scene__text { display: grid; gap: var(--s-7); align-content: start; }
-.scene__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-8); }
-.scene__step { display: grid; gap: var(--s-2); }
-.scene__step h3 { font: 500 var(--t-lead)/1.35 var(--font-text); color: var(--ink); }
-.scene__step p { max-width: 46ch; color: var(--ink); }
-.scene__visual { margin: var(--s-4) 0 0; display: grid; place-items: center; padding: clamp(16px, 4vw, 48px); border-radius: var(--r-lg); background: var(--surface); }
-.scene__visual .mock { width: min(100%, 440px); }
-.scene__frame { display: none; }
-@media (min-width: 640px) {
-  .scene:not(.is-live) .scene__step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--gutter); align-items: center; }
-  .scene:not(.is-live) .scene__step > :is(h3, p) { grid-column: 1; }
-  .scene:not(.is-live) .scene__step > h3 { align-self: end; }
-  .scene:not(.is-live) .scene__step > p { align-self: start; }
-  .scene:not(.is-live) .scene__step > .scene__visual { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-}
-html body main > section.scene.is-live { height: calc(100svh + var(--steps, 4) * 85svh + 45svh); padding: 0; }
-.scene.is-live .scene__stage { position: sticky; top: 0; height: 100svh; padding-top: var(--nav); display: flex; align-items: center; }
-.scene.is-live .scene__grid { width: min(100% - 2 * var(--gut), var(--container)); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: center; }
-.scene.is-live .scene__text { grid-column: 1 / span 5; }
-.scene.is-live .scene__frame { grid-column: 7 / span 6; display: block; position: relative; aspect-ratio: 4 / 3; max-height: calc(100svh - var(--nav) - 96px); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
-.scene.is-live .scene__steps { position: relative; gap: var(--s-6); padding-inline-start: var(--s-6); }
-/* the rail beside the steps fills as the day goes on */
-.scene.is-live .scene__steps::before, .scene.is-live .scene__steps::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 2px; border-radius: 2px; background: var(--line); }
-.scene.is-live .scene__steps::after { background: var(--accent); transform-origin: top; transform: scaleY(var(--p, 0)); }
-.scene.is-live .scene__step { opacity: .38; transition: opacity 300ms ease; }
-.scene.is-live .scene__step.is-on { opacity: 1; }
-.scene.is-live .scene__visual { position: absolute; inset: 0; margin: 0; border-radius: 0; background: none; opacity: 0; transform: translateY(16px) scale(.98); transition: opacity 360ms var(--ease-out), transform 520ms var(--ease-out); }
-.scene.is-live .scene__visual.is-on { opacity: 1; transform: none; z-index: 1; }
-/* the WhatsApp thread follows the scroll inside its step: the reminder, the reply, then the confirmation */
-.scene.is-live .scene__visual :is(.wa__msg, .wa__state) { opacity: 0; transform: translateY(8px); transition: opacity 280ms var(--ease-out), transform 420ms var(--ease-out); }
-.scene.is-live .scene__visual:is([data-wa="1"], [data-wa="2"], [data-wa="3"]) .wa__msg--out,
-.scene.is-live .scene__visual:is([data-wa="2"], [data-wa="3"]) .wa__msg--in,
-.scene.is-live .scene__visual[data-wa="3"] .wa__state { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .scene .scene__visual, .scene .scene__step, .scene :is(.wa__msg, .wa__state) { transition: none !important; } }
-
-/* tablets and phones: the heading, the screen, then only the step in hand, with the rail across the top */
-@media (max-width: 1023px) {
-  .scene.is-live .scene__stage { padding-top: calc(var(--nav) + var(--s-4)); align-items: start; }
-  .scene.is-live .scene__grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-5); align-items: start; }
-  .scene.is-live .scene__text { display: contents; }
-  .scene.is-live .scene__text > h2 { order: 1; font-size: clamp(26px, 6vw, 40px); }
-  .scene.is-live .scene__frame { order: 2; grid-column: 1; aspect-ratio: auto; height: min(52svh, 460px); max-height: none; }
-  @media (min-width: 640px) { .scene.is-live .scene__frame { height: min(60svh, 620px); } }
-  .scene.is-live .scene__steps { order: 3; padding: var(--s-4) 0 0; gap: 0; }
-  .scene.is-live .scene__steps::before, .scene.is-live .scene__steps::after { inset-block: 0 auto; inset-inline: 0; width: auto; height: 2px; }
-  .scene.is-live .scene__steps::after { transform-origin: right; transform: scaleX(var(--p, 0)); }
-  .scene.is-live .scene__step { display: none; }
-  .scene.is-live .scene__step.is-on { display: grid; animation: step-text 360ms var(--ease-out) both; }
-  .scene.is-live .scene__visual { padding: var(--s-4); }
-  @media (max-width: 639px) { .scene.is-live .scene__visual .mock { zoom: .86; } }
-}
-@keyframes step-text { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .scene .scene__step.is-on { animation: none; } }
-
-
-/* ---------- the hero ----------
-   Desktop: the words on top, the three facts on the screen's bottom line, so both columns are as tall as
-   the day's screen. Tablet: the words, the facts, then the screen. Phone: the words, one button and one
-   reassurance line, and the day's screen coming up from the bottom of the first screen, cut by a fade. */
-.hero__reassure { display: none; }
-.hero__facts-m { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); margin: var(--s-7) 0 0; padding-top: var(--s-5); border-top: 1px solid var(--line); }
-.hero__facts-m dt { font-size: 13px; color: var(--muted); }
-.hero__facts-m dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
-.hero__facts-m dd .num { font-size: 28px; font-weight: 600; }
-.hero__facts-m dd small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
-@media (min-width: 1024px) {
-  html body .hero--split .hero__text { align-self: stretch; display: flex; flex-direction: column; }
-  .hero--split .hero__text > .hero__facts-m { margin-top: auto; }
-}
-@media (min-width: 1280px) {
-  .hero--split h1 { font-size: 60px; line-height: 1.2; }
-  .hero--split .hero__lead { font-size: 21px; line-height: 1.6; margin-top: var(--s-5); }
-  html body .hero--split .hero__text > .btn-row { margin-top: var(--s-6); }
-}
-@media (max-width: 639px) {
-  html body section.hero { height: auto; min-height: 0; padding-top: calc(var(--nav) + var(--s-6)); padding-bottom: var(--s-7); }
-  .hero__facts-m { display: none; }
-  .hero h1 { font-size: 38px; line-height: 1.2; }
-  .hero .hero__lead { font-size: 17px; line-height: 1.6; margin-top: var(--s-4); text-wrap: balance; }
-  .hero .hero__lead-more { display: none; }
-  html body .hero .btn-row { margin-top: var(--s-5); }
-  html body .hero .btn-row > .btn--primary { width: 100%; height: 52px; }
-  html body .hero .btn-row > .btn--secondary { display: none; }
-  /* price, trial and "no card" as three small pills under the button */
-  .hero__reassure { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-4); }
-  .hero__reassure span { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--ink); white-space: nowrap; }
-  .hero__reassure .num { font-size: 14px; font-weight: 600; }
-  /* the day screen is a whole rounded card, cut by a fade at its foot, not a band cut by the screen edge */
-  .hero .hero__media.hero__media--ui { flex: none; height: 400px; min-height: 0; margin: var(--s-7) 0 0; padding: var(--s-4) var(--s-4) 0; border-radius: var(--r-lg); overflow: hidden; }
-  .hero .hero__media--ui::after { height: 120px; }
-  .hero .hero-app { position: static; inset: auto; }
-  .hero .hero-app .person-chip { display: none; }
-  .hero .hero-app .mock__bar { white-space: nowrap; }
-}
-}
-@media (max-width: 379px) { .hero h1 { font-size: 34px; } }
-
-/* ---------- the close ---------- */
-footer.closing .closing__links { margin-top: var(--s-8); }
-</style>
+<link rel="stylesheet" href="page.css?v=10">
 <link rel="stylesheet" href="looks.css">
+<link rel="stylesheet" href="best.css?v=10">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 </head>
 <body>
-<!-- type: software (clinic management SaaS, sold to clinic owners in Jordan)
-     deal: hero split (the owner's choice), nav nav-centre, close: heading and button (the name set large was removed on 2026-12-01), footer footer-columns, rhythm space,
-     buttons arrow, mark: the client's logo; palette: the client's own (logo navy #12313f on white, start.mjs brand);
-     type: the product's own (IBM Plex Sans Arabic + Alexandria, docs/DESIGN.md), not dealt
-     rhythm: sections take their content's height (the owner's call, 2026-12-01), not the kit's one-per-screen
-     motion: hero entrance; #day holds while the scroll moves through four steps (scene.js), the WhatsApp thread
-     follows the scroll inside its step; the lead form moves one group at a time; the hover layer everywhere -->
+<!-- The combined version (2026-12-25). From the live page: navy, type, the three questions, the clinic day, the tabs,
+     the WhatsApp form, the footer. From the Juice version: the wide centred product hero, photographs of people,
+     buttons and fuller lists on the plans, questions that open. The product facts are the app's as of today. -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">تخطَّ إلى المحتوى</a>
     <a class="nav__logo" href="#top" aria-label="طبّ ديسك"><img src="img/logo-ar.png" alt="طبّ ديسك" width="640" height="133"></a>
     <nav class="nav__links" aria-label="القائمة الرئيسية">
       <div class="nav__item"><a class="nav__link" href="#day">يوم العيادة</a></div>
+      <div class="nav__item"><a class="nav__link" href="#people">فريقك</a></div>
       <div class="nav__item"><a class="nav__link" href="#specialties">التخصصات</a></div>
       <div class="nav__item"><a class="nav__link" href="#booking">الحجز</a></div>
       <div class="nav__item"><a class="nav__link" href="#pricing">الأسعار</a></div>
@@ -392,49 +61,56 @@ footer.closing .closing__links { margin-top: var(--s-8); }
 </header>
 
 <main id="top">
-  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
-    <div class="wrap"><div class="hero-text grid hero__grid">
-      <div class="hero__text span-5">
-        <h1 id="hero-h">من ينتظر؟<br> ومن عند الطبيب؟<br> وكم دخل الصندوق؟</h1>
-        <p class="hero__lead">شاشة واحدة تجيبك الآن، مع ملفات المرضى والفواتير وتذكيرات واتساب<span class="hero__lead-more">، لعيادات الأسنان والعلاج الطبيعي والجلدية والطب العام</span>.</p>
+  <section class="hero hero--wide" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero__words">
+        <h1 id="hero-h"><span class="q" data-q="wait">من ينتظر؟</span> <span class="q" data-q="now">ومن عند الطبيب؟</span><br class="wide"> <span class="q" data-q="cash">وكم دخل الصندوق؟</span></h1>
+        <p class="hero__lead">برنامج لإدارة عيادتك يجيبك من شاشة واحدة: المواعيد والمرضى والفواتير وتذكيرات واتساب.</p>
         <div class="btn-row">
           <a class="btn btn--primary" href="#start">سجّل عيادتك</a>
-          <a class="btn btn--secondary" href="#day">شاهد يوم العيادة</a>
+          <a class="btn btn--secondary" href="#pricing">الأسعار من ٢٠ د.أ</a>
         </div>
         <p class="hero__reassure"><span><b class="num">٢٠</b> د.أ في الشهر</span><span>شامل الضريبة</span><span>الاستقبال بلا حد</span></p>
-        <dl class="hero__facts-m">
-          <div><dt>الاشتراك</dt><dd><span class="num">٢٠</span> د.أ <small>في الشهر، شامل الضريبة</small></dd></div>
-          <div><dt>السنوي</dt><dd><span class="num">٢٠٠</span> د.أ <small>بسعر عشرة أشهر</small></dd></div>
-          <div><dt>الفريق</dt><dd><span class="num">٣</span> أطباء <small>والاستقبال بلا حد</small></dd></div>
-        </dl>
       </div>
-      <div class="hero__media hero__media--ui span-6 start-7" data-enter-media>
-        <div class="mock hero-app" role="img" aria-label="شاشة اليوم في طبّ ديسك: مواعيد السبت مع حالة كل مريض، من انتهى ومن مع الطبيب ومن ينتظر">
-          <div class="mock__bar"><b>عيادة سمايل</b><span class="mock__muted">السبت <span class="num">٢٨/١١</span></span><span class="sp"></span><span class="person-chip"><i>ر</i>رهف · استقبال</span></div>
-          <div class="day__sum">
-            <div class="day__cash"><span>صندوق اليوم</span><b class="num">٢٤٥٫٥٠ د.أ</b></div>
-            <div class="day__track" aria-hidden="true"><span style="flex:4;background:var(--done)"></span><span style="flex:1;background:var(--accent)"></span><span style="flex:2;background:var(--amber-fill)"></span><span style="flex:6;background:#e6e3dd"></span></div>
-            <div class="day__legend"><span style="--c:var(--done)">انتهى <span class="num">٤</span></span><span style="--c:var(--accent)">مع الطبيب <span class="num">١</span></span><span style="--c:var(--amber-fill)">ينتظر <span class="num">٢</span></span><span style="--c:#e6e3dd">قادم <span class="num">٦</span></span></div>
+      <div class="story" hidden>
+        <ol><li><button type="button" data-chapter="0"><span>من ينتظر</span></button></li><li><button type="button" data-chapter="1"><span>عند الطبيب</span></button></li><li><button type="button" data-chapter="2"><span>الصندوق</span></button></li><li><button type="button" data-chapter="3"><span>تحصيل دفعة</span></button></li><li><button type="button" data-chapter="4"><span>تذكير واتساب</span></button></li><li><button type="button" data-chapter="5"><span>حجز من الإنترنت</span></button></li></ol>
+        <button type="button" class="story__pause" aria-label="إيقاف العرض"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-pause" d="M9 6v12M15 6v12"/><path class="is-play" d="M8 5.500v13l10.500-6.500z"/></svg></button>
+      </div>
+      <!-- the app's own «اليوم» screen, drawn; best.js draws the lists and moves the day on -->
+      <div class="hero__screen">
+        <div class="mock app" role="img" aria-label="شاشة اليوم في طبّ ديسك: مريضان ينتظران، واثنان عند الطبيب، والمحصّل اليوم ٢٤٥٫٥٠ دينارًا">
+          <div class="app__side">
+            <div class="app__clinic"><i>س</i>عيادة سمايل</div>
+            <span class="app__new">+ موعد جديد</span>
+            <span class="nav-i is-on"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/></svg>اليوم</span><span class="nav-i"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>التقويم</span><span class="nav-i"><svg viewBox="0 0 24 24"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.500 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M21 20v-1a4 4 0 0 0-3-3.800M16 4.200a3.500 3.500 0 0 1 0 6.600"/></svg>المرضى</span><span class="nav-i"><svg viewBox="0 0 24 24"><path d="M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg>الصندوق</span><span class="nav-i"><svg viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/></svg>المالية</span><span class="nav-i"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg>الإعدادات</span>
           </div>
-          <ul class="day__rows">
-            <li class="is-done"><span class="t">٩:٠٠</span><span class="who"><b>ليلى حداد</b><small>تنظيف أسنان · د. هبة</small></span><span class="chip">انتهى</span></li>
-            <li class="is-now"><span class="t">٩:٣٠</span><span class="who"><b>عمر القاسم</b><small>حشوة · د. هبة</small></span><span class="chip chip--now">مع الطبيب</span></li>
-            <li><span class="t">١٠:٠٠</span><span class="who"><b>سارة المومني</b><small>فحص · د. عمر</small></span><span class="chip chip--amber">ينتظر <span class="num">١٨</span> د</span></li>
-            <li><span class="t">١٠:٣٠</span><span class="who"><b>يوسف الكردي</b><small>تقويم · د. عمر</small></span><span class="chip chip--wa">أكّد على واتساب</span></li>
-            <li><span class="t">١١:٠٠</span><span class="who"><b>نور العلي</b><small>تبييض · د. هبة</small></span><span class="chip">لم يؤكد بعد</span></li>
-            <li><span class="t">١١:٣٠</span><span class="who"><b>خالد الزعبي</b><small>خلع · د. عمر</small></span><span class="chip">قادم</span></li>
-            <li><span class="t">١٢:٠٠</span><span class="who"><b>ريم الحسن</b><small>تنظيف أسنان · د. هبة</small></span><span class="chip">قادم</span></li>
-            <li><span class="t">١٢:٣٠</span><span class="who"><b>مازن عودة</b><small>علاج عصب · د. عمر</small></span><span class="chip">قادم</span></li>
-            <li><span class="t">١:٠٠</span><span class="who"><b>دانة سليمان</b><small>فحص · د. هبة</small></span><span class="chip">قادم</span></li>
-            <li><span class="t">١:٣٠</span><span class="who"><b>هاني بركات</b><small>تركيب تاج · د. عمر</small></span><span class="chip">قادم</span></li>
-          </ul>
+          <div class="app__main">
+            <div class="app__head"><b>اليوم</b><span class="mock__muted">السبت <span class="num">٢٦/١٢/٢٠٢٦</span></span></div>
+            <div class="box app__sum">
+              <div class="ring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" stroke="#d9d6cf"/><circle cx="30" cy="30" r="26" stroke="#e9a93a"/><circle cx="30" cy="30" r="26" stroke="#7f9aa6"/><circle cx="30" cy="30" r="26" stroke="#12313f"/></svg><b>١٥</b></div>
+              <div class="count" style="--c:#d9d6cf">قادمون<b>٦</b></div><div class="count" style="--c:#e9a93a">ينتظرون<b>٢</b></div><div class="count" style="--c:#7f9aa6">عند الطبيب<b>٢</b></div><div class="count" style="--c:#12313f">انتهوا<b>٥</b></div>
+            </div>
+            <div class="app__side2">
+              <div class="box side-box till"><h4>ملخص اليوم</h4><p class="cash"><span>المحصّل اليوم</span><b>٢٤٥٫٥٠ د.أ</b></p><p class="free"><span>أول وقت فارغ</span><b class="num">١٠:٤٥</b></p></div>
+              <div class="box side-box docs"><h4>الأطباء الآن</h4><p><b>د. هبة</b><span>مع عمر القاسم</span></p><p><b>د. عمر</b><span>مع ليلى حداد</span></p></div>
+            </div>
+            <div class="app__list"><div class="box now">
+              <div class="now__group is-wait"><small>ينتظرون <span class="num">٢</span></small>
+                <div class="now__row"><div><b>سارة المومني</b><small>فحص · د. عمر · <em>ينتظر <span class="num">١٨</span> د</em></small></div><span class="act act--main">استدعاء</span></div>
+                <div class="now__row"><div><b>يوسف الكردي</b><small>تقويم · د. هبة · <em>ينتظر <span class="num">٦</span> د</em></small></div><span class="act">استدعاء</span></div></div>
+              <div class="now__group"><small>عند الطبيب <span class="num">٢</span></small>
+                <div class="now__row"><div><b>عمر القاسم</b><small>حشوة · د. هبة</small></div><span class="act">إنهاء الجلسة</span></div>
+                <div class="now__row"><div><b>ليلى حداد</b><small>تنظيف أسنان · د. عمر</small></div><span class="act">إنهاء الجلسة</span></div></div>
+            </div>
+            <div class="box soon"></div>
+            </div>
+          </div>
         </div>
+        <div class="hero__note" aria-hidden="true"></div>
       </div>
-    </div></div>
+    </div>
   </section>
 
-  <!-- look-trust: four things that are really built (data separation and the owner's two-step login: docs/ARCHITECTURE.md;
-       data export: src/features/export; WhatsApp reminders: src/features/reminders) -->
   <section class="trust-band" aria-label="ما نضمنه لعيادتك">
     <div class="wrap"><ul class="trust-list">
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><div><b>تذكير على واتساب</b><span>بضغطة واحدة من الاستقبال</span></div></li>
@@ -444,7 +120,6 @@ footer.closing .closing__links { margin-top: var(--s-8); }
     </ul></div>
   </section>
 
-  <!-- the clinic day: four steps beside one frame; scene.js holds the section while the scroll moves through them -->
   <section class="section scene" id="day" aria-labelledby="day-h" data-scene>
     <div class="scene__stage"><div class="wrap scene__grid">
       <div class="scene__text">
@@ -452,29 +127,29 @@ footer.closing .closing__links { margin-top: var(--s-8); }
         <ol class="scene__steps">
           <li class="scene__step">
             <h3>الحجز من الاستقبال أو من الإنترنت</h3>
-            <p>تظهر أقرب ثلاثة أوقات فارغة عند كل الأطباء، والمريض يستطيع الحجز وحده من صفحة عيادتك.</p>
+            <p>اختر خدمة أو أكثر فتظهر أقرب الأوقات الفارغة. ويستطيع المريض أن يحجز وحده من صفحة عيادتك.</p>
             <figure class="scene__visual">
-              <div class="mock" role="img" aria-label="نافذة موعد جديد: المريضة سارة المومني، خدمة فحص، وثلاثة أوقات مقترحة عند طبيبين">
+              <div class="mock" role="img" aria-label="نافذة موعد جديد: المريضة سارة المومني، فحص وتنظيف في زيارة واحدة، وثلاثة أوقات مقترحة عند طبيبين">
                 <div class="mock__bar"><b>موعد جديد</b></div>
                 <div class="dlg__body">
                   <div class="dlg__field"><span>المريض</span><span class="dlg__input"><span>سارة المومني</span><span class="chip chip--red">حساسية</span></span></div>
-                  <div class="dlg__field"><span>الخدمة</span><span class="dlg__chips"><span class="chip chip--now">فحص · <span class="num">٢٠</span> د</span><span class="chip">تنظيف · <span class="num">٤٥</span> د</span><span class="chip">حشوة · <span class="num">٦٠</span> د</span></span></div>
+                  <div class="dlg__field"><span>الخدمات</span><span class="dlg__chips"><span class="chip chip--now">فحص · <span class="num">٢٠</span> د</span><span class="chip chip--now">تنظيف · <span class="num">٤٥</span> د</span><span class="chip">حشوة · <span class="num">٦٠</span> د</span></span></div>
                   <div class="dlg__field"><span>أقرب الأوقات</span><span class="dlg__slots"><span class="slot is-picked"><b>١٠:٣٠</b>د. هبة</span><span class="slot"><b>١١:١٥</b>د. عمر</span><span class="slot"><b>١٢:٠٠</b>د. هبة</span></span></div>
                   <span class="tick">تذكير على واتساب قبل يوم</span>
                 </div>
-                <div class="dlg__foot"><span class="mock__muted">الأحد <span class="num">٢٩/١١</span> · <span class="num">١٠:٣٠</span></span><span class="fake-btn">حجز</span></div>
+                <div class="dlg__foot"><span class="mock__muted">الأحد <span class="num">٢٧/١٢</span> · <span class="num">١٠:٣٠</span></span><span class="fake-btn">حجز</span></div>
               </div>
             </figure>
           </li>
           <li class="scene__step">
             <h3>التذكير على واتساب من رقم عيادتك</h3>
-            <p>قبل الموعد بيوم يخرج التذكير بضغطة من واتساب العيادة نفسه، ويرد المريض بالتأكيد.</p>
+            <p>قبل الموعد بيوم تفتح الرسالة جاهزة، فترسلها بضغطة ويرد المريض بالتأكيد.</p>
             <figure class="scene__visual">
               <div class="mock wa" role="img" aria-label="محادثة واتساب: العيادة تذكّر سارة بموعد الأحد الساعة ١٠:٣٠ صباحًا، وسارة تؤكد">
                 <div class="mock__bar"><span class="phone__logo" aria-hidden="true">س</span><b>عيادة سمايل</b></div>
                 <div class="wa__thread">
-                  <div class="wa__msg wa__msg--out">مرحبًا سارة، نذكّرك بموعدك في عيادة سمايل يوم الأحد <span class="num">٢٩/١١</span> الساعة <span class="num">١٠:٣٠</span> ص. للتأكيد ردّي بـ <span class="num">١</span><small>٦:١٢ م</small></div>
-                  <div class="wa__msg wa__msg--in"><span class="num">١</span>، أكيد بوصل<small>٦:٤٠ م</small></div>
+                  <div class="wa__msg wa__msg--out">مرحبًا سارة، نذكّرك بموعدك في عيادة سمايل يوم الأحد <span class="num">٢٧/١٢</span> الساعة <span class="num">١٠:٣٠</span> ص مع د. هبة. للتأكيد أو الإلغاء ردّ على هذه الرسالة.<small>٦:١٢ م</small></div>
+                  <div class="wa__msg wa__msg--in">أكيد، بوصل على الموعد<small>٦:٤٠ م</small></div>
                   <span class="chip chip--wa wa__state">الموعد مؤكد</span>
                 </div>
               </div>
@@ -482,14 +157,14 @@ footer.closing .closing__links { margin-top: var(--s-8); }
           </li>
           <li class="scene__step">
             <h3>الجلسة والملف أمام الطبيب</h3>
-            <p>الحساسية في أعلى الملف، والملاحظات والصور والوصفات معًا. وكل فتح للملف يُسجَّل باسم من فتحه.</p>
+            <p>الحساسية في أعلى الملف، وتحتها الملاحظات والصور والوصفات.</p>
             <figure class="scene__visual">
               <div class="mock" role="img" aria-label="ملف المريضة سارة المومني: تنبيه حساسية البنسلين بالأحمر، ملاحظات الجلسات، وسطر يسجل من فتح الملف">
                 <div class="mock__bar"><b>سارة المومني</b><span class="mock__muted"><span class="num">٣٤</span> سنة</span></div>
                 <div class="rec__alert">حساسية: البنسلين</div>
-                <div class="rec__tabs"><span class="is-on">الملاحظات</span><span>الصور</span><span>الوصفات</span><span>خطة العلاج</span></div>
+                <div class="rec__tabs"><span>نظرة عامة</span><span>العلاج</span><span class="is-on">الملاحظات</span><span>الوصفات</span></div>
                 <div class="rec__notes">
-                  <div class="rec__note"><span>فحص دوري، لا تسوّس جديد. تنظيف في الموعد القادم.</span><small>د. هبة · <span class="num">٢٩/١١</span></small></div>
+                  <div class="rec__note"><span>فحص دوري، لا تسوّس جديد. تنظيف في الموعد القادم.</span><small>د. هبة · <span class="num">٢٧/١٢</span></small></div>
                   <div class="rec__note"><span>حشوة في الضرس <span class="num">٣٦</span>، المريضة مرتاحة.</span><small>د. عمر · <span class="num">١٤/٠٩</span></small></div>
                 </div>
                 <div class="rec__audit">فتحت د. هبة الملف الساعة <span class="num">١٠:٣٢</span></div>
@@ -498,7 +173,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
           </li>
           <li class="scene__step">
             <h3>الفاتورة والصندوق</h3>
-            <p>تخرج الفاتورة من الجلسة نفسها وتدخل الدفعة الصندوق، فيكون مجموع اليوم جاهزًا للمطابقة.</p>
+            <p>تخرج الفاتورة من الجلسة، وتدخل الدفعة الصندوق، ومجموع اليوم أمامك.</p>
             <figure class="scene__visual">
               <div class="mock" role="img" aria-label="فاتورة بخدمتين مجموعها ٥٥ دينارًا، وزر تحصيل، وتحتها صندوق اليوم">
                 <div class="mock__bar"><b>فاتورة</b><span class="mock__muted">سارة المومني</span></div>
@@ -510,8 +185,8 @@ footer.closing .closing__links { margin-top: var(--s-8); }
                 <div class="dlg__foot"><span class="mock__muted">نقدًا</span><span class="fake-btn fake-btn--ink">تحصيل</span></div>
                 <div class="inv__box">
                   <div class="inv__box-row"><span>صندوق اليوم</span><b class="num">٢٤٥٫٥٠ د.أ</b></div>
-                  <div class="day__track" aria-hidden="true"><span style="flex:7;background:var(--ink)"></span><span style="flex:3;background:#b8b3aa"></span></div>
-                  <div class="day__legend"><span style="--c:var(--ink)">نقدًا</span><span style="--c:#b8b3aa">بطاقة</span></div>
+                  <div class="day__track" aria-hidden="true"><span style="flex:6;background:var(--ink)"></span><span style="flex:2;background:#8b867c"></span><span style="flex:2;background:#cfcbc2"></span></div>
+                  <div class="day__legend"><span style="--c:var(--ink)">نقدًا</span><span style="--c:#8b867c">بطاقة</span><span style="--c:#cfcbc2">كليك</span></div>
                 </div>
               </div>
             </figure>
@@ -522,102 +197,125 @@ footer.closing .closing__links { margin-top: var(--s-8); }
     </div></div>
   </section>
 
+  <section class="section" id="people" aria-labelledby="people-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="people-h">شاشة لكل من يعمل في العيادة. <span class="muted">وأنت تحدد من يرى ماذا.</span></h2>
+      </div>
+      <div class="people">
+        <article class="person">
+          <figure class="person__pic" style="--pos:58% 40%"><img src="photos/reception.jpg" alt="موظفة استقبال خلف مكتب العيادة" width="952" height="1000" loading="lazy">
+            <div class="mock" aria-hidden="true"><div class="mini"><div><b>سارة المومني</b><small>موعدها <span class="num">١٠:٣٠</span> · فحص</small></div><span class="act act--main">وصل</span></div></div></figure>
+          <h3>الاستقبال</h3>
+          <p>المواعيد والدفع وتذكيرات واتساب. ولا يرى ملاحظات الطبيب.</p>
+        </article>
+        <article class="person">
+          <figure class="person__pic" style="--pos:50% 20%"><img src="photos/doctor.jpg" alt="طبيبة في ممر العيادة" width="952" height="1000" loading="lazy">
+            <div class="mock" aria-hidden="true"><div class="rec__alert">حساسية: البنسلين</div><div class="mini"><div><b>آخر زيارة <span class="num">١٤/٠٩</span></b><small>حشوة في السن <span class="num">٣٦</span></small></div><span class="act">فتح الملف</span></div></div></figure>
+          <h3>الطبيب</h3>
+          <p>مرضى اليوم وملفاتهم، والحساسية ظاهرة قبل الجلسة. ويرى دخله هو فقط.</p>
+        </article>
+        <article class="person">
+          <figure class="person__pic" style="--pos:60% 30%"><img src="photos/owner.jpg" alt="صاحب عيادة أمام شاشته في المكتب" width="952" height="1000" loading="lazy">
+            <div class="mock" aria-hidden="true"><div class="mini"><div><small>المحصّل هذا الشهر</small><b class="num" style="font-size:20px">٤٬٨٢٠ د.أ</b></div><div class="spark"><i style="height:45%"></i><i style="height:30%"></i><i style="height:70%"></i><i style="height:38%"></i><i style="height:58%"></i><i style="height:22%"></i><i style="height:92%"></i><i style="height:40%"></i></div></div></div></figure>
+          <h3>صاحب العيادة</h3>
+          <p>المحصّل والمصاريف ونِسب الأطباء، ليوم واحد أو للشهر كله.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="specialties" aria-labelledby="sp-h">
     <div class="wrap">
-      <div class="group">
-        <div class="section-head">
-          <h2 id="sp-h">أدوات لكل تخصص. <span class="muted">والمواعيد والفواتير واحدة للجميع.</span></h2>
+      <div class="section-head">
+        <h2 id="sp-h">أدوات لكل تخصص. <span class="muted">والمواعيد والفواتير واحدة للجميع.</span></h2>
+      </div>
+      <div class="spec">
+        <div class="spec__tabs look-spec__tabs" role="tablist" aria-label="التخصصات"><button type="button" role="tab" id="t-dental" aria-controls="p-dental" aria-selected="false">أسنان</button><button type="button" role="tab" id="t-physio" aria-controls="p-physio" aria-selected="false">علاج طبيعي</button><button type="button" role="tab" id="t-derma" aria-controls="p-derma" aria-selected="false">جلدية</button><button type="button" role="tab" id="t-general" aria-controls="p-general" aria-selected="false">طب عام</button></div>
+        <div class="spec__panel" role="tabpanel" id="p-dental" aria-labelledby="t-dental">
+          <div><h3>سجل لكل سن</h3><p>حالة كل سن وأشعته، وخطة العلاج بأسعارها، وطلبات المختبر بمواعيدها.</p></div>
+          <div class="spec__screen">
+            <div class="mock" role="img" aria-label="ملف أسنان: تسوّس في السن ١٦، وحشوة مخططة في السن ٢١، وتاج في السن ٣٦، وطلب مختبر موعد استلامه ٠٥/٠١">
+              <div class="mock__bar"><b>الأسنان</b><span class="sp"></span><span class="act">+ إضافة ملاحظة</span></div>
+              <div class="find"><span class="num">١٦</span><div><i style="--c:#c0392b"></i>تسوّس<small>حساسية عند البارد</small></div><span class="mock__muted">موجود</span></div>
+              <div class="find"><span class="num">٢١</span><div><i style="--c:#12313f"></i>حشوة<small>الجلسة القادمة</small></div><span class="chip chip--amber">مخطّط</span></div>
+              <div class="find"><span class="num">٣٦</span><div><i style="--c:#9a6b14"></i>تاج<small>صورة أشعة واحدة</small></div><span class="mock__muted">تم</span></div>
+              <div class="dlg__foot"><span>طلب مختبر: تاج زيركون</span><span class="mock__muted">الاستلام <span class="num">٠٥/٠١</span></span></div>
+            </div>
+          </div>
         </div>
-        <div class="grid">
-          <article class="card card--row card--open span-6">
-            <h3>مخطط الأسنان لكل سن</h3>
-            <p>حالة كل سن وخطة علاجه وصور الأشعة، وطلبات المختبر مع موعد التسليم.</p>
-            <div class="panel">
-              <div class="sp-mock">
-                <div class="mock teeth" role="img" aria-label="مخطط أسنان: سن معالج، سنّان في خطة العلاج، وسن فيه تسوس">
-                  <div class="teeth__row"><span class="tooth">١٨</span><span class="tooth">١٧</span><span class="tooth tooth--done">١٦</span><span class="tooth">١٥</span><span class="tooth">١٤</span><span class="tooth">١٣</span><span class="tooth tooth--plan">١٢</span><span class="tooth">١١</span></div>
-                  <div class="teeth__row teeth__row--low"><span class="tooth">٤٨</span><span class="tooth tooth--bad">٤٧</span><span class="tooth tooth--done">٤٦</span><span class="tooth">٤٥</span><span class="tooth">٤٤</span><span class="tooth">٤٣</span><span class="tooth">٤٢</span><span class="tooth tooth--plan">٤١</span></div>
-                  <div class="teeth__legend"><span style="--c:var(--accent)">معالج</span><span style="--c:var(--amber-bg);--b:var(--amber-fill)">في الخطة</span><span style="--c:#fff;--b:var(--red-fill)">تسوّس</span></div>
-                </div>
+        <div class="spec__panel" role="tabpanel" id="p-physio" aria-labelledby="t-physio">
+          <div><h3>تمارين وقياسات وباقات</h3><p>تمارين تطبعها أو ترسلها على واتساب، ومنحنى يبيّن تقدّم المريض، وباقة تنقص مع كل جلسة.</p></div>
+          <div class="spec__screen">
+            <div class="mock" role="img" aria-label="برنامج من ثلاثة تمارين، وثني الركبة تحسّن من ٨٦ إلى ١٢٦ درجة، والجلسة السادسة من باقة عشر جلسات">
+              <ul class="ex-rows">
+                <li><span>إطالة أوتار الركبة</span><span class="num mock__muted">٣ × ١٠</span></li>
+                <li><span>رفع الساق مستقيمة</span><span class="num mock__muted">٣ × ١٥</span></li>
+                <li><span>جسر الورك</span><span class="num mock__muted">٢ × ١٢</span></li>
+              </ul>
+              <div class="meter"><div style="display:flex;justify-content:space-between"><span>ثني الركبة</span><b style="font-weight:500;color:var(--wa-text)">+<span class="num">٤٠</span> درجة منذ أول قراءة</b></div>
+                <svg viewBox="0 0 480 96" aria-hidden="true" style="width:100%;height:auto;display:block"><path d="M470 84 L400 66 L330 60 L262 44 L190 40 L120 26 L20 12" fill="none" stroke="#12313f" stroke-width="2.500" stroke-linejoin="round"/><g fill="#fff" stroke="#12313f" stroke-width="2"><circle cx="470" cy="84" r="4"/><circle cx="400" cy="66" r="4"/><circle cx="330" cy="60" r="4"/><circle cx="262" cy="44" r="4"/><circle cx="190" cy="40" r="4"/><circle cx="120" cy="26" r="4"/></g><circle cx="20" cy="12" r="6" fill="#12313f"/></svg></div>
+              <div class="dlg__foot"><span>باقة <span class="num">١٠</span> جلسات</span><span class="mock__muted">الجلسة <span class="num">٦</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="spec__panel" role="tabpanel" id="p-derma" aria-labelledby="t-derma">
+          <div><h3>صور قبل وبعد لكل منطقة</h3><p>حدّد المنطقة على الجسم، وقارن صور أول جلسة بآخرها.</p></div>
+          <div class="spec__screen">
+            <div class="mock body-map" role="img" aria-label="مخطط الجسم عليه منطقتان معلّمتان، وبجانبه عدد الصور لكل منطقة">
+              <svg viewBox="0 0 96 200" aria-hidden="true"><g fill="#f4f3ef" stroke="#d4d0c8" stroke-width="1.500"><circle cx="48" cy="22" r="16"/><path d="M28 44h40l8 64-10 2-6-40v124H50v-70h-4v70H36V70l-6 40-10-2z"/></g><circle cx="55" cy="25" r="5" fill="var(--accent)"/><circle cx="29" cy="86" r="5" fill="var(--amber-fill)"/></svg>
+              <div class="series">
+                <div class="series__row"><span>الخد الأيسر</span><span class="mock__muted"><span class="num">٤</span> صور · آخرها <span class="num">٢٣/١٢</span></span></div>
+                <div class="series__row"><span>الساعد الأيمن</span><span class="mock__muted">صورتان · آخرها <span class="num">٠٣/١٢</span></span></div>
+                <div class="series__row"><span>نتيجة الخزعة</span><span class="chip chip--wa">تمت المراجعة</span></div>
               </div>
             </div>
-          </article>
-          <article class="card card--row card--open span-6">
-            <h3>تمارين وقياسات للعلاج الطبيعي</h3>
-            <p>برنامج تمارين لكل مريض بعدد المرات والتكرار، وقياسات تُظهر التحسن من جلسة إلى جلسة.</p>
-            <div class="panel">
-              <div class="sp-mock">
-                <div class="mock" role="img" aria-label="برنامج تمارين من ثلاثة تمارين، ومقياس ثني الركبة من ٩٥ إلى ١١٠ درجات">
-                  <ul class="ex-rows">
-                    <li><span>تمديد الركبة</span><span class="num mock__muted">٣ × ١٠</span></li>
-                    <li><span>رفع الساق مستقيمة</span><span class="num mock__muted">٣ × ١٥</span></li>
-                    <li><span>جسر الورك</span><span class="num mock__muted">٢ × ١٢</span></li>
-                    <li><span>الوقوف على ساق واحدة</span><span class="mock__muted"><span class="num">٣</span> × <span class="num">٣٠</span> ث</span></li>
-                  </ul>
-                  <div class="meter"><div style="display:flex;justify-content:space-between"><span>ثني الركبة</span><span class="num">٩٥° ← ١١٠°</span></div><div class="meter__track"><span class="meter__fill"></span></div></div>
-                </div>
-              </div>
+          </div>
+        </div>
+        <div class="spec__panel" role="tabpanel" id="p-general" aria-labelledby="t-general">
+          <div><h3>وصفات وفحوصات</h3><p>وصفة جاهزة للطباعة، وطلب فحص تعود نتيجته إلى ملف المريض.</p></div>
+          <div class="spec__screen">
+            <div class="mock" role="img" aria-label="وصفة بدوائين وطلب فحص دم وصلت نتيجته">
+              <div class="mock__bar"><b>وصفة</b><span class="sp"></span><span class="mock__muted num">٢٦/١٢/٢٠٢٦</span></div>
+              <div class="rx"><b>Amoxicillin 500 mg</b><small>كبسولة كل <span class="num">٨</span> ساعات لمدة <span class="num">٧</span> أيام</small></div>
+              <div class="rx"><b>Paracetamol 500 mg</b><small>عند الحاجة، حتى <span class="num">٤</span> مرات في اليوم</small></div>
+              <div class="find" style="border:0"><div>فحص دم شامل CBC</div><span class="chip chip--wa">وصلت النتيجة</span></div>
             </div>
-          </article>
+          </div>
         </div>
       </div>
-      <div class="grid">
-        <article class="card card--row card--open span-6">
-          <h3>صور قبل وبعد للجلدية</h3>
-          <p>صور كل منطقة علاج على مخطط الجسم، مرتبة بالتاريخ، فترى الفرق بين أول جلسة وآخرها.</p>
-          <div class="panel">
-            <div class="sp-mock">
-              <div class="mock body-map" role="img" aria-label="مخطط الجسم عليه منطقتان معلّمتان، وبجانبه عدد الصور لكل منطقة">
-                <svg viewBox="0 0 96 200" aria-hidden="true"><g fill="#f4f3ef" stroke="#d4d0c8" stroke-width="1.5"><circle cx="48" cy="22" r="16"/><path d="M28 44h40l8 64-10 2-6-40v124H50v-70h-4v70H36V70l-6 40-10-2z"/></g><circle cx="41" cy="24" r="5" fill="var(--accent)"/><circle cx="60" cy="86" r="5" fill="var(--amber-fill)"/></svg>
-                <div class="series">
-                  <div class="series__row"><span>الخد الأيسر</span><span class="mock__muted"><span class="num">٤</span> صور · آخرها <span class="num">٢٥/١١</span></span></div>
-                  <div class="series__row"><span>الساعد الأيمن</span><span class="mock__muted"><span class="num">٢</span> صورة · آخرها <span class="num">٠٣/١١</span></span></div>
-                  <div class="series__row"><span>خطة العلاج</span><span class="mock__muted">جلسة <span class="num">٣</span> من <span class="num">٦</span></span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-        <article class="card card--row card--open span-6">
-          <h3>وصفات وفحوصات للطب العام</h3>
-          <p>وصفات جاهزة للطباعة، وطلبات فحوصات تعود نتائجها إلى ملف المريض.</p>
-          <div class="panel">
-            <div class="sp-mock">
-              <div class="mock" role="img" aria-label="وصفة بدوائين وطلب فحص دم مع تاريخ النتيجة">
-                <div class="mock__bar"><b>وصفة</b><span class="sp"></span><span class="mock__muted num">٢٨/١١/٢٠٢٦</span></div>
-                <div class="rx"><b>Amoxicillin 500 mg</b><small>كبسولة كل <span class="num">٨</span> ساعات لمدة <span class="num">٧</span> أيام</small></div>
-                <div class="rx"><b>Paracetamol 500 mg</b><small>عند الحاجة، حتى <span class="num">٤</span> مرات في اليوم</small></div>
-                <div class="rx" style="border-bottom:0"><span style="display:flex;justify-content:space-between;gap:8px"><span>فحص دم شامل CBC</span><span class="chip chip--wa">النتيجة وصلت</span></span></div>
-              </div>
-            </div>
-          </div>
-        </article>
+      <div class="more-spec">
+        <h3>ويعمل مع هذه التخصصات أيضًا</h3>
+        <ul><li>باطنية</li><li>قلب</li><li>أطفال</li><li>نسائية وتوليد</li><li>عيون</li><li>عظام</li><li>أنف وأذن وحنجرة</li><li>تجميل وليزر</li><li>تغذية</li><li>مسالك بولية</li><li>نطق وعلاج وظيفي</li><li><a href="https://wa.me/962722066883">تخصص آخر؟ اسألنا</a></li></ul>
       </div>
     </div>
   </section>
 
   <section class="section" id="booking" aria-labelledby="booking-h">
     <div class="wrap">
-      <div class="grid grid--top">
+      <div class="grid book">
         <div class="span-5 stack-6">
           <div class="section-head" style="margin-bottom:0">
             <h2 id="booking-h">صفحة حجز بهوية عيادتك</h2>
-            <p>يختار المريض الخدمة واليوم والوقت من هاتفه، ويصل الموعد إلى الاستقبال مع تذكير واتساب.</p>
+            <p>يحجز المريض من هاتفه باسمه ورقمه فقط، ويصل الموعد إلى الاستقبال.</p>
           </div>
           <ul class="checks">
-            <li><span>هوية عيادتك، اسمها وشعارها، على الصفحة وعلى شاشات الموظفين.</span></li>
-            <li><span>الأوقات المعروضة هي الفارغة فقط، حسب دوام كل طبيب وكل غرفة.</span></li>
-            <li><span>حماية من الحجوزات الوهمية والطلبات المتكررة.</span></li>
+            <li><span>اسم عيادتك وشعارها على الصفحة.</span></li>
+            <li><span>تظهر الأوقات الفارغة فقط.</span></li>
+            <li><span>أنت تقرر: تظهر الأسعار أو تُخفى.</span></li>
+            <li><span>يغيّر المريض موعده أو يلغيه من رابط حجزه.</span></li>
           </ul>
         </div>
-        <div class="span-6 start-7 booking-visual">
-          <div class="phone" role="img" aria-label="صفحة الحجز لعيادة سمايل على الهاتف: خدمة تنظيف الأسنان، يوم الأحد، وثلاثة أوقات متاحة">
-            <div class="phone__head"><span class="phone__logo" aria-hidden="true">س</span><div><b>عيادة سمايل</b><div class="phone__label">طب أسنان · عبدون</div></div></div>
+        <div class="span-6 start-7 book-pic">
+          <img src="photos/patient.jpg" alt="مريضة مبتسمة في شارع مشمس" width="700" height="1400" loading="lazy">
+          <div class="phone" role="img" aria-label="صفحة الحجز لعيادة سمايل على الهاتف: خدمة تنظيف الأسنان، يوم الأحد، والساعة ١٠:٣٠ صباحًا">
+            <div class="phone__head"><span class="phone__logo" aria-hidden="true">س</span><div><b>عيادة سمايل</b><div class="phone__label">إربد</div></div></div>
             <div class="phone__body">
-              <div><div class="phone__label">الخدمة</div><div class="dlg__input" style="margin-top:6px"><span>تنظيف أسنان</span><span class="mock__muted"><span class="num">٤٥</span> دقيقة</span></div></div>
-              <div><div class="phone__label" style="margin-bottom:6px">اليوم</div><div class="phone__days"><span class="phone__day">السبت<b>٢٨/١١</b></span><span class="phone__day is-on">الأحد<b>٢٩/١١</b></span><span class="phone__day">الاثنين<b>٣٠/١١</b></span><span class="phone__day">الثلاثاء<b>١/١٢</b></span></div></div>
-              <div><div class="phone__label" style="margin-bottom:6px">الوقت</div><div class="phone__times"><span class="phone__time">٩:٣٠ ص</span><span class="phone__time is-on">١٠:٣٠ ص</span><span class="phone__time is-off">١١:١٥ ص</span><span class="phone__time">١٢:٠٠ م</span><span class="phone__time">٤:٣٠ م</span><span class="phone__time">٥:١٥ م</span></div></div>
-              <span class="fake-btn">احجز الموعد</span>
+              <div><div class="phone__label">الخدمة</div><div class="svc"><span>تنظيف أسنان</span><span class="mock__muted"><span class="num">٣٥</span> د.أ</span></div></div>
+              <div><div class="phone__label">الطبيب</div><div class="dlg__input" style="margin-top:6px"><span>أي طبيب متاح</span></div></div>
+              <div><div class="phone__label" style="margin-bottom:6px">الوقت</div><div class="phone__days"><span class="phone__day is-on">الأحد<b>٢٧/١٢</b></span><span class="phone__day">الاثنين<b>٢٨/١٢</b></span><span class="phone__day">الثلاثاء<b>٢٩/١٢</b></span><span class="phone__day">الأربعاء<b>٣٠/١٢</b></span></div>
+              <div class="phone__times" style="margin-top:8px"><span class="phone__time">٩:٣٠ ص</span><span class="phone__time is-on">١٠:٣٠ ص</span><span class="phone__time">١١:١٥ ص</span><span class="phone__time">١٢:٠٠ م</span><span class="phone__time">٤:٣٠ م</span><span class="phone__time">٥:١٥ م</span></div></div>
+              <span class="fake-btn">تأكيد الحجز</span>
             </div>
           </div>
         </div>
@@ -625,54 +323,58 @@ footer.closing .closing__links { margin-top: var(--s-8); }
     </div>
   </section>
 
-  <!-- prices and the owners' questions: one idea (what it costs and what to expect) in two groups, two screens -->
   <section class="section" id="pricing" aria-labelledby="pricing-h">
     <div class="wrap">
       <div class="group">
         <div class="section-head">
           <h2 id="pricing-h">الأسعار شاملة الضريبة</h2>
-          <p>كل الخطط فيها أدوات التخصص والحجز وتذكيرات واتساب. والسنة بسعر عشرة أشهر.</p>
+          <p>الفرق في عدد الفروع والأطباء والمساحة. والسنة بسعر عشرة أشهر.</p>
         </div>
-      <div class="grid">
-        <article class="card card--plan span-4 m-nolift">
-          <h3>الأساسية</h3>
-          <p class="price"><span class="t-stat">٢٠</span><span>دينارًا في الشهر</span></p>
-          <p class="plan-note">لفرع واحد · <span class="num">٢٠٠</span> دينار في السنة</p>
-          <ul class="checks">
-            <li><span>حتى <span class="num">٣</span> أطباء أو معالجين</span></li>
-            <li><span>الاستقبال والمحاسبة بلا حد ولا رسوم</span></li>
-            <li><span><span class="num">٢٥</span> غيغابايت لصور المرضى وملفاتهم</span></li>
-                      </ul>
-        </article>
-        <article class="card card--plan is-featured span-4 m-nolift">
-          <h3>المتقدمة</h3>
-          <p class="price"><span class="t-stat">٣٩</span><span>دينارًا في الشهر</span></p>
-          <p class="plan-note">لأكثر من فرع · <span class="num">٣٩٠</span> دينارًا في السنة</p>
-          <ul class="checks">
-            <li><span>حتى <span class="num">٣</span> فروع</span></li>
-            <li><span>حتى <span class="num">٨</span> أطباء أو معالجين</span></li>
-            <li><span><span class="num">١٠٠</span> غيغابايت للملفات</span></li>
-                      </ul>
-        </article>
-        <article class="card card--plan span-4 m-nolift">
-          <h3>للمراكز الطبية</h3>
-          <p class="price"><span class="t-stat" style="font-family:var(--font-display)">حسب الحجم</span></p>
-          <p class="plan-note">أربعة فروع أو أكثر · نتفق على السعر حسب المركز</p>
-          <ul class="checks">
-            <li><span>عدد الفروع والأطباء حسب المركز</span></li>
-            <li><span>مساحة ملفات حسب الحاجة</span></li>
-            <li><span>ممارس إضافي في أي خطة: <span class="num">٥</span> دنانير في الشهر</span></li>
-          </ul>
-        </article>
+        <div class="grid">
+          <article class="card card--plan span-4 m-nolift">
+            <h3>الأساسية</h3>
+            <p class="price"><span class="t-stat">٢٠</span><span>دينارًا في الشهر</span></p>
+            <p class="plan-note">أو <span class="num">٢٠٠</span> دينار في السنة</p>
+            <a class="btn btn--primary" href="#start">سجّل عيادتك</a>
+            <ul class="checks"><li><span>فرع واحد</span></li><li><span>حتى <span class="num">٣</span> أطباء أو معالجين</span></li><li><span>الاستقبال والمحاسبة بلا حد ولا رسوم</span></li><li><span><span class="num">٢٥</span> غيغابايت لصور المرضى وملفاتهم</span></li></ul>
+          </article>
+          <article class="card card--plan is-featured span-4 m-nolift">
+            <h3>المتقدمة</h3>
+            <p class="price"><span class="t-stat">٣٩</span><span>دينارًا في الشهر</span></p>
+            <p class="plan-note">أو <span class="num">٣٩٠</span> دينارًا في السنة</p>
+            <a class="btn btn--primary" href="#start">سجّل عيادتك</a>
+            <ul class="checks"><li><span>حتى <span class="num">٣</span> فروع، وتقارير تجمعها</span></li><li><span>حتى <span class="num">٨</span> أطباء أو معالجين</span></li><li><span>الاستقبال والمحاسبة بلا حد ولا رسوم</span></li><li><span><span class="num">١٠٠</span> غيغابايت لصور المرضى وملفاتهم</span></li></ul>
+          </article>
+          <article class="card card--plan span-4 m-nolift">
+            <h3>للمراكز الطبية</h3>
+            <p class="price"><span class="t-stat" style="font-family:var(--font-display)">حسب الحجم</span></p>
+            <p class="plan-note">نتفق على السعر حسب المركز</p>
+            <a class="btn btn--secondary" href="https://wa.me/962722066883">راسلنا على واتساب</a>
+            <ul class="checks"><li><span>أربعة فروع أو أكثر</span></li><li><span>عدد الأطباء حسب المركز</span></li><li><span>الاستقبال والمحاسبة بلا حد ولا رسوم</span></li><li><span>مساحة ملفات حسب الحاجة</span></li></ul>
+          </article>
+        </div>
+        <div class="every">
+          <b>في كل الخطط</b>
+          <ul class="checks"><li><span>التقويم وشاشة اليوم</span></li><li><span>ملفات المرضى وصورهم</span></li><li><span>أدوات تخصصك</span></li><li><span>صفحة الحجز الإلكتروني</span></li><li><span>تذكيرات واتساب</span></li><li><span>الفواتير والصندوق</span></li><li><span>المصاريف والتقارير</span></li><li><span>نِسب الأطباء</span></li></ul>
+        </div>
       </div>
-      </div>
-      <div class="grid grid--top" id="faq">
-        <div class="span-5 stack-4"><p class="t-h3">أسئلة أصحاب العيادات</p><p class="muted">سؤال آخر؟ اكتبه مع طلبك.</p></div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>هل يعمل على التابلت والهاتف؟</h3><p>نعم، في المتصفح، ويُثبَّت على الشاشة الرئيسية كتطبيق.</p></div>
-          <div class="faq__item"><h3>من يرى ملفات المرضى؟</h3><p>الأطباء ومن تسمح لهم. الاستقبال لا يرى الملاحظات السريرية، وكل فتح للملف يُسجَّل.</p></div>
-          <div class="faq__item"><h3>هل بيانات عيادتي منفصلة عن غيرها؟</h3><p>نعم، كل عيادة معزولة في قاعدة البيانات، ويمكنك تصدير بياناتك كاملة متى شئت.</p></div>
-          <div class="faq__item"><h3>هل يناسب عيادات الطب النفسي؟</h3><p>ليس بعد. ملفاتها تحتاج قواعد خصوصية أشد لم نبنها.</p></div>
+      <div id="faq">
+        <h2>أسئلة أصحاب العيادات</h2>
+        <!-- two columns of their own, so opening one answer never moves the other column; one open at a time -->
+        <div class="qa">
+          <div>
+            <details name="qa"><summary>هل تنقلون ملفات مرضاي الحاليين؟</summary><p>نعم. راسلنا وأخبرنا أين ملفاتك اليوم، ونتفق معك على نقلها إلى طبّ ديسك.</p></details>
+            <details name="qa"><summary>هل يعمل على التابلت والهاتف؟</summary><p>نعم، من المتصفح على الكمبيوتر والتابلت والهاتف، دون تنزيل برنامج.</p></details>
+            <details name="qa"><summary>من يرى ملفات المرضى؟</summary><p>الأطباء ومن تسمح لهم. الاستقبال لا يرى ملاحظات الطبيب، وكل فتح للملف يُسجَّل باسم من فتحه.</p></details>
+            <details name="qa"><summary>كيف تُرسل تذكيرات واتساب؟</summary><p>الرسالة جاهزة لكل موعد. تضغط عليها فتفتح في واتساب عيادتك وترسلها من رقمك، بلا رسوم.</p></details>
+          </div>
+          <div>
+            <details name="qa"><summary>ماذا لو زاد عدد الأطباء؟</summary><p>تضيف طبيبًا أو معالجًا مقابل <span class="num">٥</span> دنانير في الشهر، في أي خطة. وموظفو الاستقبال والمحاسبة بلا رسوم.</p></details>
+            <details name="qa"><summary>هل بيانات عيادتي منفصلة عن غيرها؟</summary><p>نعم، لا ترى أي عيادة بيانات عيادة أخرى. وتستطيع تصدير بياناتك كاملة متى شئت.</p></details>
+            <details name="qa"><summary>كيف أدفع؟ وهل أستطيع الإلغاء؟</summary><p>تدفع بحوالة بنكية أو عبر «كليك»، كل شهر أو كل سنة، والسنة بسعر عشرة أشهر. وتلغي في أي وقت: تبقى الخدمة معك حتى نهاية المدة المدفوعة، وتأخذ بياناتك.</p></details>
+            <details name="qa"><summary>هل يناسب عيادات الطب النفسي؟</summary><p>ليس بعد. ملفاتها تحتاج قواعد خصوصية أشد لم نبنها.</p></details>
+          </div>
+          <div class="qa__ask"><div><b>عندك سؤال آخر؟</b><p>اكتب لنا على واتساب أو اتصل على <a class="num" dir="ltr" href="tel:+962722066883">+962 72 206 6883</a></p></div><a class="btn btn--primary" href="https://wa.me/962722066883">راسلنا على واتساب</a></div>
         </div>
       </div>
     </div>
@@ -684,7 +386,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
         <div class="span-5 stack-6">
           <div class="section-head" style="margin-bottom:0">
             <h2 id="start-h">سجّل عيادتك</h2>
-            <p>أخبرنا عن عيادتك في خطوتين، ثم أرسل الطلب على واتساب. نجهّز الحساب بخدمات تخصصك وأسعاره ونرسل لك رابط الدخول.</p>
+            <p>أجب في خطوتين وأرسل الطلب على واتساب. نجهّز حسابك ونرسل لك رابط الدخول.</p>
           </div>
           <div class="panel setup-panel">
             <div class="sp-mock">
@@ -703,7 +405,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
           </div>
         </div>
         <div class="span-6 start-7 form-card">
-          <!-- Sends to WhatsApp (README › Lead form): write the business WhatsApp number after wa.me/ in action, in
+          <!-- Sends to WhatsApp (landing/README.md › Lead form): write the business WhatsApp number after wa.me/ in action, in
                international format, digits only (https://wa.me/9627XXXXXXXX). On submit steps.js opens that chat with
                the clinic's answers typed as the message; the visitor presses Send. Without script it opens the chat empty. -->
           <form class="form" id="lead" action="https://wa.me/962722066883" method="get" target="_blank" data-steps
@@ -716,7 +418,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
                 <p class="field__error" id="f-clinic-err" hidden>اكتب اسم العيادة كما يعرفه المرضى.</p></div>
               <div class="field field--full"><label for="f-specialty">التخصص</label>
                 <select id="f-specialty" name="specialty" required aria-describedby="f-specialty-err">
-                  <option value="">اختر التخصص</option><option>طب أسنان</option><option>علاج طبيعي</option><option>جلدية وتجميل</option><option>طب عام وأسرة</option><option>تخصص آخر</option>
+                  <option value="">اختر التخصص</option><option>طب أسنان</option><option>علاج طبيعي</option><option>جلدية</option><option>تجميل وليزر</option><option>طب عام وأسرة</option><option>باطنية</option><option>قلب</option><option>أطفال</option><option>نسائية وتوليد</option><option>عيون</option><option>عظام</option><option>أنف وأذن وحنجرة</option><option>تغذية</option><option>مسالك بولية</option><option>نطق وعلاج وظيفي</option><option>مركز بأكثر من تخصص</option><option>تخصص آخر</option>
                 </select>
                 <p class="field__error" id="f-specialty-err" hidden>اختر تخصص العيادة من القائمة.</p></div>
             </fieldset>
@@ -755,8 +457,8 @@ footer.closing .closing__links { margin-top: var(--s-8); }
   <div class="wrap">
     <div class="closing__cta">
       <div class="section-head--split">
-        <div><h2 id="close-h">سجّل عيادتك في طبّ ديسك</h2><p class="t-lead"><span class="num">٢٠</span> دينارًا في الشهر، شاملة الضريبة.</p></div>
-        <a class="btn btn--primary" href="#start">سجّل عيادتك</a>
+        <div><h2 id="close-h">تفضّل أن نتكلم أولًا؟</h2><p class="t-lead">اسألنا عن أي شيء قبل أن تسجّل.</p></div>
+        <a class="btn btn--primary" href="https://wa.me/962722066883">راسلنا على واتساب</a>
       </div>
     </div>
     <div class="closing__links">
@@ -766,7 +468,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
           <p class="footer__lede">برنامج إدارة العيادات الخارجية في الأردن.</p>
         </div>
         <div class="span-2 start-7 footer__col"><h3>تواصل معنا</h3><ul><li><a href="tel:+962722066883" class="num" dir="ltr" style="white-space:nowrap">+962 72 206 6883</a></li><li><a href="https://wa.me/962722066883">واتساب</a></li><li>إربد، الأردن</li></ul></div>
-        <div class="span-2 footer__col"><h3>المنتج</h3><ul><li><a href="#day">يوم العيادة</a></li><li><a href="#specialties">التخصصات</a></li><li><a href="#booking">الحجز</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>المنتج</h3><ul><li><a href="#day">يوم العيادة</a></li><li><a href="#people">فريقك</a></li><li><a href="#specialties">التخصصات</a></li><li><a href="#booking">الحجز</a></li></ul></div>
         <div class="span-2 footer__col"><h3>الاشتراك</h3><ul><li><a href="#pricing">الأسعار</a></li><li><a href="#faq">الأسئلة</a></li><li><a href="#lead">التسجيل</a></li></ul></div>
       </div>
       <div class="footer__legal">
@@ -785,8 +487,7 @@ footer.closing .closing__links { margin-top: var(--s-8); }
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
 <script type="module" src="steps.js"></script>
-<script type="module" src="scene.js"></script>
-<script type="module" src="looks.js"></script>
-<script>if (/[?&]lab(&|=|$)/.test(location.search)) { document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="lab.css">'); import('./lab.js'); }</script>
+<script type="module" src="scene.js?v=10"></script>
+<script type="module" src="best.js?v=10"></script>
 </body>
 </html>

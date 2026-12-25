@@ -40,6 +40,19 @@ Three database roles, created once in the Neon console (the migrations don't cre
 - **Rolling back code:** Render → service → Deploys → redeploy the previous image. Migrations are forward-only; a bad migration is fixed with a new migration, or by restoring (below) if data was damaged.
 - **Migrations by hand** (rarely): `DATABASE_URL_MIGRATOR=… pnpm exec tsx scripts/migrate.ts` from your machine, or `pnpm db:migrate` locally.
 
+## Landing page
+
+`landing/` is live on `tebbdesk.com` and `www`, served by the Cloudflare Worker `tebbdesk-landing` (static files only). It is
+separate from the app: merging to `main` does **not** publish it, and publishing it does not touch the app. Only when the
+owner says to deploy:
+
+1. Raise the `?v=` numbers in `landing/index.html` if a stylesheet or script changed, and `git add` new files (only tracked files are sent).
+2. `scripts/landing-site.sh <empty-folder>` collects the public files and the Worker's config.
+3. In that folder: `npx wrangler@4 deploy --config wrangler.jsonc` (needs Node 22 or newer and `wrangler login`). The domains stay attached.
+4. Open `https://tebbdesk.com`, then merge the change so `main` matches what is live.
+
+To go back: Cloudflare › Workers › `tebbdesk-landing` › Deployments › choose the earlier version › Rollback.
+
 ## Demo clinics
 
 Fake clinics for checking every screen, one per specialty (`demo-…`): GitHub → Actions → **Seed demo clinics**, then

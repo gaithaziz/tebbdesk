@@ -1,5 +1,5 @@
-// The clinic-day scene (section[data-scene]). Live on any screen 560px tall or more, without reduced
-// motion; from 1024px wide the steps sit beside the screen, below that the step in hand sits under it.
+// The clinic-day scene (section[data-scene]). Live where the whole step fits (360px wide and 640px tall on a
+// phone, 660px tall on anything wider), without reduced motion; from 1024px wide the steps sit beside the screen, below that the step in hand sits under it.
 // Live, the section is (100% + 85% per step + 45%) of a screen tall, its stage sticks, and the
 // visitor's own scroll moves through the steps. Nothing runs on a timer, so a step can never be left
 // half done: scroll back and it plays back. At rest every step stands with its screen (CSS).
@@ -10,7 +10,11 @@ if (root) {
   const homes = figs.map(f => f.parentElement);
   const frame = root.querySelector('.scene__frame');
   const PER = 0.85; // a screen's share of scroll for each step (matches the CSS height)
-  const tall = matchMedia('(min-height: 560px)');
+  // measured on the small viewport (100svh), which stays put while a phone's address bar slides away
+  const probe = document.createElement('i');
+  probe.style.cssText = 'position:fixed;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+  root.append(probe);
+  const fits = () => innerWidth >= 360 && probe.offsetHeight >= (innerWidth < 640 ? 640 : 660);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   root.style.setProperty('--steps', String(steps.length));
   let live = false, on = -1, raf = 0;
@@ -69,10 +73,9 @@ if (root) {
     root.style.removeProperty('--p');
     fitGap();
   };
-  const sync = () => (tall.matches && !reduced.matches ? go() : rest());
-  tall.addEventListener('change', sync);
+  const sync = () => (fits() && !reduced.matches ? go() : rest());
   reduced.addEventListener('change', sync);
-  addEventListener('resize', () => { onScroll(); fitGap(); }, { passive: true });
+  addEventListener('resize', () => { sync(); onScroll(); fitGap(); }, { passive: true });
   sync();
   document.fonts?.ready.then(fitGap);   // the words' final size changes the stage's content height
 }
