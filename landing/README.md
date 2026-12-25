@@ -1,8 +1,8 @@
 # TebbDesk landing page (طبّ ديسك)
 
 The marketing page for clinic owners: what TebbDesk does, prices, questions, and a lead form to register a
-clinic. Static HTML, Arabic, right to left. It is separate from the Next.js app and is not
-deployed anywhere yet.
+clinic. Static HTML, Arabic, right to left. It is separate from the Next.js app and is live on
+https://tebbdesk.com (how to publish it: `../docs/RUNBOOK.md` › Landing page).
 
 ## Run it
 
@@ -18,30 +18,19 @@ browsers do not run from `file://`. In the Claude desktop app the `landing` entr
 
 | Path | What |
 |---|---|
-| `index.html` | The page: copy, the drawn product screens, page CSS |
+| `index.html` | The page: copy and the drawn product screens |
+| `page.css` | Styles shared by the whole page: sections, spacing, the drawn screens, the clinic-day scene, the form |
+| `best.css`, `best.js` | The 2026-12-25 version: the wide hero and its six-step story, the team photographs, specialty tabs, booking pair, plans, questions |
+| `looks.css` | The navy ground, the cooler panels and the four-promises row (`look-*` classes on `<html>`) |
 | `rtl.css` | Turns the design kit's left-to-right rules around for Arabic, and removes letter spacing (it breaks Arabic letter joins) |
 | `steps.js` | Shows the lead form one group at a time. Without it, every field shows and the form still works |
 | `scene.js` | The clinic-day scroll scene (see Design decisions) |
 | `assets/` | A trimmed copy of the `design-taste-frontend` skill's kit: `system.css/js` (grid, buttons, nav, forms), `motion/` (hover and the hero entrance), `layout/` (the split hero). Don't edit these files; override them in `rtl.css` or the page CSS |
 | `img/` | The logo and the folder mark, cropped from `../logo/` |
+| `photos/` | Four **AI-made stand-in photographs**. Replace with photographs from real clinics under the same file names |
 
-## Looks
-
-On 2026-12-01 the owner asked for five visual looks to be added together, to choose later what to drop. Each is on
-while its class is on the `<html>` tag in `index.html`:
-
-| Class | What it does | Where it lives |
-|---|---|---|
-| `look-navy` | the clinic-day scene and the close sit on the logo's navy (the screens sit straight on it, with no lighter box behind them); the folder mark is a faint watermark in the close | `looks.css`, `looks.js` (inverse ground), `img/mark-lg.png` in the footer |
-| `look-brand` | the featured price card is navy and the grey panels get a cooler tint | `looks.css` |
-| `look-live` | the hero screen plays a 20-second story: a visit ends and its invoice is collected (the cash box counts up), the next patient is called in, a WhatsApp reminder goes out and is answered, an online booking arrives | `looks.css`, `looks.js` |
-| `look-switch` | four specialty boxes become four tabs with one large screen (the boxes stay as the fallback) | `looks.css`, `looks.js` |
-| `look-trust` | a row of four built features under the first screen | `looks.css`, `section.trust-band` in `index.html` |
-
-To try them, open the page with `?lab` on the address (http://127.0.0.1:5410/?lab): a panel lets you switch each
-look on and off. To drop a look for good, remove its class from `<html>`; once the owner has decided, delete its
-block in `looks.css` and its markup or script, and delete `lab.js` and `lab.css` (the panel) with the `?lab` line at
-the end of `index.html`.
+`index.html` loads `page.css`, `best.css`, `best.js` and `scene.js` with a `?v=` number. Raise it whenever one of them
+changes, so returning visitors do not get an old copy.
 
 ## Design decisions
 
@@ -54,19 +43,26 @@ the end of `index.html`.
   the first screen on desktop. After the pinned clinic-day scene, `scene.js` pulls the next section up by the
   empty space under the stage, so that gap matches the rest.
 - **Customisation wording:** the page says the clinic's *identity* («هوية عيادتك»: name and logo), never its colour (owner's call, 2026-12-01). The product itself still lets a clinic pick a brand colour; the page just doesn't lead with it.
-- **Hero headline:** «من ينتظر؟ ومن عند الطبيب؟ وكم دخل الصندوق؟» (who is waiting, who is with the doctor, how much came into the cash box), the three things the hero screen answers, with «شاشة واحدة تجيبك الآن، مع ملفات المرضى والفواتير وتذكيرات واتساب» under it. The owner chose it on 2026-12-01 from six options (the earlier ones were rejected as saying nothing). The page `<title>` keeps the category «برنامج إدارة العيادات في الأردن» for search.
-- **Hero:** on desktop the words (a large three-line heading, the line, the two actions) sit at the top and
-  three facts (price, yearly price, team size) sit on the bottom line of the day screen, so both columns are the same
-  height. On a phone the words are short, there is one button with three small pills under it (٢٠ د.أ في الشهر,
-  شامل الضريبة, الاستقبال بلا حد), and the day screen is a whole rounded card; with `look-live` its captions get
-  their own strip under it so they never cover a row.
+- **2026-12-25 version:** the owner compared the live page with a redesign made with the Juice plugin and asked for the best
+  of both. From the live page: the identity, fonts, three-question headline, clinic-day scene, specialty tabs and WhatsApp
+  form. From the redesign: the centred hero over one wide screen, photographs of the team and a patient, a button on
+  every plan, questions that open.
+- **Hero headline:** «من ينتظر؟ ومن عند الطبيب؟ وكم دخل الصندوق؟», chosen by the owner on 2026-12-01 from six options. The
+  line under it says what the product is («برنامج لإدارة عيادتك…»), because the questions alone do not.
+- **Hero story** (`best.js`): six steps of about 3 seconds (who waits, who is with the doctor, the cash box, taking a
+  payment, a WhatsApp reminder, an online booking). Each lights its place on the «اليوم» screen and explains itself in a
+  card. Visitors can open any step or pause it; it stops off screen, and does not play by itself with reduced motion.
+- **Questions:** all closed at first, one open at a time, in two separate columns so an answer never moves the other column.
+- **Other specialties:** eleven names and «تخصص آخر؟ اسألنا» make twelve equal cells, so every row is full.
+- **Booking:** the photograph and the phone stand side by side at one height, or stacked on a phone. They must not overlap.
 - **Four built features** (`look-trust`): a hairline row on desktop; four rounded tiles in two columns on tablets
   and phones, each with its icon in a circle.
 - **Motion:** the hero enters once on load, and every button and link responds on hover. The
   "يوم العيادة" section (`scene.js`) stays on screen while the visitor's own scroll moves through four
   steps: booking, WhatsApp reminder, session, payment. Each step gets 85% of a screen of scroll, and there
   is 45% more after the last step, so a step is never left half done. The WhatsApp messages are tied to
-  scroll position within their step, not to timers. The scene runs on any screen at least 560px tall: on a
+  scroll position within their step, not to timers. The scene runs only where a whole step fits (at least 360 × 640 on a
+  phone, 660px tall on anything wider): on a
   desktop the steps sit beside the screen; on tablets and phones the screen sits on top with the current step
   under it. On shorter screens and with reduced motion, the steps show as a plain list. The lead form moves between its steps.
 - **Every product screen on the page is drawn in HTML**, using fake patient names, so no real data or
@@ -88,9 +84,8 @@ says that sending a request accepts the terms and privacy policy. The page offer
 
 - **English version** of the page.
 - **A lawyer's review of the legal pages** (see Legal pages below).
-- **Domain:** the `canonical` link, and `share.jpg` for link previews.
-- **Hosting.** It's one static folder, so Cloudflare Pages or the app's own `public/` folder would work.
-  Not decided.
+- **`share.jpg`**, the picture for link previews. The page names it but the file does not exist.
+- **Real photographs** and a word from a real clinic.
 
 ## Lead form
 
@@ -123,5 +118,5 @@ How it behaves (`steps.js`):
 The skill's checker (`node ~/.claude/skills/design-taste-frontend/scripts/gate.mjs index.html`) measures
 text from the left edge. On this right-to-left page it reports about 26 findings (`edge-left`,
 `stagger`, `off-grid`, `container-edges`, `lines`) that are measuring artefacts, not layout faults.
-Since the 2026-12-01 spacing change, the page also intentionally breaks the kit's one-section-per-screen rule,
+It also objects to the pinned clinic-day scene and to the real phone number. Since the 2026-12-01 spacing change, the page also intentionally breaks the kit's one-section-per-screen rule,
 so its `section-height`/`sparse` findings no longer apply. Nothing on the page scrolls sideways at 320px.
