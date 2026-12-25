@@ -38,6 +38,7 @@ export async function financeChartsAndPlans(page: Page, locale: Locale) {
   await expect(page.getByRole("group", { name: msg(locale, "Finance.yearTitle") })).toBeVisible();
 
   const dates = page.getByRole("form", { name: msg(locale, "Finance.filter.label") });
+  await dates.locator("summary").click();
   await dates.locator('[name="from"]').fill("2025-01-31");
   await dates.locator('[name="to"]').fill("2025-02-01");
   await dates.getByRole("button").click();

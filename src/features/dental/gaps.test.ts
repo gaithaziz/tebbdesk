@@ -11,6 +11,7 @@ import {
   clinics,
   files,
   members,
+  orders,
   patients,
   planItems,
   services,
@@ -116,6 +117,11 @@ describe.skipIf(!appUrl || !ownerUrl)(
         }),
       );
       expect(made.ok).toBe(true);
+      // Its own type, so it never mixes with blood tests (`lab`).
+      const kinds = await as(clinicA, (tx) =>
+        tx.select({ type: orders.type }).from(orders).where(eq(orders.patientId, patient)),
+      );
+      expect(kinds.every((o) => o.type === "dental_lab")).toBe(true);
       for (const bad of [{ name: " " }, { tooth: "x".repeat(41) }, { dueOn: "2031-02-31" }])
         expect(
           await as(clinicA, (tx) =>

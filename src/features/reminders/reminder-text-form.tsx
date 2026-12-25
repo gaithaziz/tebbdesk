@@ -5,23 +5,20 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber } from "@/lib/format";
-import { saveMessageTextAction } from "./actions";
-import {
-  REMINDER_MAX,
-  MESSAGE_FIELDS,
-  renderMessage,
-  validateMessageText,
-  type MessageField,
-} from "./custom-text";
+import { setMessageTextAction } from "@/features/admin/actions";
+import { REMINDER_MAX, MESSAGE_FIELDS, validateMessageText, type MessageField } from "./custom-text";
+import { MessagePreview } from "./message-preview";
 
-/** Edit one of the clinic's message texts: placeholder chips insert at the cursor, a live preview uses sample data. */
+/** The platform admin's editor for one of a clinic's message texts: placeholder chips insert at the cursor, a live preview uses sample data. */
 export function ReminderTextForm({
+  clinicId,
   field,
   label,
   initial,
   defaultText,
   sample,
 }: {
+  clinicId: string;
   field: MessageField;
   label: string;
   initial: string;
@@ -54,7 +51,7 @@ export function ReminderTextForm({
   function save(value: string) {
     setMessage(null);
     start(async () => {
-      const res = await saveMessageTextAction(field, value);
+      const res = await setMessageTextAction({ clinicId, field, text: value });
       if (res.ok) {
         setMessage({ kind: "ok", text: t(value.trim() ? "saved" : "resetDone") });
         router.refresh();
@@ -77,7 +74,7 @@ export function ReminderTextForm({
           save(text);
         }}
       >
-        <label htmlFor={field} className="text-[16px] font-semibold">
+        <label htmlFor={field} className="sr-only">
           {label}
         </label>
         <div className="flex flex-wrap gap-2" aria-label={t("insert")}>
@@ -139,11 +136,7 @@ export function ReminderTextForm({
       </form>
       <div>
         <p className="mb-2 text-[14px] font-medium text-ink-2">{t("preview")}</p>
-        <div className="rounded-card border border-wa-line bg-wa-bg p-4">
-          <p dir="rtl" lang="ar" className="whitespace-pre-wrap text-[15px] leading-[1.8] text-ink">
-            {renderMessage(text, sample)}
-          </p>
-        </div>
+        <MessagePreview text={text} sample={sample} />
         <p className="mt-2 text-[13px] text-muted">{t("previewNote")}</p>
       </div>
     </div>

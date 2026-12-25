@@ -12,7 +12,7 @@ const TONE: Record<string, string> = {
   planned: "bg-surface-2 text-muted",
   booked: "bg-amber-bg text-amber-text",
   done: "bg-surface-2 text-good-text",
-  cancelled: "bg-surface-2 text-faint line-through",
+  cancelled: "bg-surface-2 text-muted line-through",
 };
 
 /** The record's Plan tab: plans by phase with prices, per-tooth items for dental clinics, totals, and a printable view. */
@@ -79,7 +79,7 @@ export async function PlansTab({
                             {i.tooth}
                           </span>
                         )}
-                        <span className={i.status === "cancelled" ? "text-faint line-through" : ""}>
+                        <span className={i.status === "cancelled" ? "text-muted line-through" : ""}>
                           {i.description}
                         </span>
                         <span className="num text-[14px] text-muted">{formatMoney(i.priceFils, locale)}</span>
@@ -92,11 +92,17 @@ export async function PlansTab({
                             {formatTime(i.appointmentStartsAt, locale)}
                           </span>
                         )}
-                        {canWrite && <ItemActions itemId={i.id} status={i.status} patient={patient} />}
-                        {removable.includes(i.id) && (
-                          <span className="print:hidden">
-                            <RemoveEntryButton kind="plan_item" id={i.id} />
-                          </span>
+                        {canWrite && (
+                          <ItemActions
+                            itemId={i.id}
+                            status={i.status}
+                            patient={patient}
+                            remove={
+                              removable.includes(i.id) ? (
+                                <RemoveEntryButton kind="plan_item" id={i.id} />
+                              ) : null
+                            }
+                          />
                         )}
                       </li>
                     ))}

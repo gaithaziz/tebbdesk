@@ -422,9 +422,7 @@ export function CalendarDay({
                                 </span>
                               );
                               const time = (
-                                <span className="num text-[12px] opacity-80">
-                                  {formatTime(a.startsAt, locale)}
-                                </span>
+                                <span className="num text-[12px]">{formatTime(a.startsAt, locale)}</span>
                               );
                               // Short visits: one line. Medium: name, then time and service. Tall: three lines.
                               if (h < 40)
@@ -441,7 +439,7 @@ export function CalendarDay({
                                     <span className="truncate font-medium">{label}</span>
                                     {allergy}
                                   </span>
-                                  <span className="flex items-baseline gap-1.5 text-[13px] opacity-80">
+                                  <span className="flex items-baseline gap-1.5 text-[13px]">
                                     {time}
                                     <span className="truncate">· {svcName}</span>
                                   </span>

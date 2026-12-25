@@ -15,7 +15,8 @@ import { NewAppointment } from "@/features/appointments/new-appointment";
 import { ClinicMark } from "@/features/settings/clinic-mark";
 import { Icon } from "@/components/ui/icons";
 import { Toaster } from "@/components/ui/toast";
-import { QuickSearch } from "@/features/patients/quick-search";
+import { PhoneSearch, QuickSearch, SearchShortcut } from "@/features/patients/quick-search";
+import { destinationsFor, NAV_HREF } from "./destinations";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { SupportExpiry } from "./support-expiry";
 import { Pwa } from "./pwa";
@@ -33,15 +34,6 @@ type Ok = Extract<StaffContext, { kind: "ok" }>;
 
 const BUILT = new Set<NavKey>(["today", "calendar", "patients", "cashbox", "finance", "settings"]);
 
-const NAV_HREF: Record<NavKey, string> = {
-  today: "/",
-  calendar: "/calendar",
-  patients: "/patients",
-  cashbox: "/cashbox",
-  finance: "/finance",
-  settings: "/settings",
-};
-
 /**
  * The app shell (docs/DESIGN.md › Layout): on desktop a fixed sidebar at the start edge with the clinic, the
  * primary action, the role-based menu and the signed-in person; on phones a slim top bar and a bottom tab bar.
@@ -51,11 +43,14 @@ export async function StaffShell({
   ctx,
   locale,
   active,
+  ownSearch = false,
   children,
 }: {
   ctx: Ok;
   locale: string;
   active?: NavKey;
+  /** The page has a search box of its own (the patients list), so the shell leaves its one out. */
+  ownSearch?: boolean;
   children: ReactNode;
 }) {
   const t = await getTranslations("Shell");
@@ -99,6 +94,10 @@ export async function StaffShell({
   const clinicName = locale === "en" && ctx.clinic.nameEn ? ctx.clinic.nameEn : ctx.clinic.nameAr;
   const personInitial = ctx.user.name.replace(/^د\.\s*/, "").charAt(0);
   const canBook = can(ctx.member, "appointments.view_book", { mode: "write", ownedByMember: true });
+  const search = {
+    patients: can(ctx.member, "appointments.view_book", { ownedByMember: true }),
+    destinations: await destinationsFor(ctx.member, Boolean(ctx.support)),
+  };
   // Online booking on: everyone at the desk can copy the public link (it used to live only in owner settings).
   const bookingLink = bookingSettings(ctx.clinic.settings).enabled
     ? `${clinicOrigin(ctx.clinic.slug, getEnv().APP_BASE_DOMAIN)}/book`
@@ -127,9 +126,10 @@ export async function StaffShell({
             </NewAppointment>
           </div>
         )}
-        {canBook && active !== "patients" && (
+        {!ownSearch && (
           <div className="px-4 pb-3">
-            <QuickSearch />
+            <SearchShortcut selector="[data-quick-search]" />
+            <QuickSearch {...search} />
           </div>
         )}
         <nav aria-label={t("navLabel")} className="flex flex-1 shrink-0 flex-col gap-0.5 px-3">
@@ -201,6 +201,7 @@ export async function StaffShell({
               <p className="truncate font-semibold">{clinicName}</p>
               {switcher}
             </div>
+            {!ownSearch && <PhoneSearch {...search} />}
             {canBook && (
               <NewAppointment className="inline-flex size-11 items-center justify-center rounded-button bg-brand text-white">
                 <Icon name="plus" size={20} />
@@ -210,7 +211,7 @@ export async function StaffShell({
             <button
               popoverTarget="staff-account"
               aria-label={t("account")}
-              className="size-11 rounded-full bg-surface-2 font-semibold"
+              className={`size-11 rounded-full bg-surface-2 font-semibold ${active === "settings" ? "ring-2 ring-brand" : ""}`}
             >
               {personInitial}
             </button>
@@ -228,7 +229,11 @@ export async function StaffShell({
                 className="flex min-h-11 items-center gap-3"
               />
               {nav.includes("settings") && (
-                <Link href="/settings" className="flex min-h-11 items-center gap-3">
+                <Link
+                  href="/settings"
+                  aria-current={active === "settings" ? "page" : undefined}
+                  className="flex min-h-11 items-center gap-3 aria-current:font-medium aria-current:text-brand"
+                >
                   <Icon name="settings" />
                   {tNav("settings")}
                 </Link>

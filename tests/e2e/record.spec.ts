@@ -12,12 +12,10 @@ test("record sections and an unsaved note survive folding", async ({ page }, inf
   await page.getByRole("link", { name: msg(locale, "Patients.openRecord") }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const nav = page.getByRole("navigation", { name: msg(locale, "Clinical.tabsLabel") });
-  await nav.locator("summary").click();
   for (const section of ["files", "prescriptions", "tests", "details"]) {
-    await expect(nav.locator('details a[href$="tab=' + section + '"]')).toBeVisible();
+    await expect(nav.locator('a[href$="tab=' + section + '"]')).toBeVisible();
   }
-  await nav.locator("summary").click();
-  await nav.getByRole("link", { name: msg(locale, "Clinical.groups.notes") }).click();
+  await nav.locator('a[href$="tab=notes"]').click();
   const add = page.getByRole("button", { name: msg(locale, "Clinical.notes.new"), exact: true });
   await add.click();
   const note = page.locator("#new-note");
@@ -28,8 +26,7 @@ test("record sections and an unsaved note survive folding", async ({ page }, inf
   await page.setViewportSize({ width: 1366, height: 900 });
   await expect(nav).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await nav.locator("summary").click();
-  await nav.locator('details a[href$="tab=files"]').click();
+  await nav.locator('a[href$="tab=files"]').click();
   await page.getByRole("button", { name: msg(locale, "Clinical.files.uploadFile") }).click();
   const folder = page.getByRole("combobox", { name: msg(locale, "Clinical.files.destination") });
   await expect(folder).toBeVisible();

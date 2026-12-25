@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useTranslations } from "next-intl";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -59,28 +60,6 @@ const Err = ({ message }: { message: string | null }) =>
       {message}
     </p>
   ) : null;
-
-export function SectionMenu({ children }: { children: ReactNode }) {
-  return (
-    <details
-      className="open:basis-full"
-      onClick={(event) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest("a") &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.shiftKey
-        ) {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
-        }
-      }}
-    >
-      {children}
-    </details>
-  );
-}
 
 export function NoteComposer({ patientId }: { patientId: string }) {
   const t = useTranslations("Clinical.notes");
@@ -226,7 +205,7 @@ export function OrderForm({ patientId }: { patientId: string }) {
   const { run, pending, error } = useRun();
   return (
     <form
-      className="grid gap-3 sm:grid-cols-[8rem_1fr_10rem_auto] sm:items-end"
+      className="grid gap-3 sm:grid-cols-2 sm:items-start xl:grid-cols-[8rem_minmax(0,1fr)_11rem]"
       onSubmit={(e) => {
         e.preventDefault();
         run(
@@ -254,8 +233,7 @@ export function OrderForm({ patientId }: { patientId: string }) {
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-[13px] text-muted">{t("due")}</span>
-        <input
-          type="date"
+        <DateInput
           dir="ltr"
           value={due}
           onChange={(e) => setDue(e.target.value)}
@@ -265,11 +243,11 @@ export function OrderForm({ patientId }: { patientId: string }) {
       <button
         type="submit"
         disabled={pending || !name.trim()}
-        className="rounded-button bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50"
+        className="justify-self-start rounded-button bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50 sm:col-span-2 xl:col-span-3"
       >
         {t("request")}
       </button>
-      <div className="sm:col-span-4">
+      <div className="sm:col-span-2 xl:col-span-3">
         <Err message={error} />
       </div>
     </form>

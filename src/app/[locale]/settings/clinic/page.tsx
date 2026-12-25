@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
@@ -54,7 +55,11 @@ export default function ClinicSettingsPage() {
           );
           return (
             <Page narrow="lg">
-              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="clinic" />}
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+              />
               <div className="flex flex-col gap-4">
                 <Card bodyClassName="p-5 sm:p-6">
                   <ClinicForm initial={initial} />

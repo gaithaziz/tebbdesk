@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -28,6 +29,7 @@ export default function HoursPage() {
           return (
             <Page narrow="lg">
               <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="hours" />}
                 back={{ href: "/settings", label: t("back") }}
                 title={t("title")}
                 meta={branch?.name}

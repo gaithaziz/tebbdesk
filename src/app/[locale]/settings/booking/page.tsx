@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -30,7 +31,11 @@ export default function BookingSettingsPage() {
           const scheme = base.startsWith("localhost") ? "http" : "https";
           return (
             <Page narrow="lg">
-              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="booking" />}
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+              />
               <BookingSettingsForm
                 initial={data.settings}
                 services={data.services}

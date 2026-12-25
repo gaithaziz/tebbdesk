@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -33,7 +34,11 @@ export default function RolesPage() {
           ]);
           return (
             <Page narrow="lg">
-              <PageHeader back={{ href: "/settings", label: ts("title") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="roles" />}
+                back={{ href: "/settings", label: ts("title") }}
+                title={t("title")}
+              />
               <p className="mb-6 max-w-2xl text-[15px] text-muted">{t("body")}</p>
               <div className="flex flex-col gap-3">
                 <p className="rounded-card border border-line bg-surface-3 px-5 py-3.5 text-[14px] text-muted">

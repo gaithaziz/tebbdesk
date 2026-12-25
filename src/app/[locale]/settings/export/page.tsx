@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -28,7 +29,11 @@ export default function ExportPage() {
           const list = await withTenant(ctx.clinic.id, (tx) => listExports(tx, actor));
           return (
             <Page narrow="lg">
-              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="export" />}
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+              />
               <ExportPanel
                 storageReady={isStorageConfigured()}
                 exports={list.map((e) => ({

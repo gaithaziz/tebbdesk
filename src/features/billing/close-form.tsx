@@ -15,9 +15,20 @@ export function CloseCashBoxForm({ expectedFils }: { expectedFils: number }) {
   const locale = useLocale() as Locale;
   const amount = parseMoneyToFils(counted);
   const diff = amount === null ? null : amount - expectedFils;
+  const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-4 min-h-11 rounded-button bg-solid px-5 font-medium text-white hover:bg-solid-hover"
+      >
+        {t("close")}
+      </button>
+    );
   return (
     <form
       className="mt-4 flex flex-col gap-3"
@@ -35,6 +46,7 @@ export function CloseCashBoxForm({ expectedFils }: { expectedFils: number }) {
       <label className="flex max-w-xs flex-col gap-1.5">
         <span className="text-[14px] font-medium">{t("counted")}</span>
         <input
+          autoFocus
           value={counted}
           onChange={(e) => {
             setCounted(e.target.value);
@@ -67,13 +79,26 @@ export function CloseCashBoxForm({ expectedFils }: { expectedFils: number }) {
         </p>
       )}
       {confirming && <p className="text-[14px] text-muted">{t("confirmBody")}</p>}
-      <button
-        type="submit"
-        disabled={pending || !Number.isSafeInteger(diff)}
-        className="self-start rounded-button bg-solid px-5 py-2 font-medium text-white disabled:opacity-50"
-      >
-        {confirming ? t("confirmClose") : t("close")}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={pending || !Number.isSafeInteger(diff)}
+          className="min-h-11 rounded-button bg-solid px-5 font-medium text-white hover:bg-solid-hover disabled:opacity-50"
+        >
+          {confirming ? t("confirmClose") : t("close")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setConfirming(false);
+            setError(null);
+          }}
+          className="min-h-11 rounded-button px-3 text-muted hover:bg-surface-2 hover:text-ink"
+        >
+          {t("cancel")}
+        </button>
+      </div>
     </form>
   );
 }

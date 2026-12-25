@@ -121,7 +121,7 @@ export function BodyChart({
           label={t("back")}
         />
       </div>
-      <aside className="rounded-card border border-line bg-surface p-4" aria-live="polite">
+      <div className="rounded-card border border-line bg-surface p-4" aria-live="polite">
         {region === null ? (
           <p className="text-muted">{t("pick")}</p>
         ) : (
@@ -224,7 +224,7 @@ export function BodyChart({
             )}
           </div>
         )}
-      </aside>
+      </div>
     </div>
   );
 }

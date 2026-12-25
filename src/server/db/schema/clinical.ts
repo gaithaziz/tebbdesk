@@ -441,7 +441,8 @@ export const files = pgTable(
   ],
 );
 
-export type OrderType = "lab" | "imaging" | "other";
+/** `dental_lab`: work sent to a dental laboratory (a crown, a denture), apart from blood tests (`lab`). */
+export type OrderType = "lab" | "dental_lab" | "imaging" | "other";
 export type OrderStatus = "requested" | "scheduled" | "result_uploaded" | "reviewed";
 
 /** A requested test or imaging, with a result file to upload and a doctor's review. */

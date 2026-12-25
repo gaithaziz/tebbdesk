@@ -28,19 +28,28 @@ export function PageHeader({
   meta,
   actions,
   back,
+  nav,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
   /** A sub-page's way back: always above the title, always the same style. */
   back?: { href: string; label: ReactNode };
+  /** Beside the way back: a menu to the sibling pages. */
+  nav?: ReactNode;
 }) {
   return (
     <header className="mb-6">
       {back && (
-        <Link href={back.href} className="mb-2 inline-block text-[14px] text-muted hover:text-ink">
-          ‹ {back.label}
-        </Link>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <Link
+            href={back.href}
+            className="inline-flex min-h-11 items-center text-[14px] text-muted hover:text-ink sm:min-h-9"
+          >
+            ‹ {back.label}
+          </Link>
+          {nav}
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line pb-4">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">

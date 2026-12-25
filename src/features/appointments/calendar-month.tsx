@@ -61,14 +61,14 @@ export async function CalendarMonth({
   return (
     <div
       className="overflow-hidden rounded-card border border-line bg-surface"
-      role="grid"
+      role="group"
       aria-label={t("monthGrid")}
     >
-      <div className="grid grid-cols-7 border-b border-line bg-surface-3" role="row">
+      <div className="grid grid-cols-7 border-b border-line bg-surface-3">
         {headerKeys.map((key) => (
           <div
             key={key}
-            role="columnheader"
+            aria-hidden
             className="px-2 py-2.5 text-center text-[13px] font-medium text-muted sm:text-[14px]"
           >
             <span className="sm:hidden">{weekdayName(key, "narrow")}</span>
@@ -76,7 +76,7 @@ export async function CalendarMonth({
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7" role="rowgroup">
+      <div className="grid grid-cols-7">
         {days.map((key, i) => {
           const inMonth = key.startsWith(month);
           const isToday = key === todayKey;
@@ -86,137 +86,81 @@ export async function CalendarMonth({
           const clinicBlock = dayBlocks.find((b) => b.practitionerId === null);
           const day = Number(key.slice(8));
           const dateLabel = formatDate(localToUtc(key, 12 * 60), locale, { weekday: true, withYear: false });
-          const cellLabel = `${formatNumber(day, locale)} · ${ta("count", { n: formatNumber(list.length, locale) })}`;
+          const cellLabel = `${dateLabel} · ${ta("count", { n: formatNumber(list.length, locale) })}`;
           const dayCard = <DayCard dateLabel={dateLabel} items={list} doctors={doctors} />;
-          const cellClass = `group flex min-h-16 flex-col gap-1 border-line-soft p-1.5 hover:bg-surface-3 sm:min-h-32 sm:p-2 ${
+          const cellClass = `group flex min-h-16 flex-col gap-1 border-line-soft p-1.5 hover:bg-surface-3 sm:min-h-24 xl:min-h-32 sm:p-2 ${
             i % 7 !== 6 ? "border-e" : ""
-          } ${i < days.length - 7 ? "border-b" : ""} ${!inMonth ? "bg-surface-3 text-faint" : clinicBlock ? "bg-amber-bg/60" : closed ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line-soft)_6px_7px)]" : ""}`;
+          } ${i < days.length - 7 ? "border-b" : ""} ${!inMonth ? "bg-surface-3 text-muted" : clinicBlock ? "bg-amber-bg/60" : closed ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line-soft)_6px_7px)]" : ""}`;
+          const dayHref = `/calendar?d=${key}${roomFilter ? "&room=" + roomFilter : ""}`;
+          const cell = (
+            <>
+              <span className="flex items-center justify-between gap-1">
+                <span
+                  className={`num inline-flex size-7 items-center justify-center rounded-full text-[14px] sm:text-[15px] ${
+                    isToday ? "bg-brand font-semibold text-white" : inMonth ? "font-medium" : ""
+                  }`}
+                >
+                  {formatNumber(day, locale)}
+                </span>
+                {list.length > 0 && (
+                  <span className="num hidden rounded-chip bg-surface-2 px-1.5 text-[13px] text-ink-2 sm:inline">
+                    {formatNumber(list.length, locale)}
+                  </span>
+                )}
+              </span>
+
+              {dayBlocks.length > 0 && (
+                <span className="hidden truncate text-[12px] font-medium text-amber-text sm:block">
+                  {clinicBlock ? clinicBlock.reason : dayBlocks[0].reason}
+                  {dayBlocks.length > 1 && !clinicBlock && ` +${formatNumber(dayBlocks.length - 1, locale)}`}
+                </span>
+              )}
+
+              {list.length > 0 && (
+                <span className="num text-sm font-medium sm:hidden">{formatNumber(list.length, locale)}</span>
+              )}
+              {/* Wide screens: the first three appointments. Beside the menu a tablet has no room for a name, only the count. */}
+              <ul className="hidden flex-col gap-0.5 xl:flex">
+                {list.slice(0, 3).map((a) => (
+                  <li
+                    key={a.id}
+                    className={`flex items-baseline gap-1.5 truncate text-[13px] leading-snug ${
+                      a.status === "no_show"
+                        ? "text-red-text-2 line-through"
+                        : a.status === "completed"
+                          ? "text-muted"
+                          : ""
+                    }`}
+                  >
+                    <span className="num shrink-0 text-muted">{formatTime(a.startsAt, locale)}</span>
+                    <span className="truncate">
+                      {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
+                    </span>
+                  </li>
+                ))}
+                {list.length > 3 && (
+                  <li className="num text-[13px] text-muted">
+                    {ta("more", { n: formatNumber(list.length - 3, locale) })}
+                  </li>
+                )}
+              </ul>
+            </>
+          );
           return (
             <Fragment key={key}>
               {list.length > 0 ? (
                 <DayPeek
-                  href={`/calendar?d=${key}${roomFilter ? "&room=" + roomFilter : ""}`}
+                  href={dayHref}
                   label={dateLabel}
                   ariaLabel={cellLabel}
                   className={cellClass}
                   content={dayCard}
                 >
-                  <span className="flex items-center justify-between gap-1">
-                    <span
-                      className={`num inline-flex size-7 items-center justify-center rounded-full text-[14px] sm:text-[15px] ${
-                        isToday ? "bg-brand font-semibold text-white" : inMonth ? "font-medium" : ""
-                      }`}
-                    >
-                      {formatNumber(day, locale)}
-                    </span>
-                    {list.length > 0 && (
-                      <span className="num hidden rounded-chip bg-surface-2 px-1.5 text-[13px] text-ink-2 sm:inline">
-                        {formatNumber(list.length, locale)}
-                      </span>
-                    )}
-                  </span>
-
-                  {dayBlocks.length > 0 && (
-                    <span className="hidden truncate text-[12px] font-medium text-amber-text sm:block">
-                      {clinicBlock ? clinicBlock.reason : dayBlocks[0].reason}
-                      {dayBlocks.length > 1 &&
-                        !clinicBlock &&
-                        ` +${formatNumber(dayBlocks.length - 1, locale)}`}
-                    </span>
-                  )}
-
-                  {list.length > 0 && (
-                    <span className="num text-sm font-medium sm:hidden">
-                      {formatNumber(list.length, locale)}
-                    </span>
-                  )}
-                  {/* Tablet and desktop: the first three appointments. */}
-                  <ul className="hidden flex-col gap-0.5 sm:flex">
-                    {list.slice(0, 3).map((a) => (
-                      <li
-                        key={a.id}
-                        className={`flex items-baseline gap-1.5 truncate text-[13px] leading-snug ${
-                          a.status === "no_show"
-                            ? "text-red-text-2 line-through"
-                            : a.status === "completed"
-                              ? "text-muted"
-                              : ""
-                        }`}
-                      >
-                        <span className="num shrink-0 text-muted">{formatTime(a.startsAt, locale)}</span>
-                        <span className="truncate">
-                          {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
-                        </span>
-                      </li>
-                    ))}
-                    {list.length > 3 && (
-                      <li className="num text-[13px] text-muted">
-                        {ta("more", { n: formatNumber(list.length - 3, locale) })}
-                      </li>
-                    )}
-                  </ul>
+                  {cell}
                 </DayPeek>
               ) : (
-                <Link
-                  href={`/calendar?d=${key}${roomFilter ? "&room=" + roomFilter : ""}`}
-                  role="gridcell"
-                  aria-label={cellLabel}
-                  className={cellClass}
-                >
-                  <span className="flex items-center justify-between gap-1">
-                    <span
-                      className={`num inline-flex size-7 items-center justify-center rounded-full text-[14px] sm:text-[15px] ${
-                        isToday ? "bg-brand font-semibold text-white" : inMonth ? "font-medium" : ""
-                      }`}
-                    >
-                      {formatNumber(day, locale)}
-                    </span>
-                    {list.length > 0 && (
-                      <span className="num hidden rounded-chip bg-surface-2 px-1.5 text-[13px] text-ink-2 sm:inline">
-                        {formatNumber(list.length, locale)}
-                      </span>
-                    )}
-                  </span>
-
-                  {dayBlocks.length > 0 && (
-                    <span className="hidden truncate text-[12px] font-medium text-amber-text sm:block">
-                      {clinicBlock ? clinicBlock.reason : dayBlocks[0].reason}
-                      {dayBlocks.length > 1 &&
-                        !clinicBlock &&
-                        ` +${formatNumber(dayBlocks.length - 1, locale)}`}
-                    </span>
-                  )}
-
-                  {list.length > 0 && (
-                    <span className="num text-sm font-medium sm:hidden">
-                      {formatNumber(list.length, locale)}
-                    </span>
-                  )}
-                  {/* Tablet and desktop: the first three appointments. */}
-                  <ul className="hidden flex-col gap-0.5 sm:flex">
-                    {list.slice(0, 3).map((a) => (
-                      <li
-                        key={a.id}
-                        className={`flex items-baseline gap-1.5 truncate text-[13px] leading-snug ${
-                          a.status === "no_show"
-                            ? "text-red-text-2 line-through"
-                            : a.status === "completed"
-                              ? "text-muted"
-                              : ""
-                        }`}
-                      >
-                        <span className="num shrink-0 text-muted">{formatTime(a.startsAt, locale)}</span>
-                        <span className="truncate">
-                          {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
-                        </span>
-                      </li>
-                    ))}
-                    {list.length > 3 && (
-                      <li className="num text-[13px] text-muted">
-                        {ta("more", { n: formatNumber(list.length - 3, locale) })}
-                      </li>
-                    )}
-                  </ul>
+                <Link href={dayHref} aria-label={cellLabel} className={cellClass}>
+                  {cell}
                 </Link>
               )}
             </Fragment>

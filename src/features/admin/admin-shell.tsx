@@ -93,19 +93,24 @@ export async function AdminShell({
                 <span className="sr-only">{tShell("darkMode")}</span>
               </>
             }
-            className="inline-flex size-10 items-center justify-center"
+            className="inline-flex size-11 items-center justify-center"
           />
           <Link
             href="/account"
             aria-label={t("settings")}
-            className="inline-flex size-10 items-center justify-center"
+            className="inline-flex size-11 items-center justify-center"
           >
             <Icon name="settings" size={18} />
           </Link>
           <SignOutButton
             label=""
-            icon={<Icon name="logout" size={18} />}
-            className="inline-flex size-10 items-center justify-center"
+            icon={
+              <>
+                <Icon name="logout" size={18} />
+                <span className="sr-only">{tShell("signOut")}</span>
+              </>
+            }
+            className="inline-flex size-11 items-center justify-center"
           />
         </header>
         {children}

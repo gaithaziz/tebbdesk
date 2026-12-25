@@ -84,6 +84,13 @@ function forms(key) {
     .join("\n\n");
 }
 
+/** Moving the clinic's current patients in. Dental sells no session packages, so its sessions part differs. */
+const existingPatients = (key) =>
+  read("10-existing.md").replace(
+    "{{sessions}}",
+    read(`10-existing-sessions${key === "dental" ? "-dental" : ""}.md`).trim(),
+  );
+
 /** The screenshot for «role/name»: this clinic type's own, or the closest demo clinic that has that screen. */
 const missing = new Set();
 const borrowed = new Set();
@@ -194,6 +201,7 @@ function document_(key) {
     read("05-assistant.md"),
     read("06-accountant.md"),
     read("07-owner.md"),
+    existingPatients(key),
     read("08-patient.md"),
     read("09-cases.md").replace("{{status}}", "![عيادة في وضع القراءة فقط](status/read-only)"),
   ];
@@ -220,6 +228,8 @@ const SHORT_CSS = `
 .short .sub { color:var(--muted); margin:0; }
 .short img { max-height:100mm; }
 .addon h1 { break-before:page; }
+.existing { font-size:10pt; line-height:1.6; }
+.existing h2 { margin-top:12px; }
 `;
 
 /** What is special about this clinic type: the long guide's chapter without its pictures. */
@@ -240,11 +250,15 @@ function shortDocument(key, role) {
   const toc = [];
   const body = [read("short/sign-in.md"), read(`short/${role}.md`)].map((p) => html(key, p, toc)).join("\n");
   // The accountant only sees money, which is the same in every clinic type.
-  const extra =
-    role === "accountant" ? "" : `<section class="addon">${html(key, addon(key, role), toc)}</section>`;
+  const section = (markdown, extraClass = "") =>
+    `<section class="addon ${extraClass}">${html(key, markdown, toc)}</section>`;
+  // Whoever enters the clinic's current patients: the desk and the owner.
+  const existing = role === "reception" || role === "owner" ? section(existingPatients(key), "existing") : "";
+  const extra = role === "accountant" ? "" : section(addon(key, role));
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>دليل ${SHORT_ROLES[role]}: ${name}</title><style>${CSS}${SHORT_CSS}</style></head>
 <body class="short"><h1>دليل ${SHORT_ROLES[role]} السريع</h1><p class="sub">طبّ ديسك · ${name}</p>
 ${body}
+${existing}
 ${extra}</body></html>`;
 }
 

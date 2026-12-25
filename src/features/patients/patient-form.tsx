@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { formatFileNo } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/routing";
@@ -271,9 +272,8 @@ export function PatientFormDialog({
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-medium">{t("dob")}</span>
-                <input
+                <DateInput
                   name="dob"
-                  type="date"
                   dir="ltr"
                   defaultValue={patient?.dob ?? ""}
                   className={`${input} num`}

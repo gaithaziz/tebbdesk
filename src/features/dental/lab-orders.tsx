@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
 import { RemoveEntryButton } from "@/features/records/remove-controls";
 import { useState, useTransition } from "react";
@@ -63,7 +64,7 @@ export function LabOrders({
             {o.tooth !== null && (
               <span className="num rounded-chip border border-line px-1.5 text-[13px]">{o.tooth}</span>
             )}
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-48">
               <span className="block font-medium">{o.name}</span>
               <span className="block text-[13px] text-muted">{o.labName ?? t("noLab")}</span>
             </span>
@@ -182,8 +183,7 @@ export function LabOrders({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[13px] text-muted">{t("due")}</span>
-            <input
-              type="date"
+            <DateInput
               dir="ltr"
               value={f.dueOn}
               min={today}

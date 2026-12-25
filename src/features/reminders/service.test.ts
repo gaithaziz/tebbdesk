@@ -27,7 +27,6 @@ import {
   ForbiddenError,
   listReminders,
   markSentManual,
-  saveMessageText,
   type Actor,
 } from "./service";
 
@@ -342,31 +341,6 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
     ).toHaveLength(1);
   });
 
-  it("message texts: every plan, permission checked, validated, and reset to the default", async () => {
-    const ownerActor = { ...actor("docA", "owner") };
-    await expect(
-      as(clinicA, (tx) => saveMessageText(tx, rec, "reminderText", "{date} {time}")),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(
-      await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", "موعدك {patient}")),
-    ).toEqual({
-      ok: false,
-      error: "missing_required",
-    });
-    expect(
-      await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", " موعدك {date} {time} ")),
-    ).toEqual({
-      ok: true,
-    });
-    const [saved] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
-    expect((saved.s as { reminderText?: string }).reminderText).toBe("موعدك {date} {time}");
-    expect(await as(clinicA, (tx) => saveMessageText(tx, ownerActor, "reminderText", ""))).toEqual({
-      ok: true,
-    });
-    const [reset] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
-    expect("reminderText" in (reset.s as object)).toBe(false);
-  });
-
   it("follow-up: finished visits only, own patients for a doctor, one sent record, the next visit added", async () => {
     await owner.update(appointments).set({ status: "completed" }).where(eq(appointments.id, appt.booked));
     const [visit] = await owner.select().from(appointments).where(eq(appointments.id, appt.booked));
@@ -399,7 +373,7 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
 });
 
 describe("follow-up after a visit", () => {
-  it("is for members who can edit texts to change, and only for those", () => {
+  it("timing is for the owner and co-owner unless a role is given it", () => {
     expect(can({ id: "x", role: "owner" }, "messages.templates", { mode: "write" })).toBe(true);
     expect(can({ id: "x", role: "co_owner" }, "messages.templates", { mode: "write" })).toBe(true);
     expect(can({ id: "x", role: "receptionist" }, "messages.templates", { mode: "write" })).toBe(false);

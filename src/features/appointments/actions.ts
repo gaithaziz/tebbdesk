@@ -3,6 +3,7 @@
 import type { BundleView } from "@/features/bundles/service";
 import { z } from "zod";
 import { listRooms } from "@/features/calendar/service";
+import { clinicalAccess } from "@/features/clinical/service";
 import { withTenant } from "@/server/db";
 import { runStaff, type StaffActor } from "@/server/action";
 import {
@@ -16,6 +17,7 @@ import {
   undoFlow,
   findSlots,
   flowAppointment,
+  getAppointment,
   getBookingOptions,
   markNoShow,
   moveAppointment,
@@ -54,12 +56,34 @@ export async function getBookingOptionsAction() {
 export async function searchPatientsAction(q: unknown) {
   const parsed = z.string().max(100).safeParse(q);
   if (!parsed.success) return { ok: false as const, error: "invalid" as const };
-  return runRead(async (a) => ({
-    ok: true as const,
-    hits: (await withTenant(a.clinicId, (tx) =>
-      searchPatientsForBooking(tx, a, parsed.data),
-    )) satisfies PatientHit[],
-  }));
+  return runRead(async (a) =>
+    withTenant(a.clinicId, async (tx) => {
+      const found = (await searchPatientsForBooking(tx, a, parsed.data)) satisfies PatientHit[];
+      const hits: (PatientHit & { opensRecord: boolean })[] = [];
+      // Whether this person may read that patient's record: where the quick search opens.
+      for (const hit of found)
+        hits.push({ ...hit, opensRecord: await clinicalAccess(tx, a, hit.id, "read") });
+      return { ok: true as const, hits };
+    }),
+  );
+}
+
+/** One appointment with what its window needs. A doctor only gets their own. */
+export async function getAppointmentAction(id: unknown) {
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runRead(async (a) =>
+    withTenant(a.clinicId, async (tx) => {
+      const appointment = await getAppointment(tx, a, parsed.data);
+      if (!appointment) return { ok: false as const, error: "not_found" as const };
+      return {
+        ok: true as const,
+        appointment,
+        rooms: await listRooms(tx, a),
+        practitioners: (await getBookingOptions(tx, a)).practitioners,
+      };
+    }),
+  );
 }
 
 const slotsInput = z.object({

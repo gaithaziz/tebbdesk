@@ -2,7 +2,7 @@ import { Icon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 
 const step =
-  "inline-flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink";
+  "inline-flex size-11 items-center sm:size-9 [@media(pointer:coarse)]:size-11 justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink";
 
 /**
  * The one way to move between periods (a day, a week, a month) on every staff screen: previous, the period, next,
@@ -51,7 +51,7 @@ export function PeriodNav({
       {current && (
         <Link
           href={current.href}
-          className="rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
+          className="inline-flex min-h-11 items-center rounded-control px-2.5 sm:min-h-9 text-[14px] text-muted hover:bg-surface-2 hover:text-ink"
         >
           {current.label}
         </Link>

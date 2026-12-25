@@ -17,6 +17,9 @@ Suggested order: 1.1 → 1.2 → 1.3 → rest.
 - [x] 1.9 2026-12-01 "Visit 3 of 8" on recurring appointments
 - [ ] 1.14 Automatic WhatsApp (Mersal): send one real message end to end on a test number before any clinic relies on it (docs/RUNBOOK.md)
 - [ ] 1.15 TODO(legal): automatic sending passes patient names, phones and visit times (and amounts owed, if the clinic chose that) to Mersal and Meta; cover it in the privacy page and the clinic DPA
+- [x] 1.16 2026-12-24 Screen review fixes (docs/UI-ACCESS-PLAN.md), with migration `0077_dental_lab_orders`: released 2026-12-25 with search by file number and WhatsApp message texts edited by the platform admin only
+- [ ] 1.17 Forms for the 13 specialties that only have the general ones: a clinician says what each asks
+- [ ] 1.18 `pnpm db:reset-demo` stops with a `cash_boxes_branch_id_branches_id_fk` error when «سمايل» already has a cash box day (seen 2026-12-24 on a local copy; it works on a fresh database)
 - [ ] 1.10 Invoice tax line (blocked until item 3.2)
 - [ ] 1.11 Privacy, terms and DPA pages and the final booking consent wording (blocked until item 3.1)
   - 2026-12-01: terms, privacy and cookies pages are drafted (the DPA page was removed the same day, its key points are in the terms) in `landing/` (unreviewed): see `docs/LEGAL.md` for the assumptions and what is still open. The booking consent wording is not done.

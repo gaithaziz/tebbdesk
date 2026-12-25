@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { localToUtc } from "@/lib/tz";
+import { SpecialtyCard, type SpecialtyData } from "./specialty-card";
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
 
@@ -18,12 +19,14 @@ export type OverviewData = {
   chart: ChartEntry[] | null;
   plans: PlanView[] | null;
   prescriptions: PrescriptionView[];
+  specialty: SpecialtyData;
 };
 
 type Props = {
   record: Record;
   data: OverviewData;
-  base: string;
+  hrefOf: (tab: string) => string;
+  sections: ReadonlySet<string>;
   canWrite: boolean;
   canSeeResults: boolean;
   now: Date;
@@ -34,20 +37,20 @@ const link = "text-[14px] font-medium text-brand hover:underline";
 const secondary =
   "inline-flex min-h-11 items-center rounded-button border border-line-strong px-4 font-medium hover:bg-surface-2";
 
-async function NewEntryLinks({ base }: { base: string }) {
+async function NewEntryLinks({ hrefOf }: Pick<Props, "hrefOf">) {
   const t = await getTranslations("Clinical");
   return (
     <div className="flex flex-wrap gap-2 print:hidden">
       <Link
-        href={`${base}?tab=notes&new=1`}
+        href={`${hrefOf("notes")}&new=1`}
         className="inline-flex min-h-11 items-center rounded-button bg-brand px-4 font-medium text-white hover:bg-brand-hover"
       >
         {t("notes.new")}
       </Link>
-      <Link href={`${base}?tab=prescriptions&new=1`} className={secondary}>
+      <Link href={`${hrefOf("prescriptions")}&new=1`} className={secondary}>
         {t("overview.newPrescription")}
       </Link>
-      <Link href={`${base}?tab=tests&new=1`} className={secondary}>
+      <Link href={`${hrefOf("tests")}&new=1`} className={secondary}>
         {t("orders.request")}
       </Link>
     </div>
@@ -55,11 +58,20 @@ async function NewEntryLinks({ base }: { base: string }) {
 }
 
 /** The record's first tab: what a doctor needs before saying hello, each block linking to its full tab. */
-export async function RecordOverview({ record, data, base, canWrite, canSeeResults, now, locale }: Props) {
+export async function RecordOverview({
+  record,
+  data,
+  hrefOf,
+  sections,
+  canWrite,
+  canSeeResults,
+  now,
+  locale,
+}: Props) {
   const t = await getTranslations("Clinical");
   const td = await getTranslations("Dental");
   const all = (tab: string) => (
-    <Link href={`${base}?tab=${tab}`} className={link}>
+    <Link href={hrefOf(tab)} className={link}>
       {t("overview.all")}
     </Link>
   );
@@ -73,27 +85,10 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
   );
   return (
     <div className="flex flex-col gap-4">
-      {canWrite && <NewEntryLinks base={base} />}
+      {canWrite && <NewEntryLinks hrefOf={hrefOf} />}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title={t("overview.lastNotes")} aside={all("notes")}>
-          {notes.length === 0 ? (
-            none(t("notes.empty"))
-          ) : (
-            <ul className="divide-y divide-line-soft">
-              {notes.map((n) => (
-                <li key={n.id} className="px-5 py-3.5">
-                  <p className="num text-[13px] text-muted">
-                    {formatDate(localToUtc(n.visitDate, 12 * 60), locale)} · {n.authorName}
-                    {!n.signedAt && ` · ${t("notes.draft")}`}
-                  </p>
-                  <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-[15px]">{n.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
         <div className="flex min-w-0 flex-col gap-4">
+          {/* The specialty first: what this clinic follows, then the last note. */}
           {data.chart && teeth.length > 0 && (
             <Card title={t("tabs.dental")} count={formatNumber(teeth.length, locale)} aside={all("dental")}>
               <ul className="divide-y divide-line-soft">
@@ -112,6 +107,27 @@ export async function RecordOverview({ record, data, base, canWrite, canSeeResul
               </ul>
             </Card>
           )}
+          <SpecialtyCard data={data.specialty} sections={sections} hrefOf={hrefOf} locale={locale} />
+          <Card title={t("overview.lastNotes")} aside={all("notes")}>
+            {notes.length === 0 ? (
+              none(t("notes.empty"))
+            ) : (
+              <ul className="divide-y divide-line-soft">
+                {notes.map((n) => (
+                  <li key={n.id} className="px-5 py-3.5">
+                    <p className="num text-[13px] text-muted">
+                      {formatDate(localToUtc(n.visitDate, 12 * 60), locale)} · {n.authorName}
+                      {!n.signedAt && ` · ${t("notes.draft")}`}
+                    </p>
+                    <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-[15px]">{n.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
           {data.plans && data.plans.length > 0 && (
             <Card
               title={t("overview.planLeft")}

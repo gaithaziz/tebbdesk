@@ -7,15 +7,18 @@ import { fileURLToPath } from "node:url";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const out = join(root, "docs/guides/.capture");
-const state = join(out, "state");
-mkdirSync(state, { recursive: true });
 
 /** The published local demo password (scripts/seed-demo.ts). */
 const password = readFileSync(join(root, "scripts/seed-demo.ts"), "utf8").match(
   /LOCAL_PASSWORD = "([^"]+)"/,
 )[1];
 
-export const origin = (slug) => `http://${slug}.localhost:3000`;
+/** Another local copy of the app: GUIDES_PORT and GUIDES_DB (default: `pnpm dev` and the tebbak database). */
+export const origin = (slug) => `http://${slug}.localhost:${process.env.GUIDES_PORT ?? 3000}`;
+const database = process.env.GUIDES_DB ?? "tebbak";
+/** Saved sign-ins belong to one database, so another copy gets its own folder. */
+const state = join(out, database === "tebbak" ? "state" : `state-${database}`);
+mkdirSync(state, { recursive: true });
 
 const WIDGET_TABS = {
   tooth_chart: "dental",
@@ -190,7 +193,7 @@ export function patientsOf(slug) {
     "clinicthing-postgres-1",
     "sh",
     "-c",
-    `psql -U "$POSTGRES_USER" -d tebbak -Atc "${sql}"`,
+    `psql -U "$POSTGRES_USER" -d ${database} -Atc "${sql}"`,
   ])
     .toString()
     .trim()

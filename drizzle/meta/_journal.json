@@ -540,6 +540,13 @@
       "when": 1797853762943,
       "tag": "0076_whatsapp_platform_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798125177765,
+      "tag": "0077_dental_lab_orders",
+      "breakpoints": true
     }
   ]
 }

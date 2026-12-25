@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -130,8 +131,7 @@ export function ExpenseForm({ today }: { today: string }) {
       </div>
       <label className="flex flex-col gap-1.5">
         <span className="text-[14px] font-medium">{t("date")}</span>
-        <input
-          type="date"
+        <DateInput
           value={date}
           max={today}
           onChange={(e) => setDate(e.target.value)}

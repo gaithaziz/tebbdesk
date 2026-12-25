@@ -58,7 +58,7 @@ export async function PackagesSection({
               const left = p.sessionsTotal - p.sessionsUsed;
               const inactive = p.cancelled || p.expired || left === 0;
               return (
-                <li key={p.id} className={inactive ? "text-faint" : ""}>
+                <li key={p.id} className={inactive ? "text-muted" : ""}>
                   <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-medium">{p.serviceName}</span>
                     <span className="num text-[14px]">
@@ -78,6 +78,11 @@ export async function PackagesSection({
                   </p>
                   <div
                     role="progressbar"
+                    aria-label={p.serviceName}
+                    aria-valuetext={t("progress", {
+                      used: formatNumber(p.sessionsUsed, locale),
+                      total: formatNumber(p.sessionsTotal, locale),
+                    })}
                     aria-valuemin={0}
                     aria-valuemax={p.sessionsTotal}
                     aria-valuenow={p.sessionsUsed}
@@ -106,6 +111,13 @@ export async function PackagesSection({
       ))}
     </ul>
   );
+  // Nothing sold yet: only the way to sell, or nothing at all.
+  if (packages.length === 0 && pending.length === 0)
+    return canSell && services.length > 0 ? (
+      <div className="border-b border-line px-6 py-3">
+        <SellPackage patientId={patientId} services={services} />
+      </div>
+    ) : null;
   return (
     <section aria-label={t("title")} className="border-b border-line px-6 py-4">
       <h3 className="text-[14px] font-semibold text-muted">{t("title")}</h3>
@@ -122,19 +134,15 @@ export async function PackagesSection({
           ))}
         </ul>
       )}
-      {packages.length === 0 && pending.length === 0 ? (
-        <p className="mt-1.5 text-muted">{t("none")}</p>
-      ) : (
-        <>
-          {renderPackages(groups.filter(active))}
-          {groups.some((g) => !active(g)) && (
-            <details>
-              <summary className="cursor-pointer py-2">{t("past")}</summary>
-              {renderPackages(groups.filter((g) => !active(g)))}
-            </details>
-          )}
-        </>
-      )}
+      <>
+        {renderPackages(groups.filter(active))}
+        {groups.some((g) => !active(g)) && (
+          <details>
+            <summary className="cursor-pointer py-2">{t("past")}</summary>
+            {renderPackages(groups.filter((g) => !active(g)))}
+          </details>
+        )}
+      </>
       {canSell && services.length > 0 && <SellPackage patientId={patientId} services={services} />}
     </section>
   );

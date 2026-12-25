@@ -1,3 +1,8 @@
+import {
+  validateMessageText,
+  type MessageField,
+  type ReminderTextError,
+} from "@/features/reminders/custom-text";
 import { hashPassword } from "better-auth/crypto";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import { encryptSecret } from "@/server/secrets";
@@ -666,4 +671,41 @@ export async function setWhatsAppMode(
     reason: `${clinic.mode} → ${input.mode}`,
   });
   return { ok: true, changed: true };
+}
+
+export type MessageTextResult = { ok: true } | { ok: false; error: ReminderTextError | "not_found" };
+
+/**
+ * Sets (or, with an empty text, clears back to the default) one of a clinic's WhatsApp texts. Only the platform admin
+ * writes them; the clinic sees them. Changes that one setting in place, so timing saved by the clinic at the same moment
+ * is kept. Audited with the text's name, never the text.
+ */
+export async function setMessageText(
+  db: Db,
+  admin: Admin,
+  input: { clinicId: string; field: MessageField; text: string },
+): Promise<MessageTextResult> {
+  const text = input.text.trim();
+  if (text) {
+    const check = validateMessageText(input.field, text);
+    if (!check.ok) return check;
+  }
+  const rest = sql`coalesce(${clinics.settings}, '{}'::jsonb) - ${input.field}::text`;
+  const done = await db
+    .update(clinics)
+    .set({
+      settings: text ? sql`(${rest}) || jsonb_build_object(${input.field}::text, ${text}::text)` : rest,
+    })
+    .where(eq(clinics.id, input.clinicId))
+    .returning({ id: clinics.id });
+  if (!done.length) return { ok: false, error: "not_found" };
+  await adminAudit(db, {
+    actorUserId: admin.userId,
+    action: text ? "settings.message_text.update" : "settings.message_text.reset",
+    entity: "clinic",
+    entityId: input.clinicId,
+    clinicId: input.clinicId,
+    reason: input.field,
+  });
+  return { ok: true };
 }

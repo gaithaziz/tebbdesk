@@ -24,6 +24,7 @@ import {
   createAppointment,
   findSlots,
   flowAppointment,
+  getAppointment,
   ForbiddenError,
   listDay,
   listPatientAppointments,
@@ -193,6 +194,14 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
     expect(day.every((x) => x.practitionerId === memberIds.docA)).toBe(true);
     const all = await as(clinicA, (tx) => listDay(tx, rec, DAY));
     expect(new Set(all.map((x) => x.practitionerId)).size).toBe(2);
+    // One appointment by its id follows the same rule: another doctor's reads as missing.
+    const theirs = all.find((x) => x.practitionerId === memberIds.docB)!;
+    expect(await as(clinicA, (tx) => getAppointment(tx, docA, theirs.id))).toBeNull();
+    expect((await as(clinicA, (tx) => getAppointment(tx, docA, day[0].id)))?.id).toBe(day[0].id);
+    expect((await as(clinicA, (tx) => getAppointment(tx, rec, theirs.id)))?.id).toBe(theirs.id);
+    expect(
+      await as(clinicB, (tx) => getAppointment(tx, actor("own", "owner", clinicB), theirs.id)),
+    ).toBeNull();
   });
 
   it("moves an appointment, refuses overlaps and non-movable states, and keeps own scope", async () => {
@@ -328,6 +337,10 @@ describe.skipIf(!appUrl || !ownerUrl)("appointments service (real Postgres)", ()
     ]);
     expect(await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "٠٧٩١٠٠٠٠٠٩"))).toHaveLength(1);
     expect(await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "ا"))).toEqual([]);
+    // A file number, even of one digit.
+    const [first] = await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, "٠٧٩١٠٠٠٠٠٩"));
+    const byFile = await as(clinicA, (tx) => searchPatientsForBooking(tx, rec, String(first.fileNo)));
+    expect(byFile[0]?.id).toBe(first.id);
   });
 
   it("isolates clinics: B sees none of A's appointments and cannot act on them", async () => {

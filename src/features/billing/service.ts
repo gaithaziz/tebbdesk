@@ -301,6 +301,19 @@ export async function patientsToPay(tx: Tx, patientIds: string[], since: Date): 
   return new Set(rows.map((r) => r.patientId));
 }
 
+/**
+ * What the payment window asks for first, per patient of `patientsToPay`: this visit's share of the newest open bill
+ * (see `getCollection`). One query per waiting patient, and only a few wait at a time.
+ */
+export async function amountsToPay(tx: Tx, patientIds: string[], since: Date): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const id of await patientsToPay(tx, [...new Set(patientIds)], since)) {
+    const newest = (await openInvoices(tx, id)).at(-1);
+    if (newest) out.set(id, visitShare(newest));
+  }
+  return out;
+}
+
 /** The amount a patient owes: Σ (total − paid) over issued and partially paid invoices. */
 export async function patientBalance(tx: Tx, patientId: string): Promise<number> {
   const [row] = await tx

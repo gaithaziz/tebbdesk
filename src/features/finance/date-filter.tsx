@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
@@ -36,11 +37,15 @@ export function DateFilter({
     ["last30", addDays(today, -29)],
     ["month", null],
   ] as const;
+  const isPreset = (date: string | null) =>
+    date ? period?.start === date && period.end === today : !period && month === today.slice(0, 7);
+  // A range of someone's own choosing keeps its dates in sight.
+  const custom = Boolean(period) && !presets.some(([, date]) => isPreset(date));
   return (
     <form
       method="get"
       aria-label={t("label")}
-      className="mb-4 flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-3 sm:p-4"
+      className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-3 py-2"
     >
       {period && (
         <p className="w-full font-medium text-sm">
@@ -52,49 +57,14 @@ export function DateFilter({
         </p>
       )}
       {tab && <input type="hidden" name="tab" value={tab} />}
-      <div className="grid min-w-0 grow basis-72 grid-cols-2 gap-2">
-        <label className="grid min-w-0 gap-1 text-sm text-muted">
-          {t("from")}
-          <input
-            type="date"
-            dir="ltr"
-            required
-            name="from"
-            min="0100-01-01"
-            max={today}
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className={field}
-          />
-        </label>
-        <label className="grid min-w-0 gap-1 text-sm text-muted">
-          {t("to")}
-          <input
-            type="date"
-            dir="ltr"
-            required
-            name="to"
-            min={from}
-            max={today}
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className={field}
-          />
-        </label>
-      </div>
-      <button className="min-h-11 max-sm:grow rounded-button bg-brand px-4 font-medium text-white hover:bg-brand-hover">
-        {t("apply")}
-      </button>
-      <div className="flex flex-wrap gap-1 max-sm:grow max-sm:justify-between">
+      <div className="flex flex-wrap gap-1 max-sm:w-full max-sm:justify-between">
         {presets.map(([key, date]) => {
-          const active = date
-            ? period?.start === date && period.end === today
-            : !period && month === today.slice(0, 7);
+          const active = isPreset(date);
           return (
             <Link
               key={key}
               aria-current={active ? "date" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-button px-1.5 sm:px-2.5 text-sm font-medium ${active ? "bg-brand-tint text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+              className={`inline-flex min-h-11 items-center rounded-button px-2 sm:px-3 text-sm font-medium ${active ? "bg-brand-tint text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
               href={`/finance?${date ? `from=${date}&to=${today}` : `month=${today.slice(0, 7)}`}${tab ? "&tab=" + tab : ""}`}
             >
               {t(key)}
@@ -102,11 +72,49 @@ export function DateFilter({
           );
         })}
       </div>
-      {from && to && from > to && (
-        <p role="alert" className="w-full text-sm text-red-text">
-          {t("invalid")}
-        </p>
-      )}
+      <details open={custom} className="group min-w-0 open:basis-full">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium text-brand">
+          {t("custom")}
+        </summary>
+        <div className="flex flex-wrap items-center gap-3 pb-1">
+          <div className="grid min-w-0 grow basis-72 grid-cols-2 gap-2">
+            <label className="grid min-w-0 gap-1 text-sm text-muted">
+              {t("from")}
+              <DateInput
+                dir="ltr"
+                required
+                name="from"
+                min="0100-01-01"
+                max={today}
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className={field}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1 text-sm text-muted">
+              {t("to")}
+              <DateInput
+                dir="ltr"
+                required
+                name="to"
+                min={from}
+                max={today}
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                className={field}
+              />
+            </label>
+          </div>
+          <button className="min-h-11 max-sm:grow rounded-button bg-brand px-4 font-medium text-white hover:bg-brand-hover">
+            {t("apply")}
+          </button>
+          {from && to && from > to && (
+            <p role="alert" className="w-full text-sm text-red-text">
+              {t("invalid")}
+            </p>
+          )}
+        </div>
+      </details>
     </form>
   );
 }

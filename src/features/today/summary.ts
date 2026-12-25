@@ -25,7 +25,7 @@ export function buildToday(
   now: Date,
   amberMin = DEFAULT_AMBER_MIN,
   /** Patients with something from today still unpaid (`patientsToPay`). Without it every unchecked visit counts. */
-  unpaidPatientIds?: Set<string>,
+  unpaidPatientIds?: ReadonlySet<string>,
 ) {
   appointments = appointments.filter((a) => !a.pendingApproval);
   const byStart = (a: AppointmentView, b: AppointmentView) => a.startsAt.getTime() - b.startsAt.getTime();

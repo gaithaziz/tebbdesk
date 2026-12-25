@@ -1,5 +1,5 @@
 /**
- * A clinic's own WhatsApp texts, editable on every plan (docs/DOMAIN.md › Reminder message): the reminder before a
+ * A clinic's WhatsApp texts, written by the platform admin only (docs/DOMAIN.md › Reminder message): the reminder before a
  * visit, and the follow-up after it with its two optional lines. Stored in `clinics.settings`; the default from
  * messages/*.json applies when a text is empty. Pure helpers, tested without a database.
  */

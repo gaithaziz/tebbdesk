@@ -14,7 +14,7 @@ const TONE: Record<ClinicStatus, string> = {
   past_due: "bg-amber-bg text-amber-text",
   read_only: "bg-amber-bg text-amber-text",
   suspended: "bg-red-bg text-red-text",
-  archived: "bg-surface-2 text-faint",
+  archived: "bg-surface-2 text-muted",
 };
 
 export async function StatusBadge({ status }: { status: ClinicStatus }) {

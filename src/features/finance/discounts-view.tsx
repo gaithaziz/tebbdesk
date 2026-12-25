@@ -1,3 +1,4 @@
+import { patientHref } from "@/lib/return-to";
 import { getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
@@ -29,7 +30,10 @@ export async function DiscountsPanel({
               <li key={r.id} className="flex items-start gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
                   {canOpenPatient ? (
-                    <Link href={`/patients/${r.patientId}`} className="font-medium hover:underline">
+                    <Link
+                      href={patientHref(r.patientId, { record: true, back: "/finance?tab=discounts" })}
+                      className="font-medium hover:underline"
+                    >
                       {name}
                     </Link>
                   ) : (

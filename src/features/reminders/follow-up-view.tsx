@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Card } from "@/components/ui/card";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatTime } from "@/lib/format";
 import { followUpDraftAction, followUpSentAction } from "./actions";
@@ -14,7 +14,7 @@ const button =
   "inline-flex min-h-9 items-center rounded-button border border-line-strong px-3.5 text-[14px] font-medium hover:bg-surface-2 disabled:opacity-50";
 
 /** Today's finished visits, each with a thank-you message to send from the clinic's WhatsApp. */
-export function FollowUps({ rows, canEdit }: { rows: FollowUpRow[]; canEdit: boolean }) {
+export function FollowUps({ rows }: { rows: FollowUpRow[] }) {
   const t = useTranslations("FollowUp");
   return (
     <>
@@ -29,13 +29,6 @@ export function FollowUps({ rows, canEdit }: { rows: FollowUpRow[]; canEdit: boo
           </ul>
         )}
       </Card>
-      {canEdit && (
-        <p className="mt-2">
-          <Link href="/settings/reminders" className="text-[14px] font-medium text-brand hover:underline">
-            {t("edit")}
-          </Link>
-        </p>
-      )}
     </>
   );
 }

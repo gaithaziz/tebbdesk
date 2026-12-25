@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
@@ -41,6 +42,7 @@ export default function TeamPage() {
           return (
             <Page narrow="lg">
               <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="team" />}
                 back={{ href: "/settings", label: t("back") }}
                 title={t("title")}
                 meta={

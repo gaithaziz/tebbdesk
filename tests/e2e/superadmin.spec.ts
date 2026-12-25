@@ -86,6 +86,17 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   await expect(page.getByText(/9876/)).toHaveCount(0);
   await expect(toggle).not.toBeChecked();
 
+  // The clinic's message texts are written here: reword the follow-up, then go back to the default.
+  const followupText = msg(locale, "ReminderText.fields.followupText");
+  await page.locator("#texts summary").filter({ hasText: followupText }).click();
+  const follow = page.getByLabel(followupText);
+  const textForm = page.locator("form").filter({ has: follow });
+  await follow.fill("شكرًا {patient} على زيارتك");
+  await textForm.getByRole("button", { name: msg(locale, "ReminderText.save") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.saved"), { exact: true })).toBeVisible();
+  await textForm.getByRole("button", { name: msg(locale, "ReminderText.reset") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.resetDone"))).toBeVisible();
+
   // A reason is required. The default support grant is view-only and ends on the next request.
   const supportButton = (key: string) =>
     page.getByRole("button", { name: msg(locale, "Admin.support." + key), exact: true });

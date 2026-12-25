@@ -110,7 +110,7 @@ export function SlotPicker({
             }}
             className={`flex min-h-16 min-w-16 shrink-0 flex-col items-center justify-center rounded-card border px-3 py-2 ${d === day ? "border-brand bg-brand text-white" : "border-line-strong bg-surface hover:bg-surface-2"}`}
           >
-            <span className="text-[13px] opacity-80">
+            <span className="text-[13px]">
               {new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "Asia/Amman" }).format(noon(d))}
             </span>
             <span className="num text-[16px] font-semibold">

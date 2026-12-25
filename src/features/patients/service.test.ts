@@ -244,6 +244,34 @@ describe.skipIf(!appUrl || !ownerUrl)("patients service (real Postgres)", () => 
     }
   });
 
+  it("finds a patient by the whole file number, before phones that contain it", async () => {
+    const a = actor(clinicA, "receptionist");
+    const target = await as(clinicA, (tx) =>
+      createPatient(tx, a, input({ nameAr: "صاحب الملف", phone: "0776600001" })),
+    );
+    if (!target.ok) throw new Error("not created");
+    const [{ fileNo }] = await owner
+      .update(patients)
+      .set({ fileNo: 4321 })
+      .where(eq(patients.id, target.id))
+      .returning({ fileNo: patients.fileNo });
+    // Newer, and its phone contains the same digits.
+    await as(clinicA, (tx) =>
+      createPatient(tx, a, input({ nameAr: "هاتف يحوي الرقم", phone: "0774321999" })),
+    );
+    for (const q of [String(fileNo), "٤٣٢١"]) {
+      const found = await as(clinicA, (tx) => listPatients(tx, a, { q }));
+      expect(found.rows.map((r) => r.nameAr)).toEqual(["صاحب الملف", "هاتف يحوي الرقم"]);
+    }
+    // Part of a file number is not a match, and another clinic never sees the file.
+    const names = async (clinic: string, q: string) =>
+      (await as(clinic, (tx) => listPatients(tx, actor(clinic, "receptionist"), { q }))).rows.map(
+        (r) => r.nameAr,
+      );
+    expect(await names(clinicA, "43")).not.toContain("صاحب الملف");
+    expect(await names(clinicB, "4321")).toEqual([]);
+  });
+
   it("keeps a treating doctor, filters by it, and refuses one who isn't a doctor of this clinic", async () => {
     const tag = `treat-${clinicA.slice(-8)}`;
     const [u1, u2, u3] = await owner

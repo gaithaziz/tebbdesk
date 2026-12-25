@@ -29,6 +29,7 @@ import {
   runLifecycle,
   saveWhatsAppKey,
   setStatus,
+  setMessageText,
   setWhatsAppMode,
   startSupport,
 } from "./service";
@@ -394,6 +395,32 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     expect(
       await owner.select().from(whatsappConnections).where(eq(whatsappConnections.clinicId, clinicId)),
     ).toHaveLength(0);
+  });
+
+  it("message texts: written by the platform admin, validated, audited without the text, and reset", async () => {
+    const set = (text: string) => setMessageText(platform, admin, { clinicId, field: "reminderText", text });
+    const settings = async () => {
+      const [row] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicId));
+      return row.s as Record<string, unknown>;
+    };
+    // What the clinic saved itself (its timing) stays as it is.
+    await owner
+      .update(clinics)
+      .set({ settings: { messaging: { kept: true } } })
+      .where(eq(clinics.id, clinicId));
+    expect(await set("موعدك {patient}")).toEqual({ ok: false, error: "missing_required" });
+    expect(await set(" موعدك {date} {time} ")).toEqual({ ok: true });
+    expect(await settings()).toEqual({ messaging: { kept: true }, reminderText: "موعدك {date} {time}" });
+    const audits = await owner.execute(
+      sql`select action, reason from audit_log where clinic_id = ${clinicId} and action like 'settings.message_text.%'`,
+    );
+    expect(JSON.stringify(audits)).toContain("reminderText");
+    expect(JSON.stringify(audits)).not.toContain("موعدك");
+    expect(await set("")).toEqual({ ok: true });
+    expect(await settings()).toEqual({ messaging: { kept: true } });
+    expect(
+      await setMessageText(platform, admin, { clinicId: uuidv7(), field: "followupText", text: "شكرًا" }),
+    ).toEqual({ ok: false, error: "not_found" });
   });
 
   it("the clinic's own role cannot change its WhatsApp mode", async () => {

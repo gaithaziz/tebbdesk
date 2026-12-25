@@ -50,7 +50,7 @@ export default function CashboxPage() {
 
               {box.closed ? (
                 <section
-                  className="mt-6 rounded-card border border-line bg-surface p-5"
+                  className="rounded-card border border-line bg-surface p-5"
                   aria-label={t("closedTitle")}
                 >
                   <h2 className="text-[17px] font-semibold">{t("closedTitle")}</h2>
@@ -83,10 +83,10 @@ export default function CashboxPage() {
                 </section>
               ) : (
                 <section
-                  className="mt-6 rounded-card border border-line bg-surface p-5"
-                  aria-label={t("closeTitle")}
+                  className="rounded-card border border-line bg-surface p-5"
+                  aria-label={t("todayBox")}
                 >
-                  <h2 className="text-[17px] font-semibold">{t("closeTitle")}</h2>
+                  <h2 className="text-[17px] font-semibold">{t("todayBox")}</h2>
                   <p className="mt-1 text-[15px] text-muted">
                     {t("expected")}:{" "}
                     <span
@@ -98,15 +98,15 @@ export default function CashboxPage() {
                   </p>
                   {spentNote}
                   {can(ctx.member, "cashbox.manage", { mode: "write" }) && (
-                    <details>
-                      <summary className="cursor-pointer py-2 font-medium">{t("close")}</summary>
-                      <CloseCashBoxForm expectedFils={box.expectedCashFils} />
-                    </details>
+                    <CloseCashBoxForm expectedFils={box.expectedCashFils} />
                   )}
                 </section>
               )}
 
-              <section className="rounded-card border border-line bg-surface" aria-label={t("collected")}>
+              <section
+                className="mt-6 rounded-card border border-line bg-surface"
+                aria-label={t("collected")}
+              >
                 <p className="flex items-baseline justify-between border-b border-line px-4 py-3 text-[15px]">
                   {t("collected")}
                   <span className="num text-[24px] font-semibold">{m(box.collectedFils)}</span>
@@ -116,7 +116,7 @@ export default function CashboxPage() {
                     <div key={k} className="px-4 py-3">
                       <dt className="text-[13px] text-muted">{tb(`methods.${k}`)}</dt>
                       <dd
-                        className={`num mt-1 whitespace-nowrap text-[18px] font-semibold leading-tight ${box.totals[k] === 0 ? "text-faint" : ""}`}
+                        className={`num mt-1 whitespace-nowrap text-[18px] font-semibold leading-tight ${box.totals[k] === 0 ? "text-muted" : ""}`}
                       >
                         {m(box.totals[k])}
                       </dd>

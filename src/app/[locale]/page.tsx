@@ -7,7 +7,13 @@ import { ClinicsView } from "@/features/admin/clinics-view";
 import { listClinics } from "@/features/admin/service";
 import { platformDb } from "@/server/db/platform";
 import { Suspense } from "react";
-import { collectedOn, patientBalance, patientsToPay, priceableFils } from "@/features/billing/service";
+import {
+  amountsToPay,
+  collectedOn,
+  patientBalance,
+  patientsToPay,
+  priceableFils,
+} from "@/features/billing/service";
 import { getBookingOptions, firstFreeSlot, listDay, type Actor } from "@/features/appointments/service";
 import { AdminGate } from "@/features/admin/admin-gate";
 import { setupProgress } from "@/features/settings/clinic";
@@ -81,6 +87,16 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
             [...new Set(data.appointments.map((a) => a.patient.id))],
             dayBounds(dateKey).start,
           ),
+          // Only for whoever takes the payment: the others see that the desk collects it.
+          toPayFils: can(ctx.member, "payments.collect", { mode: "write" })
+            ? await amountsToPay(
+                tx,
+                data.appointments
+                  .filter((a) => a.status === "completed" && !a.checkedOutAt)
+                  .map((a) => a.patient.id),
+                dayBounds(dateKey).start,
+              )
+            : new Map<string, number>(),
           collected: await collectedOn(
             tx,
             { ...actor, discountLimitPct: ctx.member.discountLimitPct },
@@ -154,16 +170,8 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
             rows={approvals.map((r) => ({ ...r, startsAt: r.startsAt.toISOString() }))}
           />
         );
-        const remindersCard = (
-          <RemindersToSend
-            rows={reminderRows}
-            canEdit={can(ctx.member, "messages.templates", { mode: "write" })}
-            locale={locale}
-          />
-        );
-        const followUpsCard = (
-          <FollowUps rows={followUpRows} canEdit={can(ctx.member, "messages.templates", { mode: "write" })} />
-        );
+        const remindersCard = <RemindersToSend rows={reminderRows} locale={locale} />;
+        const followUpsCard = <FollowUps rows={followUpRows} />;
         const followUpCount = followUpRows.filter((r) => !r.sent).length;
         return (
           <>
@@ -210,6 +218,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ tab?: string; sh
                 followUpCount={followUpCount}
                 reminders={remindersCard}
                 unpaid={billing.unpaid}
+                toPayFils={billing.toPayFils}
                 collected={billing.collected}
                 canCollect={can(ctx.member, "payments.collect", { mode: "write" })}
                 canWalkIn={can(ctx.member, "appointments.view_book", {

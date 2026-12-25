@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatDate, formatTime } from "@/lib/format";
 import { addDays, dateKeyOf, localToUtc } from "@/lib/tz";
 import { blocksOnDay, type BlockedInterval } from "@/features/calendar/blocks";
+import { OpenAppointment } from "./open-appointment";
 import type { AppointmentView } from "./service";
 
 /** Week as a simple list per day (the MVP week view). */
@@ -12,22 +13,27 @@ export async function CalendarWeek({
   appointments,
   practitioners,
   locale,
-  selectedKey,
   roomFilter,
   todayKey,
   blocks = [],
+  canManage,
+  canBook,
 }: {
   days: { key: string; date: Date }[];
   appointments: AppointmentView[];
   practitioners: { memberId: string; name: string }[];
   locale: Locale;
-  selectedKey: string;
   roomFilter?: string;
   todayKey: string;
   blocks?: BlockedInterval[];
+  /** By practitioner: may move or cancel, and may confirm. */
+  canManage: Record<string, boolean>;
+  canBook: Record<string, boolean>;
 }) {
   const t = await getTranslations("Appointments");
   const tc = await getTranslations("Calendar");
+  // In the current week, days already over start folded, so today is near the top. Any other week opens in full.
+  const thisWeek = days.some((d) => d.key === todayKey);
   const doctor = (id: string) => practitioners.find((p) => p.memberId === id)?.name ?? "";
   return (
     <div className="mt-5 max-w-5xl divide-y divide-line border-b border-line">
@@ -64,47 +70,52 @@ export async function CalendarWeek({
                   ))}
                 </ul>
               )}
-              <details open={key === selectedKey}>
-                <summary className="cursor-pointer py-2 font-medium">
-                  {formatDate(date, locale, { weekday: true, withYear: false })} ·{" "}
-                  {formatNumber(rows.length, locale)}
-                </summary>
-                {rows.length === 0 ? (
-                  <p className="text-[14px] text-muted">{tc("dayEmpty")}</p>
-                ) : (
+              {rows.length === 0 ? (
+                <p className="text-[14px] text-muted lg:py-1">{tc("dayEmpty")}</p>
+              ) : (
+                <details open={!thisWeek || key >= todayKey}>
+                  <summary className="cursor-pointer py-2 text-[14px] text-muted lg:py-1">
+                    {t("count", { n: formatNumber(rows.length, locale) })}
+                  </summary>
                   <ul className="divide-y divide-line-soft">
                     {rows.map((a) => (
-                      <li
-                        key={a.id}
-                        className="grid items-center gap-x-4 gap-y-0.5 py-2.5 grid-cols-[6.5rem_minmax(0,1fr)] xl:grid-cols-[7rem_minmax(0,1fr)_9rem_9rem_5.5rem]"
-                      >
-                        <span className="num text-[15px]">
-                          {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
-                        </span>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className="break-words text-[16px] font-medium xl:truncate">
-                            {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
+                      <li key={a.id}>
+                        <OpenAppointment
+                          id={a.id}
+                          canManage={canManage[a.practitionerId] ?? false}
+                          canConfirm={canBook[a.practitionerId] ?? false}
+                          className="grid w-full items-center gap-x-4 gap-y-0.5 rounded-control px-2 py-2.5 text-start hover:bg-surface-2 grid-cols-[6.5rem_minmax(0,1fr)] xl:grid-cols-[7rem_minmax(0,1fr)_9rem_9rem_5.5rem]"
+                        >
+                          <span className="num text-[15px]">
+                            {formatTime(a.startsAt, locale)}–{formatTime(a.endsAt, locale)}
                           </span>
-                          {a.patient.allergies.length > 0 && (
-                            <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
-                              {t("allergyShort")}
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="break-words text-[16px] font-medium xl:truncate">
+                              {locale === "en" && a.patient.nameEn ? a.patient.nameEn : a.patient.nameAr}
                             </span>
-                          )}
-                        </span>
-                        <span className="col-span-2 flex flex-wrap items-baseline gap-x-3 text-[14px] text-muted xl:contents">
-                          <span className="xl:truncate">
-                            {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                            {a.patient.allergies.length > 0 && (
+                              <span className="shrink-0 whitespace-nowrap rounded-chip bg-red-bg px-2 py-0.5 text-[13px] text-red-text">
+                                {t("allergyShort")}
+                              </span>
+                            )}
                           </span>
-                          <span className="xl:truncate">{doctor(a.practitionerId)}</span>
-                          <span className={`xl:text-end ${a.status === "no_show" ? "text-red-text-2" : ""}`}>
-                            {a.pendingApproval ? t("pendingApproval") : t(`status.${a.status}`)}
+                          <span className="col-span-2 flex flex-wrap items-baseline gap-x-3 text-[14px] text-muted xl:contents">
+                            <span className="xl:truncate">
+                              {locale === "en" && a.service.nameEn ? a.service.nameEn : a.service.nameAr}
+                            </span>
+                            <span className="xl:truncate">{doctor(a.practitionerId)}</span>
+                            <span
+                              className={`xl:text-end ${a.status === "no_show" ? "text-red-text-2" : ""}`}
+                            >
+                              {a.pendingApproval ? t("pendingApproval") : t(`status.${a.status}`)}
+                            </span>
                           </span>
-                        </span>
+                        </OpenAppointment>
                       </li>
                     ))}
                   </ul>
-                )}
-              </details>
+                </details>
+              )}
             </div>
           </section>
         );

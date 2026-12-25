@@ -1,7 +1,8 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState, useTransition, useId, type ReactNode } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { amendFormAction, createFormAction, saveFormAction, signFormAction } from "./actions";
 import { asks, type Field, type FormTemplate, type FormValues } from "./template";
@@ -16,11 +17,14 @@ const lab = (o: { labelAr: string; labelEn: string }, locale: string) =>
   locale === "en" ? o.labelEn : o.labelAr;
 
 function FieldInput({
+  id,
   f,
   value,
   onChange,
   locale,
 }: {
+  /** Ties the field to its label. */
+  id: string;
   f: Field;
   value: unknown;
   onChange: (v: unknown) => void;
@@ -30,6 +34,7 @@ function FieldInput({
     case "longtext":
       return (
         <textarea
+          id={id}
           rows={3}
           maxLength={f.maxLength ?? 2000}
           value={(value as string) ?? ""}
@@ -40,6 +45,7 @@ function FieldInput({
     case "text":
       return (
         <input
+          id={id}
           maxLength={f.maxLength ?? 200}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -50,6 +56,7 @@ function FieldInput({
       return (
         <div className="flex items-center gap-2">
           <input
+            id={id}
             type="number"
             inputMode="decimal"
             dir="ltr"
@@ -84,13 +91,18 @@ function FieldInput({
     }
     case "boolean":
       return (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-        </label>
+        <input
+          id={id}
+          type="checkbox"
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+          className="size-6 self-start"
+        />
       );
     case "select":
       return (
         <select
+          id={id}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value || undefined)}
           className={input}
@@ -106,7 +118,7 @@ function FieldInput({
     case "multiselect": {
       const current = (value as string[] | undefined) ?? [];
       return (
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <div role="group" aria-label={lab(f, locale)} className="flex flex-wrap gap-x-5 gap-y-2">
           {f.options.map((o) => (
             <label key={o.value} className="flex items-center gap-2">
               <input
@@ -124,8 +136,8 @@ function FieldInput({
     }
     case "date":
       return (
-        <input
-          type="date"
+        <DateInput
+          id={id}
           dir="ltr"
           value={(value as string) ?? ""}
           onChange={(e) => onChange(e.target.value || undefined)}
@@ -133,6 +145,17 @@ function FieldInput({
         />
       );
   }
+}
+
+function Label({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
+  const style = "text-[14px] font-medium";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={style}>
+      {children}
+    </label>
+  ) : (
+    <span className={style}>{children}</span>
+  );
 }
 
 /**
@@ -156,6 +179,7 @@ export function FormEditor({
   const t = useTranslations("Forms");
   const locale = useLocale();
   const router = useRouter();
+  const ids = useId();
   const [values, setValues] = useState<FormValues>(initial);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +216,10 @@ export function FormEditor({
             .filter((f) => asks(f, sex, initial[f.key]))
             .map((f) => (
               <div key={f.key} className="flex flex-col gap-1">
-                <span className="text-[14px] font-medium">
+                {/* Scales and checklists name their own group; every other field is named by this label. */}
+                <Label
+                  htmlFor={f.type === "scale" || f.type === "multiselect" ? undefined : `${ids}-${f.key}`}
+                >
                   {lab(f, locale)}
                   {f.required && (
                     <span aria-hidden className="text-red-text-2">
@@ -200,8 +227,9 @@ export function FormEditor({
                       *
                     </span>
                   )}
-                </span>
+                </Label>
                 <FieldInput
+                  id={`${ids}-${f.key}`}
                   f={f}
                   value={values[f.key]}
                   locale={locale}

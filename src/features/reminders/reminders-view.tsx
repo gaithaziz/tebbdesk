@@ -1,22 +1,12 @@
 import { Card } from "@/components/ui/card";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
-import { Link } from "@/i18n/navigation";
 import { formatDate, formatTime } from "@/lib/format";
 import { SendLink } from "./send-link";
 import type { ReminderRow } from "./service";
 
 /** «تذكيرات للإرسال»: tomorrow's appointments with a ready-to-send WhatsApp message (manual mode). */
-export async function RemindersToSend({
-  rows,
-  canEdit = false,
-  locale,
-}: {
-  rows: ReminderRow[];
-  /** May change the message text: shows the link to it. */
-  canEdit?: boolean;
-  locale: Locale;
-}) {
+export async function RemindersToSend({ rows, locale }: { rows: ReminderRow[]; locale: Locale }) {
   const t = await getTranslations("Reminders");
   const history = rows.filter((r) => r.status === "sent_manual");
   const list = (items: ReminderRow[]) => (
@@ -76,13 +66,6 @@ export async function RemindersToSend({
           </details>
         )}
       </Card>
-      {canEdit && (
-        <p className="mt-2">
-          <Link href="/settings/reminders" className="text-[14px] font-medium text-brand hover:underline">
-            {t("edit")}
-          </Link>
-        </p>
-      )}
     </section>
   );
 }

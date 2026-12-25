@@ -211,7 +211,7 @@ export function BookingSettingsForm({
           <p className="mb-3 text-[14px] text-muted">{t("servicesHint")}</p>
           <ul className="flex flex-col gap-2">
             {services.map((svc) => (
-              <li key={svc.id} className={svc.active ? "" : "text-faint"}>
+              <li key={svc.id} className={svc.active ? "" : "text-muted"}>
                 <label className="flex items-center gap-3">
                   <input
                     type="checkbox"

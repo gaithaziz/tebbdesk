@@ -10,7 +10,7 @@ import { messagingSchema, readMessaging, type Messaging } from "./settings";
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
 
 /**
- * Saves the clinic's timing and message choices (`clinics.settings.messaging`). `messages.templates`; validated here
+ * Saves the clinic's timing and message choices (`clinics.settings.messaging`). Needs `messages.templates`, which covers timing only; validated here
  * again (the screen's checks are only help). Audited with the names of what changed, never any text.
  */
 export async function saveMessaging(
@@ -25,7 +25,8 @@ export async function saveMessaging(
   const [clinic] = await tx
     .select({ settings: clinics.settings })
     .from(clinics)
-    .where(eq(clinics.id, actor.clinicId));
+    .where(eq(clinics.id, actor.clinicId))
+    .for("update"); // a text the platform admin saves at the same moment is kept
   if (!clinic) throw new ForbiddenError();
   const before = readMessaging(clinic.settings);
   const after: Messaging = parsed.data;

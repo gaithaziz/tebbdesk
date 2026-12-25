@@ -1,5 +1,8 @@
+import { patientHref } from "@/lib/return-to";
 import { DateFilter } from "./date-filter";
 import type { Period } from "./period";
+import { FinanceTabs } from "./finance-tabs";
+import { FINANCE_TABS, type FinanceTab } from "./tabs";
 import type React from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Card } from "@/components/ui/card";
@@ -17,8 +20,8 @@ import type { FinanceMonth, MonthPoint, OwnIncome, RecurringDue, Reports } from 
 const section = "rounded-card border border-line bg-surface p-5";
 const h2 = "text-[17px] font-semibold";
 
-export const FINANCE_TABS = ["overview", "expenses", "debts", "discounts", "reports", "shares"] as const;
-export type FinanceTab = (typeof FINANCE_TABS)[number];
+export { FINANCE_TABS };
+export type { FinanceTab };
 
 async function MonthNav({ month, tab }: { month: string; locale?: Locale; tab?: FinanceTab }) {
   const t = await getTranslations("Finance.monthNav");
@@ -161,13 +164,13 @@ export async function FinanceView({
       {recurring.map((b) => (
         <li
           key={b.id}
-          className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0 ${b.active ? "" : "text-faint"}`}
+          className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3 last:border-0 ${b.active ? "" : "text-muted"}`}
         >
           <span className="num w-24 text-muted">
             {formatDate(new Date(`${b.dueDate}T12:00:00Z`), locale, { withYear: false })}
           </span>
           <span className="w-28 font-medium">{te(`categories.${b.category}`)}</span>
-          <span className="min-w-0 flex-1 truncate">{b.note}</span>
+          <span className="min-w-0 flex-1 basis-full wrap-anywhere empty:hidden xl:basis-48">{b.note}</span>
           <span className="text-[13px]">
             {!b.active ? (
               tr("stopped")
@@ -216,38 +219,7 @@ export async function FinanceView({
           {t(tab === "shares" ? "filter.rates" : tab === "expenses" ? "filter.recurring" : "filter.scope")}
         </p>
       )}
-      <nav
-        aria-label={t("tabs.tabsLabel")}
-        className="mb-6 hidden sm:flex flex-wrap gap-1 border-b border-line [scrollbar-width:none]"
-      >
-        {FINANCE_TABS.map((k) => (
-          <Link
-            key={k}
-            href={k === "overview" ? `/finance?${query}` : `/finance?${query}&tab=${k}`}
-            aria-current={tab === k ? "page" : undefined}
-            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
-          >
-            {t(`tabs.${k}`)}
-          </Link>
-        ))}
-      </nav>
-      <details className="mb-5 sm:hidden">
-        <summary className="cursor-pointer border-b border-line py-3 font-medium">
-          {t("tabs.tabsLabel")} · {t(`tabs.${tab}`)}
-        </summary>
-        <nav className="grid">
-          {FINANCE_TABS.map((k) => (
-            <Link
-              key={k}
-              href={k === "overview" ? `/finance?${query}` : `/finance?${query}&tab=${k}`}
-              aria-current={tab === k ? "page" : undefined}
-              className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-[15px] ${tab === k ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
-            >
-              {t(`tabs.${k}`)}
-            </Link>
-          ))}
-        </nav>
-      </details>
+      <FinanceTabs current={tab} query={query} />
       {(tab === "overview" || (period && tab === "reports")) && (
         <>
           {" "}
@@ -338,7 +310,10 @@ export async function FinanceView({
                       <tr key={r.patientId} className="border-b border-line-soft last:border-0">
                         <td className="py-2.5">
                           {canOpenPatient ? (
-                            <Link href={`/patients?p=${r.patientId}`} className="hover:underline">
+                            <Link
+                              href={patientHref(r.patientId, { back: "/finance" })}
+                              className="hover:underline"
+                            >
                               {r.name}
                             </Link>
                           ) : (
@@ -424,17 +399,17 @@ export async function FinanceView({
                         {formatDate(new Date(`${e.date}T12:00:00Z`), locale)}
                       </span>
                       <span className="w-28 font-medium">{te(`categories.${e.category}`)}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted">
+                      <span className="min-w-0 flex-1 basis-full wrap-anywhere text-muted empty:hidden xl:basis-48">
                         {[e.fromCash ? te("fromCashTag") : null, e.note].filter(Boolean).join(" · ")}
                       </span>
                       {!e.voided && <ReceiptControl expenseId={e.id} receiptFileId={e.receiptFileId} />}
                       {e.voided ? (
-                        <span className="text-[13px] text-faint">{te("voided")}</span>
+                        <span className="text-[13px] text-muted">{te("voided")}</span>
                       ) : (
                         <VoidExpenseButton id={e.id} />
                       )}
                       <span className="flex flex-col items-end">
-                        <span className={`num font-medium ${e.voided ? "text-faint line-through" : ""}`}>
+                        <span className={`num font-medium ${e.voided ? "text-muted line-through" : ""}`}>
                           {m(e.amountFils)}
                         </span>
                         {e.taxFils > 0 && (

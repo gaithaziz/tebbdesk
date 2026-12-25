@@ -10,6 +10,7 @@ import { db as appDb, type Db } from "@/server/db";
 import { getEnv } from "@/server/env";
 import { releaseToManual } from "@/features/messaging/planner";
 import { runAsTenant } from "@/server/db";
+import { MESSAGE_FIELDS, type MessageField } from "@/features/reminders/custom-text";
 import { fakeAllowed } from "@/server/whatsapp";
 import { whatsappKey } from "@/server/secrets";
 import { SUPPORT_MODES } from "@/server/db/schema";
@@ -25,6 +26,7 @@ import {
   saveWhatsAppKey,
   setContact,
   setLimits,
+  setMessageText,
   setStatus,
   setWhatsAppMode,
   startSupport,
@@ -231,4 +233,17 @@ export async function setWhatsAppModeAction(input: unknown) {
     if (res.ok && res.changed && parsed.data.mode === "manual") await handBack(parsed.data.clinicId);
     return res;
   });
+}
+
+const messageTextInput = z.object({
+  clinicId: z.uuid(),
+  field: z.enum(Object.keys(MESSAGE_FIELDS) as [MessageField, ...MessageField[]]),
+  text: z.string().max(2000),
+});
+
+/** One of a clinic's WhatsApp texts; an empty one goes back to the default. */
+export async function setMessageTextAction(input: unknown) {
+  const parsed = messageTextInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("setMessageText", (db, admin) => setMessageText(db, admin, parsed.data));
 }
