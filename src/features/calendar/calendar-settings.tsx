@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { HoursEditor } from "@/features/settings/hours-editor";
@@ -90,7 +91,7 @@ function RoomsCard({
       <ul className="mb-3 divide-y divide-line-soft">
         {rooms.length === 0 && <li className="py-2 text-muted">{t("noRooms")}</li>}
         {rooms.map((r) => (
-          <li key={r.id} className={`flex items-center gap-3 py-2.5 ${r.active ? "" : "text-faint"}`}>
+          <li key={r.id} className={`flex items-center gap-3 py-2.5 ${r.active ? "" : "text-muted"}`}>
             <span className="flex-1 font-medium">{r.name}</span>
             <button
               type="button"
@@ -314,8 +315,7 @@ function BlocksCard({
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted">{t("dateFrom")}</span>
-                <input
-                  type="date"
+                <DateInput
                   dir="ltr"
                   value={dateFrom}
                   onChange={(e) => {
@@ -328,8 +328,7 @@ function BlocksCard({
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted">{t("dateTo")}</span>
-                <input
-                  type="date"
+                <DateInput
                   dir="ltr"
                   value={dateTo}
                   min={dateFrom}
@@ -402,8 +401,7 @@ function BlocksCard({
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted">{t("activeFrom")}</span>
-                <input
-                  type="date"
+                <DateInput
                   dir="ltr"
                   value={activeFrom}
                   onChange={(e) => setActiveFrom(e.target.value)}
@@ -412,8 +410,7 @@ function BlocksCard({
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[13px] text-muted">{t("activeUntil")}</span>
-                <input
-                  type="date"
+                <DateInput
                   dir="ltr"
                   value={activeUntil}
                   onChange={(e) => setActiveUntil(e.target.value)}

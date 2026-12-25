@@ -33,6 +33,7 @@ import {
 import { AccessMessage, StaffShell } from "@/features/staff/staff-shell";
 import { redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { patientHref, safeReturn } from "@/lib/return-to";
 import { withTenant } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
 import { getStaffContext } from "@/server/session";
@@ -56,6 +57,7 @@ const param = z.object({
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
   p: z.uuid().optional().catch(undefined),
   doctor: z.uuid().optional().catch(undefined),
+  back: z.string().optional().catch(undefined),
 });
 
 async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/patients">["searchParams"] }) {
@@ -91,7 +93,7 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
     );
   }
 
-  const { q, page, p, doctor } = param.parse(await searchParams);
+  const { q, page, p, doctor, back } = param.parse(await searchParams);
   const actor: Actor = {
     clinicId: ctx.clinic.id,
     userId: ctx.user.id,
@@ -179,10 +181,10 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
   if (page > 1) closeParams.set("page", String(page));
   if (doctor) closeParams.set("doctor", doctor);
   const me = data.practitioners.some((x) => x.memberId === ctx.member.id) ? ctx.member.id : undefined;
-  const closeHref = closeParams.size ? `/patients?${closeParams}` : "/patients";
+  const closeHref = safeReturn(back)?.href ?? (closeParams.size ? `/patients?${closeParams}` : "/patients");
 
   return (
-    <StaffShell ctx={ctx} locale={locale} active="patients">
+    <StaffShell ctx={ctx} locale={locale} active="patients" ownSearch>
       <PatientList
         canCreate={can(ctx.member, "patients.manage", { mode: "write" })}
         rows={list.rows}
@@ -210,7 +212,10 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
             open ? (
               <>
                 {data.measure ? (
-                  <Link className="block hover:bg-surface-3" href={`/patients/${open.id}?tab=progress`}>
+                  <Link
+                    className="block hover:bg-surface-3"
+                    href={patientHref(open.id, { record: true, back: closeHref })}
+                  >
                     <MeasurementSummary
                       measureKey={data.measure.key}
                       trend={data.measure.trend}
@@ -218,7 +223,10 @@ async function Patients({ searchParams }: { searchParams: PageProps<"/[locale]/p
                     />
                   </Link>
                 ) : data.dental ? (
-                  <Link className="block hover:bg-surface-3" href={`/patients/${open.id}?tab=dental`}>
+                  <Link
+                    className="block hover:bg-surface-3"
+                    href={`${patientHref(open.id, { record: true, back: closeHref })}${closeHref === "/patients" ? "?" : "&"}tab=dental`}
+                  >
                     <DentalSummary entries={data.dental.entries} next={data.dental.next} />
                   </Link>
                 ) : null}

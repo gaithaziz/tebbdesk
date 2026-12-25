@@ -141,9 +141,9 @@ export function DefaultRoleCard({ role }: { role: DefaultRoleRow }) {
   return (
     <details className="group rounded-card border border-line bg-surface">
       <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-5 py-3.5 [&::-webkit-details-marker]:hidden">
-        <h3 className="text-[16px] font-semibold">{tr(role.baseRole)}</h3>
+        <h2 className="text-[16px] font-semibold">{tr(role.baseRole)}</h2>
         <span className="text-[13px] text-muted">
-          {t("members", { n: formatNumber(role.members, locale) })}
+          {t("members", { count: role.members, n: formatNumber(role.members, locale) })}
         </span>
         {role.edited && (
           <span className="rounded-chip bg-brand-tint px-2 py-0.5 text-[12px] text-brand">{t("edited")}</span>
@@ -161,7 +161,7 @@ export function DefaultRoleCard({ role }: { role: DefaultRoleRow }) {
         {changes.length > 0 && (
           <p role="status">
             {t("changes")} · {changes.map((k) => t(`permissions.${k.replace(".", "_")}`)).join(" · ")} ·{" "}
-            {t("members", { n: formatNumber(role.members, locale) })}
+            {t("members", { count: role.members, n: formatNumber(role.members, locale) })}
           </p>
         )}
         <p className="text-[13px] text-muted">{t("clinicOnly")}</p>
@@ -219,7 +219,7 @@ export function RoleCard({ role }: { role: RoleRow }) {
         <h3 className="text-[16px] font-semibold">{role.nameAr}</h3>
         <span className="text-[13px] text-muted">
           {t("fromBase", { base: tr(role.baseRole) })} ·{" "}
-          {t("members", { n: formatNumber(role.members, locale) })}
+          {t("members", { count: role.members, n: formatNumber(role.members, locale) })}
         </span>
       </header>
       <form

@@ -186,6 +186,20 @@ input[type="radio"] {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]) {
     min-height: 44px;
   }
+  /* A fold's title grows to a full touch row; its text stays centred in it. */
+  summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  /* Text links keep their size and take touches 10px above and below. */
+  a[class*="underline"] {
+    position: relative;
+  }
+  a[class*="underline"]::after {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
+  }
 }
 
 /* Interactive feedback (ui-ux-pro-max): a pointer cursor on everything clickable and a short colour transition.

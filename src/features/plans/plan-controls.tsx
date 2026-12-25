@@ -1,7 +1,8 @@
 "use client";
 
+import { Menu } from "@/components/ui/menu";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { OPEN_EVENT, type OpenDetail } from "@/features/appointments/new-appointment";
 import type { PatientHit } from "@/features/appointments/service";
 import { useRouter } from "@/i18n/navigation";
@@ -165,9 +166,12 @@ export function ItemActions({
   itemId,
   status,
   patient,
+  remove,
 }: {
   itemId: string;
   status: string;
+  /** «حذف», for whoever may remove this entry. */
+  remove?: ReactNode;
   /** Lets «حجز موعد» open the booking dialog with this patient chosen. */
   patient?: PatientHit;
 }) {
@@ -175,7 +179,8 @@ export function ItemActions({
   const { run, pending, error } = useRun();
   const go = (next: "planned" | "done" | "cancelled") =>
     run(() => setItemStatusAction({ itemId, status: next }));
-  const link = "text-[14px] text-brand hover:underline disabled:opacity-50";
+  const link = "-mx-2 px-2 text-[14px] text-brand hover:underline disabled:opacity-50";
+  const open = status === "planned" || status === "booked";
   return (
     <span className="flex flex-wrap items-center gap-x-4 print:hidden">
       {status === "planned" && patient && (
@@ -191,18 +196,10 @@ export function ItemActions({
           {t("bookVisit")}
         </button>
       )}
-      {(status === "planned" || status === "booked") && (
+      {open && (
         <>
           <button type="button" disabled={pending} className={link} onClick={() => go("done")}>
             {t("markDone")}
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            className={`${link} !text-red-text-2`}
-            onClick={() => go("cancelled")}
-          >
-            {t("cancelItem")}
           </button>
         </>
       )}
@@ -210,6 +207,22 @@ export function ItemActions({
         <button type="button" disabled={pending} className={link} onClick={() => go("planned")}>
           {t("restore")}
         </button>
+      )}
+      {/* Rare and hard to take back, so behind a menu, away from «حجز موعد» and «تم». */}
+      {(open || remove) && (
+        <Menu label={t("more")}>
+          {open && (
+            <button
+              type="button"
+              disabled={pending}
+              className="block rounded-button px-2.5 py-1.5 text-[14px] text-red-text-2 hover:bg-surface-2 disabled:opacity-50"
+              onClick={() => go("cancelled")}
+            >
+              {t("cancelItem")}
+            </button>
+          )}
+          {remove}
+        </Menu>
       )}
       {error && (
         <span role="alert" className="text-[13px] text-red-text-2">

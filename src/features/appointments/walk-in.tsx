@@ -1,5 +1,6 @@
 "use client";
 
+import { canSearch } from "@/lib/fold";
 import { formatFileNo } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -64,7 +65,7 @@ export function WalkIn({ className }: { className: string }) {
   }
 
   useEffect(() => {
-    if (patient || query.trim().length < 2) return;
+    if (patient || !canSearch(query)) return;
     let current = true;
     const handle = setTimeout(async () => {
       const res = await searchPatientsAction(query).catch(() => null);

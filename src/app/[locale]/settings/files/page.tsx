@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -28,7 +29,11 @@ export default function FileFoldersPage() {
           const folders = await withTenant(ctx.clinic.id, (tx) => listFolders(tx, actor));
           return (
             <Page narrow="md">
-              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="files" />}
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+              />
               <p className="mb-5 text-[15px] text-muted">{t("intro")}</p>
               <FolderSettings folders={folders} />
             </Page>

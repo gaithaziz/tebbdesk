@@ -1,5 +1,6 @@
 "use client";
 
+import { patientHref } from "@/lib/return-to";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -52,7 +53,10 @@ export function PendingApprovals({ rows, canDecide }: { rows: PendingDto[]; canD
                 {formatDate(at, locale, { withYear: false })} · {formatTime(at, locale, { suffix: true })}
               </span>
               <span className="min-w-0 flex-1">
-                <Link href={`/patients?p=${r.patientId}`} className="block font-medium hover:underline">
+                <Link
+                  href={patientHref(r.patientId, { back: "/" })}
+                  className="block font-medium hover:underline"
+                >
                   {r.patientName}
                 </Link>
                 <span className="block text-[13px] text-muted">

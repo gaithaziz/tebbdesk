@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
@@ -27,7 +28,11 @@ export default function PlanPage() {
           const others = PLAN_KEYS.filter((p) => p !== ctx.clinic.plan);
           return (
             <Page narrow="xl">
-              <PageHeader back={{ href: "/settings", label: ts("title") }} title={t("pageTitle")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="plan" />}
+                back={{ href: "/settings", label: ts("title") }}
+                title={t("pageTitle")}
+              />
               <div className="grid gap-4 lg:grid-cols-12">
                 <Card className="lg:col-span-5" bodyClassName="p-5">
                   <PlanCard plan={ctx.clinic.plan} current />

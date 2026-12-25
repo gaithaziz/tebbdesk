@@ -190,7 +190,8 @@
       "progress": "{done} of {total} done"
     },
     "finishedUnpaid": "Finished, not paid yet",
-    "followups": "Follow-up"
+    "followups": "Follow-up",
+    "collectAtDesk": "Reception collects"
   },
   "Security": {
     "title": "Security",
@@ -239,7 +240,7 @@
     "edit": "Edit",
     "editTitle": "Edit patient details",
     "searchLabel": "Search patients",
-    "searchPlaceholder": "Search by name or phone",
+    "searchPlaceholder": "Name, phone or file number",
     "fileNo": "File",
     "nameAr": "Name in Arabic",
     "nameEn": "Name in English (optional)",
@@ -324,7 +325,8 @@
     "lastVisit": "Last visit",
     "nextVisit": "Next visit",
     "balance": "Owes",
-    "owes": "Owes {amount}"
+    "owes": "Owes {amount}",
+    "todayVisit": "Today's visit"
   },
   "Settings": {
     "title": "Settings",
@@ -656,7 +658,10 @@
       "empty": "No bundles yet. For example, 10 sessions for one price.",
       "invalid": "Couldn't save. Check the name, price and sessions, and don't repeat a service.",
       "lineStopped": "Has a stopped service, can't be booked"
-    }
+    },
+    "menu": "Settings pages",
+    "search": "Search settings",
+    "searchNone": "No results."
   },
   "Appointments": {
     "moreOptions": "More options",
@@ -698,7 +703,7 @@
       "button": "New appointment",
       "title": "New appointment",
       "patient": "Patient",
-      "searchPlaceholder": "Search by name or phone",
+      "searchPlaceholder": "Name, phone or file number",
       "change": "Change",
       "newPatientWithNumber": "New patient with this number",
       "noPatient": "No patient with this name.",
@@ -825,7 +830,7 @@
       "title": "Walk-in visitor",
       "hint": "Arrives now, with the first free practitioner.",
       "patient": "Patient",
-      "search": "Search by name or phone",
+      "search": "Name, phone or file number",
       "service": "Service",
       "register": "Register arrival",
       "registering": "Registering…",
@@ -997,7 +1002,6 @@
     "expected": "Expected cash",
     "counted": "Counted cash",
     "difference": "Difference",
-    "closeTitle": "Close today's cash box",
     "close": "Close cash box",
     "confirmClose": "Confirm closing",
     "confirmBody": "After closing, no more payments can be taken today unless the owner reopens the box.",
@@ -1027,10 +1031,10 @@
     "excess": "Excess",
     "matches": "Cash matches",
     "management": "Manage cash box",
-    "refund": "Refund"
+    "refund": "Refund",
+    "todayBox": "Today's cash box"
   },
   "Clinical": {
-    "sectionsMenu": "Sections",
     "title": "Patient record",
     "tabsLabel": "Record sections",
     "tabs": {
@@ -1076,7 +1080,8 @@
       "types": {
         "lab": "Lab",
         "imaging": "Imaging",
-        "other": "Other"
+        "other": "Other",
+        "dental_lab": "Dental lab"
       },
       "status": {
         "requested": "Awaiting result",
@@ -1153,7 +1158,9 @@
       "next": "Next visit",
       "last": "Last visit",
       "balance": "Balance owed",
-      "none": "—"
+      "none": "—",
+      "ownUnpaid": "Your unpaid work",
+      "label": "Next visit and balance"
     },
     "groups": {
       "overview": "Overview",
@@ -1172,7 +1179,23 @@
       "newPrescription": "New prescription",
       "openTests": "Open tests"
     },
-    "photoHistory": "Photo history"
+    "photoHistory": "Photo history",
+    "back": {
+      "today": "Today",
+      "calendar": "Calendar",
+      "patients": "Patients",
+      "balances": "Patient balances",
+      "finance": "Finance"
+    },
+    "specialty": {
+      "title": "Treatment so far",
+      "exercises": "Current exercises",
+      "findings": "Areas with findings",
+      "photos": "Follow-up photos",
+      "lastPhoto": "Last photo {date}",
+      "change": "<b>{n}</b> since the start"
+    },
+    "noSection": "This section is not part of your clinic's records. Go back to:"
   },
   "Reminders": {
     "title": "Reminders to send",
@@ -1192,8 +1215,7 @@
     "markSent": "Mark as sent",
     "leavePending": "Leave pending",
     "stale": "Chat unavailable or appointment changed. Refresh and try again.",
-    "history": "Reminder history",
-    "edit": "Edit the message text"
+    "history": "Reminder history"
   },
   "Receipt": {
     "actionsMenu": "Receipt actions",
@@ -1213,9 +1235,13 @@
     "paidBefore": "Paid earlier"
   },
   "QuickSearch": {
-    "placeholder": "Find a patient",
-    "label": "Quick patient search",
-    "none": "No results"
+    "placeholder": "Find a patient or a screen",
+    "label": "Quick search for a patient or a screen",
+    "none": "No results",
+    "placeholderScreens": "Find a screen",
+    "results": "Results",
+    "open": "Search",
+    "failed": "Search failed. Try again."
   },
   "Admin": {
     "brand": "TebbDesk",
@@ -1325,7 +1351,8 @@
     "detail": {
       "subscription": "Subscription",
       "paidUntil": "Paid until",
-      "created": "Created"
+      "created": "Created",
+      "sections": "Page sections"
     },
     "payment": {
       "older": "Older payments",
@@ -1469,6 +1496,10 @@
       "provider": "Provider",
       "fake": "Test provider (testing only)",
       "needTemplates": "The two templates must be created in this clinic's Mersal account, or messages stay manual.",
+      "texts": {
+        "title": "Texts for messages sent by hand",
+        "hint": "Used when staff send messages themselves. The clinic can see them but not edit them. Automatic messages use the two approved Mersal templates."
+      },
       "templates": {
         "title": "Mersal templates (once per clinic)",
         "hint": "Create both templates in this clinic's Mersal account. Category: Utility, language: Arabic (ar). Copy the name and text exactly, then wait for WhatsApp's approval.",
@@ -1644,7 +1675,6 @@
   },
   "Packages": {
     "title": "Session packages",
-    "none": "No packages.",
     "progress": "{used} of {total} sessions",
     "expired": "Expired",
     "finished": "Finished",
@@ -1765,7 +1795,8 @@
       "signed_out": "Your session ended. Sign in again."
     },
     "bookVisit": "Book a visit",
-    "toothExample": "e.g. 16 or upper right 6"
+    "toothExample": "e.g. 16 or upper right 6",
+    "more": "More"
   },
   "Dental": {
     "tooth": "Tooth",
@@ -2281,13 +2312,16 @@
       "scope": "Balances and cash show current values.",
       "applied": "Selected dates",
       "rates": "Rates shown are for the final month. Each visit uses the rate in effect at the time.",
-      "recurring": "Recurring bills show the final month selected."
+      "recurring": "Recurring bills show the final month selected.",
+      "custom": "Other dates"
     },
     "discounts": {
       "title": "Discounts · {total}",
       "none": "No discounts in this period.",
       "by": "By {name}"
-    }
+    },
+    "searchBalances": "Search by patient name or file number",
+    "searchNone": "No results."
   },
   "Book": {
     "title": "Book an appointment",
@@ -2593,7 +2627,7 @@
   },
   "ReminderText": {
     "title": "WhatsApp messages",
-    "body": "The appointment reminder and the follow-up after a visit. Change the wording, or go back to the original.",
+    "body": "The appointment reminder and the follow-up after a visit: what patients receive, and when it is sent.",
     "label": "Your text",
     "insert": "Insert",
     "placeholders": {
@@ -2618,7 +2652,7 @@
       "too_long": "Too long: 600 characters at most.",
       "unknown_placeholder": "Only these fields can go between braces: patient, clinic, date, time, doctor.",
       "has_link": "Links aren't allowed in reminders.",
-      "forbidden": "Only the clinic owner can change this.",
+      "forbidden": "Only the TebbDesk admin can change this.",
       "read_only": "The clinic is read-only right now.",
       "unknown": "Couldn't save. Try again.",
       "signed_out": "Your session ended. Sign in again.",
@@ -2629,7 +2663,9 @@
       "followupText": "Follow-up after the visit",
       "followupNextLine": "Next appointment line (added when one is booked)",
       "followupMoneyLine": "Remaining amount line (added when you tick it)"
-    }
+    },
+    "readOnly": "TebbDesk writes these texts. To change one, contact us.",
+    "textsTitle": "Message texts"
   },
   "RoleEditor": {
     "title": "Roles",
@@ -2637,7 +2673,7 @@
     "nameAr": "Name (Arabic)",
     "nameEn": "Name (English, optional)",
     "fromBase": "From {base}",
-    "members": "{n} people",
+    "members": "{count, plural, one {{n} person} other {{n} people}}",
     "permission": "Permission",
     "access": "Access",
     "save": "Save role",
@@ -2658,7 +2694,7 @@
       "finance_view": "Finance and income",
       "team_manage": "Team",
       "settings_manage": "Clinic settings",
-      "messages_templates": "Edit WhatsApp message texts"
+      "messages_templates": "WhatsApp message timing"
     },
     "levels": {
       "none": "No access",
@@ -2851,7 +2887,6 @@
     "open": "Open WhatsApp",
     "markSent": "I sent it",
     "failed": "That didn't work. Reload the page and try again.",
-    "edit": "Edit the message text",
     "defaults": {
       "followupText": "مرحبًا {patient}، شكرًا لزيارتك {clinic}. نتمنى لك دوام الصحة.",
       "followupNextLine": "موعدك القادم يوم {date} الساعة {time} مع {doctor}.",
@@ -2919,7 +2954,7 @@
         "manual": ""
       },
       "contact": "To switch this clinic to automatic sending, contact TebbDesk.",
-      "standardText": "Automatic messages use a standard wording approved by WhatsApp. Your edits to the texts apply to messages sent by hand."
+      "standardText": "Automatic messages use a standard wording approved by WhatsApp. The texts here are for messages sent by hand."
     },
     "log": {
       "title": "Automatic message log",

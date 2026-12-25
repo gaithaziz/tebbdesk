@@ -54,9 +54,9 @@ export async function FormView({
         if (fields.length === 0) return null;
         return (
           <section key={s.titleEn}>
-            <h4 className="text-[13px] font-semibold text-muted">
+            <h3 className="text-[13px] font-semibold text-muted">
               {label({ labelAr: s.titleAr, labelEn: s.titleEn }, locale)}
-            </h4>
+            </h3>
             <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-4 gap-y-1.5 text-[15px]">
               {fields.map((f) => (
                 <div key={f.key} className="contents">

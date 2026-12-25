@@ -1,3 +1,4 @@
+import { patientHref } from "@/lib/return-to";
 import { DaySummary } from "./day-summary";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -90,7 +91,7 @@ export async function DoctorToday({
         return (
           <li key={a.id}>
             <Link
-              href={`/patients/${a.patient.id}`}
+              href={patientHref(a.patient.id, { record: true, back: "/" })}
               className={`grid min-h-14 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-2.5 hover:bg-surface-3 ${a.id === focus?.id ? "bg-surface-2" : ""}`}
             >
               <span className={`num text-[15px] ${over ? "text-muted" : "font-medium"}`}>
@@ -149,7 +150,7 @@ export async function DoctorToday({
                 )}
                 {focus.note && <p className="mt-3 text-[15px] text-ink-2">{focus.note}</p>}
                 <div className="mt-5 flex flex-wrap gap-2">
-                  <Link href={`/patients/${focus.patient.id}`} className={primary}>
+                  <Link href={patientHref(focus.patient.id, { record: true, back: "/" })} className={primary}>
                     {t("doctor.openRecord")}
                   </Link>
                   {canFlow && focus.status === "arrived" && (
@@ -197,7 +198,7 @@ export async function DoctorToday({
                   <li key={a.id} className="flex min-h-14 items-center gap-3 px-5 py-2.5">
                     <div className="min-w-0 flex-1">
                       <Link
-                        href={`/patients/${a.patient.id}`}
+                        href={patientHref(a.patient.id, { record: true, back: "/" })}
                         className="text-[16px] font-medium hover:underline"
                       >
                         {name(a)}

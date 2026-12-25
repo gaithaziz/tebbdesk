@@ -1,5 +1,7 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
+import { canSearch } from "@/lib/fold";
 import { formatFileNo } from "@/lib/format";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -193,7 +195,7 @@ export function NewAppointment({ className, children }: { className: string; chi
 
   // Debounced patient search.
   useEffect(() => {
-    if (patient || query.trim().length < 2) return;
+    if (patient || !canSearch(query)) return;
     let current = true;
     const handle = setTimeout(async () => {
       const res = await searchPatientsAction(query).catch(() => null);
@@ -715,8 +717,7 @@ export function NewAppointment({ className, children }: { className: string; chi
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-[13px] text-muted">{t("date")}</span>
-                    <input
-                      type="date"
+                    <DateInput
                       dir="ltr"
                       value={manualDate}
                       onChange={(e) => setManualDate(e.target.value)}

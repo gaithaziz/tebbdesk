@@ -88,7 +88,7 @@ async function walk(pack) {
       const page = await at("reception", "/");
       await button(page, /موعد جديد/).click();
       const box = page.getByRole("dialog").first();
-      await box.getByPlaceholder("ابحث بالاسم أو رقم الهاتف").fill("ال");
+      await box.getByPlaceholder("الاسم أو الهاتف أو رقم الملف").fill("ال");
       const patient = box.getByRole("region", { name: "المريض" });
       await patient.getByRole("button").filter({ hasText: "ملف" }).first().click();
       await box.getByRole("region", { name: "الخدمة" }).getByRole("button").first().click();
@@ -244,7 +244,8 @@ async function walk(pack) {
       await button(page, /^تحصيل/).click();
       const box = page.getByRole("dialog").first();
       await box.getByText("المطلوب").first().waitFor();
-      await button(box, /إضافة خصم/).click();
+      await button(box, /تحديد السعر أو خصم/).click();
+      await box.getByRole("button", { name: "د.أ", exact: true }).click();
       await box.getByRole("textbox", { name: /^خصم/ }).fill("0.5");
       await box.getByLabel("سبب الخصم").fill("مريض دائم");
       await snap(page, "payment-discount");
@@ -277,7 +278,7 @@ async function walk(pack) {
         .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
         .replace("٫", ".")
         .replace("٬", "");
-      await page.locator("main summary", { hasText: "إغلاق الصندوق" }).click();
+      await button(page, "إغلاق الصندوق").click();
       await page.locator("main input:visible").first().fill(digits);
       await button(page, "إغلاق الصندوق").click();
       await snap(page, "cashbox-confirm");

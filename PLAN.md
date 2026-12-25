@@ -329,7 +329,7 @@ Must-haves regardless of host: automated **daily backups + point-in-time restore
 | File storage | 25 GB | 100 GB | custom |
 | All clinical features, specialty packs, online booking, WhatsApp reminders, finance, reports | ✅ | ✅ | ✅ |
 | Custom roles, doctor commissions, cross-branch reports | — | ✅ | ✅ |
-| Own WhatsApp message texts (every plan since 2026-12-20) | ✅ | ✅ | ✅ |
+| WhatsApp message texts, edited by TebbDesk on request (every plan) | ✅ | ✅ | ✅ |
 
 Rules:
 - **Basic is never stripped down clinically.** Plans differ by size (branches, practitioners, storage) and by multi-branch/admin features. A solo dentist gets the full product.
@@ -552,3 +552,6 @@ Your pick. Checked 2026-11-28:
 | 2026-12-21 | Automatic WhatsApp through Mersal, each clinic from its own number; mode set by the platform owner per clinic, timing and wording by the clinic owner; real provider calls wait for Mersal's API documents. | Owner asked for automatic reminders and follow-ups. Risk: Mersal's public price (about $99–150 a month per business) is far above the 20 JD plan, so automatic sending is for clinics that pay for it until a reseller price is agreed (docs/WHATSAPP-AUTOMATION-PLAN.md). |
 | 2026-12-22 | Automatic WhatsApp is outbound only (reminders and after-visit follow-ups), with one standard wording for all clinics under fixed template names. Clinic-edited texts apply to manual messages. Replaces the clinic-worded automatic messages of 2026-12-21. | The owner wants the clinic itself to answer patients. Mersal's API only sends an approved template: no submission, delivery reports or replies. |
 | 2026-12-20 | Message texts are editable on every plan (was Pro) under a new permission; a follow-up after the visit is sent by hand from Today; bundles are an optional clinic-setup step. | Owner asked for it for all clinics. Manual WhatsApp costs nothing, so there is no cost per clinic. |
+| 2026-12-24 | Screen review: one search for patients and screens, returning to the screen a patient was opened from, specialty first on the record overview, finance tabs always visible (docs/UI-ACCESS-PLAN.md). | The owner asked for quicker access without changing the steps of any job. Permissions are unchanged. |
+| 2026-12-25 | WhatsApp message texts are written by the platform admin only, per clinic, in super-admin. Clinics see them and choose the timing. Replaces clinic editing of 2026-12-20. Texts a clinic had already saved keep being used until the admin changes them. | Owner's decision: the wording sent to patients stays in one hand. |
+| 2026-12-24 | Dental lab work is its own order type, `dental_lab`. The migration moves only rows with a lab name, tooth, sent or received date. | Blood tests showed up in the dental lab list. A bare name can't be told apart, so it stays a test. |

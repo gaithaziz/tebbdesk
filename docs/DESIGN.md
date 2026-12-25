@@ -129,11 +129,15 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 ### Staff workflows (2026-12-16)
 
 - Today keeps one actionable queue per branch. A personal shortcut prioritizes an active visit, the longest wait, then the next eligible appointment. Pending online requests are separate from arrivals.
-- On phones use Sections for the complete record menu, with pending tests outside it. Keep optional form fields mounted when folded. Start optional WhatsApp consent unchecked and review an existing file before selecting it.
+- On phones the record's sections sit in one row that scrolls sideways, the open one marked and in view, with the pending tests counted on theirs. Keep optional form fields mounted when folded. Start optional WhatsApp consent unchecked and review an existing file before selecting it.
 - Failed registration requests keep entered values in the open form. The offline cache holds only the two localized fallback pages. At support grant expiry, clear the open workspace and recheck access on the server.
 - Calendar drag and keyboard moves open the same review as manual rescheduling. Pending requests do not offer calendar export.
-- Show visit counts and a segmented ring around the appointment total above Today’s queue. Highlight the next arrival with its time and a direct link.
-- The finance range precedes the section picker. Use paired collection and spending bars with a daily net readout on hover or keyboard focus. The four totals belong on Overview. Annual comparisons and CSV export live in Reports. Keep Add expense before recurring bills and show cash differences before confirmation.
+- Show visit counts and a segmented ring around the appointment total above Today’s queue. Highlight the next arrival with its time, name and a direct link. A «للدفع» row shows this visit's amount to whoever collects; others see that reception collects.
+- One search for patients (name, phone or file number) and screens, on every staff screen (a button on phones); the patients list keeps its own box. It offers only screens the person may open. Never put a typed name in the address.
+- A patient opened from Today, the calendar, balances or finance goes back there, and the link says where (`patientHref`, `safeReturn`). Appointments open their window in place, from the panel and the week.
+- The record overview starts with what the specialty follows (`SpecialtyCard`): only what is recorded, photos as a count and a date. State a change in a reading without a colour, except on the Progress tab.
+- Each settings page has a menu to the others. Rare or hard-to-undo row actions go behind «المزيد» (`Menu`).
+- The finance range precedes the section tabs: ready ranges in sight, custom dates folded. Patient balances is one of the tabs. Use paired collection and spending bars with a daily net readout on hover or keyboard focus. The four totals belong on Overview. Annual comparisons and CSV export live in Reports. Keep Add expense before recurring bills and show cash differences before confirmation.
 
 ## Components (build once, reuse)
 
@@ -157,6 +161,7 @@ Put all formatting in `src/lib/format.ts`, built on `Intl` with locale `ar-JO` /
 
 ## Interaction
 
+- Dates are typed in `DateInput`, which repeats the chosen date in the clinic's format under the field: the browser's own field follows the computer's language.
 - Keyboard: `/` search · `N` new appointment · arrow keys + Enter move through cards · Esc closes panels and dialogs · Enter confirms dialogs. Show hints in tooltips and as `kbd` on primary buttons.
 - Motion: 150–350 ms, only to explain a change (a card moving to the next column, a panel sliding in). Respect `prefers-reduced-motion`.
 - Optimistic updates for flow actions (call in, end session) with undo in a toast.
@@ -188,7 +193,7 @@ Real `button`, `a`, `input` + `label`. Visible focus ring in brand colour. Text 
 | Super-admin clinics | `#artboard-SuperAdmin` | platform owner |
 | New clinic (super-admin): the plan is chosen from three plan cards (price, seats, branches, storage, features, "coming soon" on features not built yet), not a dropdown; the clinic page has a Plan and usage card | not on the canvas | platform owner |
 | App icon and installed app (`/icon`, `/apple-icon`, `/icons/*`, `/manifest.webmanifest`): on a clinic's address its logo (PNG or JPEG) on white and its name and colour; on the admin and root addresses, or without a usable logo, TebbDesk's mark (`src/server/app-icon.tsx`) | — | everyone |
-| Settings › WhatsApp messages (`/settings/reminders`, `messages.templates`, every plan): the reminder, the follow-up and its next-visit and remaining-amount lines, each with field chips and a live Arabic preview; no links. Today has a «متابعة» tab beside the reminders: finished visits, message preview, a tick to add the amount owed, «فتح واتساب», «تم الإرسال» | not on the canvas | owner, reception |
+| Settings › WhatsApp messages (`/settings/reminders`, `messages.templates`, every plan): the reminder, the follow-up and its next-visit and remaining-amount lines, each as a read-only Arabic preview, plus the timing the clinic chooses. The texts are edited in super-admin, on the clinic's page (field chips, live preview, no links). Today has a «متابعة» tab beside the reminders: finished visits, message preview, a tick to add the amount owed, «فتح واتساب», «تم الإرسال» | not on the canvas | owner, reception |
 | Settings › Roles (`/settings/roles`, owner and co-owner, every plan): a fixed line that owner and co-owner have everything, then one folded card per default role (doctor, reception, accountant, assistant) with its member count and «معدَّل لعيادتك» when edited; opening it shows a table of the 12 permissions with only the levels each allows (no access, full, own only, view only, upload only, up to a %), save, and «إرجاع للافتراضي» when edited. Roles the clinic made earlier are listed below under their own heading (edit, archive); no new ones can be made. Team › role dropdown offers «مالك مشارك» to the owner only, then the default roles and any earlier custom roles | not on the canvas | owner, co-owner |
 | Settings › Branches (`/settings/branches`, owner): each branch's name, phone, address, map link; add (Pro, up to the plan's branches plus bought ones), archive (not the last, not with upcoming appointments). With more than one branch, a «الفرع» switcher sits under the clinic name in the sidebar and phone bar; the public booking page asks for the branch first | not on the canvas | owner, all staff, patients |
 | Finance › Debts (`/finance?tab=debts`): two tiles (the clinic owes / owed to the clinic, overdue part amber), then a section per side with an add form and a row per debt (who, category, note, what's left of the total, due date amber when overdue, record a payment, cancel with a reason, payments listed underneath with void) | not on the canvas | owner, accountant |

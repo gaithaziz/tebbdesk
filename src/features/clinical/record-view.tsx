@@ -36,7 +36,9 @@ import type { EntryRow } from "@/features/forms/service";
 import type { FormTemplate } from "@/features/forms/template";
 import { OpenFileButton } from "./open-file-button";
 import { PriceDialog } from "@/features/billing/price-dialog";
-import { SectionMenu, NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
+import { ScrollRow } from "@/components/ui/scroll-row";
+import { patientHref, type ReturnTo } from "@/lib/return-to";
+import { NoteActions, NoteComposer, OrderForm, ReviewButton } from "./record-controls";
 import { isOverdue } from "./rules";
 import type { getRecord } from "./service";
 import { UploadButton } from "./upload-button";
@@ -52,6 +54,12 @@ import { RemovedEntries } from "@/features/records/removed-entries";
 type Record = NonNullable<Awaited<ReturnType<typeof getRecord>>>;
 const secondary =
   "rounded-button border border-line-strong px-3 py-1.5 text-[14px] font-medium hover:bg-surface-2";
+
+const TREATMENT_LEAD: { [pack: string]: string } = {
+  physio: "exercises",
+  dermatology: "photos",
+  aesthetics: "photos",
+};
 
 export async function RecordView({
   record,
@@ -83,6 +91,7 @@ export async function RecordView({
   details = null,
   overview = null,
   startNew = false,
+  back = null,
 }: {
   record: Record;
   tab:
@@ -110,6 +119,8 @@ export async function RecordView({
   overview?: OverviewData | null;
   /** Arrived from a «new …» button: the tab's entry form starts open. */
   startNew?: boolean;
+  /** The screen the record was opened from; without it, the patients list. */
+  back?: ReturnTo | null;
   locale: Locale;
   memberId: string;
   canWrite: boolean;
@@ -154,7 +165,9 @@ export async function RecordView({
   const { patient } = record;
   const alerts = patient.alerts;
   const hasAlerts = alerts.allergies.length + alerts.conditions.length + alerts.medications.length > 0;
-  const base = `/patients/${patient.id}`;
+  const base = patientHref(patient.id, { record: true, back: back?.href });
+  // `back` stays in the address while moving between sections; `tab` comes last.
+  const hrefOf = (key: string) => `${base}${base.includes("?") ? "&" : "?"}tab=${key}`;
   const hasPlans =
     getPack(pack).widgets.includes("treatment_plan") || (plans ?? overview?.plans ?? []).length > 0;
   const tabs = [
@@ -173,6 +186,9 @@ export async function RecordView({
     ["details", t("tabs.details")],
     ...(account ? ([["account", t("tabs.account")]] as const) : []),
   ] as const;
+  // «العلاج» opens on what the specialty works in most.
+  const lead = TREATMENT_LEAD[pack];
+  const treatment = ["dental", "body", "exercises", "photos", "progress", "plan"];
   // Five groups instead of up to thirteen tabs, the group's tabs on a second, quieter row.
   const labels = new Map<string, string>(tabs);
   const groups = [
@@ -180,7 +196,7 @@ export async function RecordView({
     {
       key: "treatment",
       label: t("groups.treatment"),
-      tabs: ["dental", "body", "exercises", "photos", "progress", "plan"],
+      tabs: lead ? [lead, ...treatment.filter((k) => k !== lead)] : treatment,
     },
     { key: "notes", label: t("groups.notes"), tabs: ["notes", "forms"] },
     { key: "orders", label: t("groups.orders"), tabs: ["prescriptions", "tests", "files"] },
@@ -205,43 +221,46 @@ export async function RecordView({
 
   return (
     <Page>
-      <Link href="/patients" className="text-[14px] text-muted hover:text-ink">
-        ‹ {tp("title")}
+      <Link
+        href={back?.href ?? "/patients"}
+        className="inline-flex min-h-11 items-center text-[14px] text-muted hover:text-ink sm:min-h-0 print:hidden"
+      >
+        ‹ {t(`back.${back?.key ?? "patients"}`)}
       </Link>
-      <header className="mt-2 flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-muted">
+      <header className="mt-1 flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h1 className="text-[22px] leading-tight font-semibold wrap-anywhere">
+            {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
+          </h1>
+          <p className="text-[14px] text-muted">
             {tp("fileNo")} <span className="num">{formatFileNo(patient.fileNo, locale)}</span>
             {patient.sex && <> · {tp(patient.sex)}</>}
             {patient.dob && <> · {formatAge(patient.dob, now, locale)}</>}
           </p>
-          <h1 className="break-words text-[22px] font-semibold">
-            {locale === "en" && patient.nameEn ? patient.nameEn : patient.nameAr}
-          </h1>
           {patient.emergencyContact && (
-            <details className="mt-1 text-[14px] text-muted">
-              <summary className="cursor-pointer">{tp("emergency")}</summary>{" "}
-              {patient.emergencyContact && (
-                <span>
-                  <span className="text-ink">
-                    {[patient.emergencyContact.name, patient.emergencyContact.relation]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>{" "}
-                  {patient.emergencyContact.phone && (
-                    <span dir="ltr" className="num text-ink">
-                      {formatPhone(patient.emergencyContact.phone)}
-                    </span>
-                  )}
-                </span>
+            <details className="text-[14px] text-muted open:basis-full max-sm:basis-full">
+              <summary className="cursor-pointer">{tp("emergency")}</summary>
+              <span className="text-ink">
+                {[patient.emergencyContact.name, patient.emergencyContact.relation]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>{" "}
+              {patient.emergencyContact.phone && (
+                <a
+                  href={`tel:${patient.emergencyContact.phone}`}
+                  dir="ltr"
+                  className="num text-ink hover:underline"
+                >
+                  {formatPhone(patient.emergencyContact.phone)}
+                </a>
               )}
             </details>
-          )}{" "}
+          )}
         </div>
         {editButton}
       </header>
       {hasAlerts && (
-        <section aria-label={tp("alerts")} className="mt-3 rounded-card bg-red-bg px-4 py-2.5 text-[14px]">
+        <section aria-label={tp("alerts")} className="mt-2 rounded-card bg-red-bg px-4 py-2 text-[14px]">
           {alerts.allergies.length > 0 && (
             <p className="font-medium text-red-text">
               {tp("allergiesLabel")}: {alerts.allergies.join("، ")}
@@ -261,10 +280,10 @@ export async function RecordView({
       )}
 
       <section
-        aria-label={t("details")}
-        className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-surface px-4 py-2 text-[15px]"
+        aria-label={t("summary.label")}
+        className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-card border border-line bg-surface px-4 py-1.5 text-[15px]"
       >
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 max-sm:basis-full">
           <p className="text-[13px] text-muted">{t("summary.next")}</p>
           <p className="num font-medium">
             {summary.next
@@ -282,14 +301,19 @@ export async function RecordView({
                 fileNo: patient.fileNo,
                 allergies: alerts.allergies,
               }}
-              className="mt-1 text-[14px] font-medium text-brand hover:underline print:hidden"
+              className="inline-flex min-h-11 items-center text-[14px] font-medium text-brand hover:underline sm:min-h-8 print:hidden"
             />
           )}
         </div>
         {summary.priceFils > 0 && (
-          <div className="flex items-center gap-3 py-1 print:hidden">
+          <div className="flex items-center gap-3 print:hidden">
             {summary.balanceFils === null && (
-              <p className="num font-semibold text-amber-text">{formatMoney(summary.priceFils, locale)}</p>
+              <p className="flex items-baseline gap-2">
+                <span className="text-[13px] text-muted">{t("summary.ownUnpaid")}</span>
+                <span className="num font-semibold text-amber-text">
+                  {formatMoney(summary.priceFils, locale)}
+                </span>
+              </p>
             )}
             <PriceDialog
               patientId={patient.id}
@@ -298,11 +322,11 @@ export async function RecordView({
           </div>
         )}
         {summary.balanceFils !== null && (
-          <div className="py-1">
+          <div className="flex min-h-8 items-baseline gap-2">
             <p className="text-[13px] text-muted">{t("summary.balance")}</p>
             <p className={`num font-semibold ${summary.balanceFils > 0 ? "text-amber-text" : ""}`}>
               {labels.has("account") && summary.balanceFils > 0 ? (
-                <Link className="underline" href={`${base}?tab=account`}>
+                <Link className="underline" href={hrefOf("account")}>
                   {formatMoney(summary.balanceFils, locale)}
                 </Link>
               ) : (
@@ -313,43 +337,31 @@ export async function RecordView({
         )}
       </section>
 
-      <div className="mt-6">
+      <div className="mt-4">
         <div className="min-w-0">
-          <nav className="mb-4 flex flex-wrap items-center gap-3 md:hidden" aria-label={t("tabsLabel")}>
-            {groups
-              .filter((g) => ["overview", "treatment", "notes"].includes(g.key))
-              .map((g) => (
-                <Link
-                  className="py-2 aria-current:font-semibold aria-current:underline"
-                  key={g.key}
-                  aria-current={group === g ? "page" : undefined}
-                  href={`${base}?tab=${g.tabs[0]}`}
-                >
-                  {g.label}
-                </Link>
-              ))}
-            <SectionMenu key={tab}>
-              <summary className="cursor-pointer py-2 text-brand">{t("sectionsMenu")}</summary>
-              <div className="grid grid-cols-2">
-                {tabs.map(([key, label]) => (
-                  <Link
-                    key={key}
-                    className="py-3 aria-current:underline"
-                    aria-current={tab === key ? "page" : undefined}
-                    href={`${base}?tab=${key}`}
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            </SectionMenu>
-            {pendingTests > 0 && (
-              <Link href={`${base}?tab=tests`} className="text-amber-text underline">
-                {t("tabs.tests")} ({formatNumber(pendingTests, locale)})
+          <ScrollRow
+            label={t("tabsLabel")}
+            current={tab}
+            className="-mx-4 mb-4 gap-2 px-4 md:hidden print:hidden"
+          >
+            {["overview", ...groups.flatMap((g) => g.tabs).filter((k) => k !== "overview")].map((k) => (
+              <Link
+                key={k}
+                href={hrefOf(k)}
+                aria-current={k === tab ? "page" : undefined}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control px-3.5 text-[15px] ${k === tab ? "bg-solid font-medium text-white" : "bg-surface-2 text-ink-2"}`}
+              >
+                {k === "overview" ? t("groups.overview") : labels.get(k)}
+                {k === "tests" && pendingTests > 0 && (
+                  <span className="num rounded-chip bg-amber-bg px-1.5 text-[13px] text-amber-text">
+                    {formatNumber(pendingTests, locale)}
+                  </span>
+                )}
               </Link>
-            )}
-            {labels.has(tab) && <h2 className="basis-full font-semibold">{labels.get(tab)}</h2>}
-          </nav>
+            ))}
+          </ScrollRow>
+          {/* The marked link names the open section to the eye; this names it to a screen reader. */}
+          <h2 className="sr-only">{labels.get(tab) ?? t("groups.overview")}</h2>
           <nav
             aria-label={t("tabsLabel")}
             className="mb-5 hidden md:flex flex-wrap gap-x-1 border-b border-line [scrollbar-width:none]"
@@ -357,7 +369,7 @@ export async function RecordView({
             {groups.map((g) => (
               <Link
                 key={g.key}
-                href={`${base}?tab=${g.tabs[0]}`}
+                href={hrefOf(g.tabs[0])}
                 aria-current={g === group ? "page" : undefined}
                 className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-[15px] ${g === group ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
@@ -375,7 +387,7 @@ export async function RecordView({
               {group.tabs.map((k) => (
                 <Link
                   key={k}
-                  href={`${base}?tab=${k}`}
+                  href={hrefOf(k)}
                   aria-current={k === tab ? "page" : undefined}
                   className={`inline-flex min-h-9 items-center rounded-control px-3 text-[14px] ${k === tab ? "bg-solid text-white" : "bg-surface-2 text-muted hover:text-ink"}`}
                 >
@@ -385,11 +397,21 @@ export async function RecordView({
             </nav>
           )}
 
+          {/* An old link, or one from before the clinic changed its specialty. */}
+          {tab !== "overview" && !labels.has(tab) && (
+            <p className="text-muted">
+              {t("noSection")}{" "}
+              <Link href={hrefOf("overview")} className="text-brand underline">
+                {t("groups.overview")}
+              </Link>
+            </p>
+          )}
           {tab === "overview" && overview && (
             <RecordOverview
               record={record}
               data={overview}
-              base={base}
+              hrefOf={hrefOf}
+              sections={new Set(labels.keys())}
               canWrite={canWrite}
               canSeeResults={canSeeResults}
               now={now}

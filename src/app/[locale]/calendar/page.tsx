@@ -130,7 +130,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   key={r.id ?? "all"}
                   href={`/calendar?d=${dateKey}${view === "day" ? "" : "&view=" + view}${r.id ? `&room=${r.id}` : ""}`}
                   aria-current={r.id === roomFilter ? "page" : undefined}
-                  className={`break-words max-w-full rounded-chip border px-3 py-1 ${r.id === roomFilter ? "border-brand bg-surface-2 font-medium" : "border-line text-muted hover:bg-surface-2"}`}
+                  className={`inline-flex min-h-11 max-w-full items-center rounded-chip border px-3 wrap-anywhere sm:min-h-8 ${r.id === roomFilter ? "border-brand bg-surface-2 font-medium" : "border-line text-muted hover:bg-surface-2"}`}
                 >
                   {r.name}
                 </Link>
@@ -159,7 +159,7 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                           key={v}
                           href={link(dateKey, v)}
                           aria-current={v === view ? "page" : undefined}
-                          className={`rounded-chip px-3 py-1 ${v === view ? "bg-surface font-medium text-ink ring-1 ring-line-strong" : "text-muted"}`}
+                          className={`inline-flex min-h-10 items-center rounded-chip px-3 sm:min-h-8 ${v === view ? "bg-surface font-medium text-ink ring-1 ring-line-strong" : "text-muted"}`}
                         >
                           {t(v)}
                         </Link>
@@ -218,7 +218,6 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                 />
               ) : (
                 <CalendarWeek
-                  selectedKey={dateKey}
                   roomFilter={roomFilter}
                   days={days}
                   appointments={appointments}
@@ -226,6 +225,8 @@ export default function CalendarPage({ searchParams }: PageProps<"/[locale]/cale
                   locale={locale}
                   todayKey={todayKey}
                   blocks={blocks}
+                  canManage={canManage}
+                  canBook={canBook}
                 />
               )}
             </Page>

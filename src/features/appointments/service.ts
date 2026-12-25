@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { audit } from "@/server/audit";
 import { mainBranch } from "@/server/branch";
 import type { Tx } from "@/server/db";
@@ -20,7 +20,8 @@ import { blockedReason } from "@/features/calendar/blocks";
 import { blockedIntervalsUnchecked, memberHoursMap } from "@/features/calendar/service";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
-import { patientSearchCondition } from "@/features/patients/service";
+import { patientSearchCondition, patientSearchOrder } from "@/features/patients/service";
+import { canSearch } from "@/lib/fold";
 import { dateKeyOf, dayBounds, localToUtc, minutesOfDay } from "@/lib/tz";
 import { addVisitToInvoice, removeVisitFromInvoice } from "@/features/billing/service";
 import { bookableBundles, bundleLeft, startBundle } from "@/features/bundles/service";
@@ -165,9 +166,27 @@ export async function listAppointments(
   a: Actor,
   range: { from: Date; to: Date },
 ): Promise<AppointmentView[]> {
-  const scope = requireView(a);
+  requireView(a);
   // Each branch has its own day (phase 6): the branch in use; with one branch, all of them.
   const branch = await mainBranch(tx);
+  return appointmentViews(
+    tx,
+    a,
+    and(
+      lt(appointments.startsAt, range.to),
+      gt(appointments.endsAt, range.from),
+      branch ? eq(appointments.branchId, branch.id) : undefined,
+    ),
+  );
+}
+
+/** One appointment for its window, from any branch (a patient's visits are not split by branch). Null when not theirs. */
+export async function getAppointment(tx: Tx, a: Actor, id: string): Promise<AppointmentView | null> {
+  return (await appointmentViews(tx, a, eq(appointments.id, id)))[0] ?? null;
+}
+
+async function appointmentViews(tx: Tx, a: Actor, which: SQL | undefined): Promise<AppointmentView[]> {
+  const scope = requireView(a);
   const rows = await tx
     .select({
       id: appointments.id,
@@ -201,10 +220,8 @@ export async function listAppointments(
       and(
         isNull(appointments.deletedAt),
         ne(appointments.status, "cancelled"),
-        lt(appointments.startsAt, range.to),
-        gt(appointments.endsAt, range.from),
+        which,
         scope === "own" ? eq(appointments.practitionerId, a.memberId) : undefined,
-        branch ? eq(appointments.branchId, branch.id) : undefined,
       ),
     )
     .orderBy(asc(appointments.startsAt));
@@ -611,11 +628,11 @@ export type PatientHit = {
   allergies: string[];
 };
 
-/** Patient search for the booking dialog: any role that can book, up to 8 results. */
+/** Patient search for the booking dialog and the quick search: any role that can book, up to 8 results. */
 export async function searchPatientsForBooking(tx: Tx, a: Actor, q: string): Promise<PatientHit[]> {
   requireView(a);
   const query = q.trim();
-  if (query.length < 2) return [];
+  if (!canSearch(query)) return [];
   const rows = await tx
     .select({
       id: patients.id,
@@ -627,7 +644,7 @@ export async function searchPatientsForBooking(tx: Tx, a: Actor, q: string): Pro
     })
     .from(patients)
     .where(and(isNull(patients.deletedAt), patientSearchCondition(query)))
-    .orderBy(asc(patients.nameAr))
+    .orderBy(...patientSearchOrder(query), asc(patients.nameAr))
     .limit(8);
   return rows.map(({ alerts, ...r }) => ({ ...r, allergies: alerts.allergies }));
 }
@@ -848,6 +865,8 @@ export type PatientAppointment = {
   status: (typeof appointments.$inferSelect)["status"];
   serviceName: string;
   doctorName: string;
+  practitionerId: string;
+  pendingApproval: boolean;
 };
 
 /** A patient's appointments, newest first, for the side panel. Doctors (own scope) only see their own. */
@@ -866,6 +885,8 @@ export async function listPatientAppointments(
       serviceName: services.nameAr,
       extraServiceIds: appointments.extraServiceIds,
       doctorName: users.name,
+      practitionerId: appointments.practitionerId,
+      pendingApproval: appointments.pendingApproval,
     })
     .from(appointments)
     .innerJoin(services, eq(services.id, appointments.serviceId))

@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -45,7 +46,7 @@ export default function ServicesPage() {
                 {rows.map((s) => (
                   <li
                     key={s.id}
-                    className={`rounded-card border border-line bg-surface p-4 ${s.active ? "" : "text-faint"}`}
+                    className={`rounded-card border border-line bg-surface p-4 ${s.active ? "" : "text-muted"}`}
                   >
                     <p className="text-[16px] font-medium">
                       {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
@@ -83,12 +84,14 @@ export default function ServicesPage() {
                       <th className="px-4 py-2.5 text-start font-medium">{t("duration")}</th>
                       <th className="px-4 py-2.5 text-start font-medium">{t("price")}</th>
                       <th className="px-4 py-2.5 text-start font-medium">{t("bookableOnline")}</th>
-                      <th className="px-4 py-2.5" />
+                      <th className="px-4 py-2.5">
+                        <span className="sr-only">{t("edit")}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line-soft">
                     {rows.map((s) => (
-                      <tr key={s.id} className={s.active ? "" : "text-faint"}>
+                      <tr key={s.id} className={s.active ? "" : "text-muted"}>
                         <td className="px-4 py-3 text-[16px] font-medium">
                           {locale === "en" && s.nameEn ? s.nameEn : s.nameAr}
                           {!s.active && (
@@ -126,6 +129,7 @@ export default function ServicesPage() {
           return (
             <Page narrow="xl">
               <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="services" />}
                 back={{ href: "/settings", label: t("back") }}
                 title={t("title")}
                 actions={
@@ -168,7 +172,7 @@ export default function ServicesPage() {
                       {bundles.map((b) => (
                         <li
                           key={b.id}
-                          className={`flex items-center gap-3 px-4 py-3 ${b.active ? "" : "text-faint"}`}
+                          className={`flex items-center gap-3 px-4 py-3 ${b.active ? "" : "text-muted"}`}
                         >
                           <div className="min-w-0 flex-1">
                             <p className="font-medium">

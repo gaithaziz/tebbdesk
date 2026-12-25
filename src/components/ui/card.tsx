@@ -12,6 +12,7 @@ export function Card({
   className = "",
   bodyClassName = "",
   label,
+  id,
 }: {
   title?: ReactNode;
   count?: ReactNode;
@@ -20,9 +21,15 @@ export function Card({
   className?: string;
   bodyClassName?: string;
   label?: string;
+  /** For links to this block within the page. */
+  id?: string;
 }) {
   return (
-    <section aria-label={label} className={`rounded-card border border-line bg-surface ${className}`}>
+    <section
+      id={id}
+      aria-label={label}
+      className={`rounded-card border border-line bg-surface ${id ? "scroll-mt-20" : ""} ${className}`}
+    >
       {title && (
         <header className="flex min-h-14 items-center gap-3 border-b border-line-soft px-5 py-3">
           <h2 className="text-[16px] font-semibold">{title}</h2>

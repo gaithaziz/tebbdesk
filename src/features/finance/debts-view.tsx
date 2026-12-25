@@ -77,7 +77,7 @@ async function DebtSection({
               return (
                 <li
                   key={d.id}
-                  className={`flex flex-col gap-2 border-b border-line-soft px-5 py-3 last:border-0 ${open ? "" : "text-faint"}`}
+                  className={`flex flex-col gap-2 border-b border-line-soft px-5 py-3 last:border-0 ${open ? "" : "text-muted"}`}
                 >
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="min-w-0 font-medium">{d.party}</span>
@@ -125,7 +125,7 @@ async function DebtSection({
                               {m(p.amountFils)}
                             </span>
                             {p.voided ? (
-                              <span className="text-faint">{te("voided")}</span>
+                              <span className="text-muted">{te("voided")}</span>
                             ) : (
                               <ReasonAction id={p.id} kind="voidPayment" />
                             )}

@@ -149,7 +149,7 @@ test("the owner deletes a receipt two ways: bill back to unpaid, and bill gone w
     await page.getByRole("link", { name: msg(locale, "Settings.setup.start"), exact: true }).click();
     await expect(page).toHaveURL(/settings\/setup/);
     await page.goto(url(locale, "/settings/clinic"));
-    await expect(page.locator('a[href$="/settings/booking"]')).toBeVisible();
+    await expect(page.locator('a[href$="/settings/booking"]').filter({ visible: true })).toHaveCount(1);
     await expect(page.getByLabel(msg(locale, "Settings.clinic.bookingOn"))).toHaveCount(0);
     await page.getByText(msg(locale, "Packs.changeSpecialty"), { exact: true }).click();
     await page.locator("input[value=physio]").check();

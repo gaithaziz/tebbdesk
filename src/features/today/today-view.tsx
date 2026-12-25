@@ -9,6 +9,7 @@ import type { Locale } from "@/i18n/routing";
 import { formatDate, formatMoney, formatNumber, formatTime } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
 import { WalkIn } from "@/features/appointments/walk-in";
+import { patientHref } from "@/lib/return-to";
 import { AutoRefresh } from "./auto-refresh";
 import { BookNextButton } from "@/features/appointments/book-next";
 import { CollectDialog } from "@/features/billing/collect-dialog";
@@ -26,7 +27,9 @@ type Props = {
   /** Which practitioners the signed-in member may run the flow for (own-scope roles: themselves). */
   canFlow: Record<string, boolean>;
   /** Patients with an unpaid balance (decides «للدفع»). */
-  unpaid: Set<string>;
+  unpaid: ReadonlySet<string>;
+  /** What the payment window will ask each of them for; empty for whoever doesn't take payments. */
+  toPayFils: ReadonlyMap<string, number>;
   /** Collected today; null for roles that may not see money. */
   collected: number | null;
   canCollect: boolean;
@@ -62,6 +65,7 @@ export async function TodayView({
   firstFree,
   canFlow,
   unpaid,
+  toPayFils,
   collected,
   canCollect,
   canWalkIn,
@@ -132,6 +136,12 @@ export async function TodayView({
       name={name(a)}
       sub={`${service(a)} · ${personalId === a.practitionerId ? t("mine") : doctor(a.practitionerId)}`}
     >
+      {!canCollect && <span className="text-[14px] text-muted">{t("collectAtDesk")}</span>}
+      {toPayFils.has(a.patient.id) && (
+        <span className="num text-[16px] font-semibold">
+          {formatMoney(toPayFils.get(a.patient.id)!, locale)}
+        </span>
+      )}
       {canWalkIn && <BookNextButton patient={a.patient} className={quiet} short />}
       {canCollect && (
         <CollectDialog
@@ -207,8 +217,8 @@ export async function TodayView({
                     <div className="min-w-0">
                       <p className="flex items-center gap-2">
                         <Link
-                          href={`/patients?p=${a.patient.id}`}
-                          className="truncate text-[16px] font-medium hover:underline"
+                          href={patientHref(a.patient.id, { back: "/" })}
+                          className="truncate text-[16px] font-medium hover:underline max-sm:-my-2.5 max-sm:py-2.5"
                         >
                           {name(a)}
                         </Link>
@@ -327,6 +337,7 @@ export async function TodayView({
               <span>
                 {t("nextArrival")}{" "}
                 <strong className="num ms-2 text-xl">{formatTime(next.startsAt, locale)}</strong>
+                <span className="ms-3 text-[16px]">{name(next)}</span>
               </span>
               <span className="text-sm">
                 {service(next)} · {doctor(next.practitionerId)}{" "}
@@ -430,8 +441,8 @@ function QueueRow({
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2">
           <Link
-            href={opensRecord ? `/patients/${a.patient.id}` : `/patients?p=${a.patient.id}`}
-            className="truncate text-[16px] font-medium hover:underline"
+            href={patientHref(a.patient.id, { record: opensRecord, back: "/" })}
+            className="truncate text-[16px] font-medium hover:underline max-sm:-my-2.5 max-sm:py-2.5"
           >
             {name}
           </Link>

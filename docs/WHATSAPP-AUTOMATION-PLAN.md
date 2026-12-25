@@ -1,3 +1,5 @@
+> **Update 2026-12-25:** clinics no longer edit any message text; the platform admin does, in super-admin. Clinics keep the timing choices. Anything below about owners editing the wording is history.
+
 > **Status 2026-12-22:** built. Outbound only (owner's decision): reminders and after-visit follow-ups through Mersal's send-template call, with two standard templates every clinic creates by hand. Mersal documents no template submission, delivery reports, replies or message id, so the parts of this plan about approval of clinic wording, webhooks and buttons are not used. No real message has been sent yet; nothing is deployed. Current steps: docs/RUNBOOK.md.
 
 # Automatic WhatsApp reminders and follow-ups: detailed plan

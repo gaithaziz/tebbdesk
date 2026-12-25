@@ -70,7 +70,7 @@ export function PlanCard({
             {FEATURES.map((f) => {
               const on = p.features.includes(f);
               return (
-                <li key={f} className={`flex items-start gap-2 ${on ? "" : "text-faint"}`}>
+                <li key={f} className={`flex items-start gap-2 ${on ? "" : "text-muted"}`}>
                   <span
                     aria-hidden
                     className={`mt-px w-4 shrink-0 text-center ${on ? "text-good-text" : ""}`}

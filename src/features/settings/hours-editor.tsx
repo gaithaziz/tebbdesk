@@ -115,9 +115,9 @@ export function HoursEditor({
           return (
             <li
               key={day}
-              className="grid min-h-14 items-center gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"
+              className="grid min-h-14 items-center gap-x-6 gap-y-2 px-4 py-3 lg:max-xl:grid-cols-[auto_auto] lg:max-xl:justify-start xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]"
             >
-              <label className="flex items-center gap-3">
+              <label className="flex items-center gap-3 lg:max-xl:col-span-2">
                 <input
                   type="checkbox"
                   checked={open}
@@ -188,7 +188,7 @@ export function HoursEditor({
                   })}
                 </>
               ) : (
-                <span className="text-[14px] text-faint sm:col-span-2">{t("closed")}</span>
+                <span className="text-[14px] text-muted lg:col-span-2">{t("closed")}</span>
               )}
             </li>
           );

@@ -9,6 +9,8 @@ import {
   patientBalance,
   setAgreedPrice,
   patientsToPay,
+  amountsToPay,
+  getCollection,
 } from "@/features/billing/service";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
@@ -490,6 +492,11 @@ describe.skipIf(!appUrl || !ownerUrl)("session packages (real Postgres)", () => 
     const id = await visitOf(p);
     await end(id);
     expect(await toPay()).toBe(true);
+    // Today's list shows what the payment window opens with: this visit's share, not the older debt with it.
+    const shown = await as(clinicA, (tx) => amountsToPay(tx, [p], startOfToday));
+    const window = await as(clinicA, (tx) => getCollection(tx, rec, p));
+    expect(shown.get(p)).toBe(window!.visitShareFils);
+    expect(shown.get(p)).toBeGreaterThan(0);
     const checkedOut = async () =>
       (await owner.select().from(appointments).where(eq(appointments.id, id)))[0].checkedOutAt;
     expect(await checkedOut()).toBeNull();

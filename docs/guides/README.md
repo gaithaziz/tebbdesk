@@ -6,7 +6,7 @@ The PDFs are generated into `docs/guides/pdf/tebbdesk-guide-<type>.pdf` and are 
 
 ## Short role guides
 
-A second set for handing to staff: one short guide per role (reception, doctor, assistant, accountant, owner) for each clinic type, in `docs/guides/pdf/short/<type>/`. Each has the daily tasks, then what is special about that clinic type (none for the accountant). The long guides stay as the full reference.
+A second set for handing to staff: one short guide per role (reception, doctor, assistant, accountant, owner) for each clinic type, in `docs/guides/pdf/short/<type>/`. Each has the daily tasks, then what is special about that clinic type (none for the accountant). Reception and owner also get `src/10-existing.md` (moving the clinic's current patients in). The long guides stay as the full reference.
 
 ```bash
 pnpm exec tsx scripts/guides/build.mjs --short
@@ -18,7 +18,7 @@ Their text is in `src/short/`. A change to how something works needs both the lo
 
 | Path | What |
 |---|---|
-| `src/*.md` | Shared chapters (sign-in, one per role, patient booking, cases) |
+| `src/*.md` | Shared chapters (sign-in, one per role, patient booking, cases, moving current patients in) |
 | `src/packs/<type>.md` | What differs for each clinic type |
 | `src/short/*.md` | The short role guides |
 | `.capture/` | Screenshots and demo sign-in state (ignored by git) |
@@ -74,6 +74,8 @@ node scripts/guides/flows.mjs desk dental
 ```bash
 node scripts/guides/flows.mjs day dental
 ```
+
+To use another local copy of the app (its own port and database) in place of `pnpm dev`, set `GUIDES_PORT` and `GUIDES_DB`. Its sign-ins are kept apart, in `.capture/state-<database>/`.
 
 `ONLY=<step>` reruns single steps. The operations change demo data (they book, collect money and close the cash box), so reseed before a full retake.
 

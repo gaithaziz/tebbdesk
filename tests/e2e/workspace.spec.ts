@@ -99,13 +99,11 @@ test.describe("specialty navigation", () => {
         ];
         await sql`update clinics set specialty_pack=${pack} where id=${clinic.id}`;
         await page.reload();
-        await nav.locator("summary").click();
-        for (const key of sections)
-          await expect(nav.locator('details a[href$="tab=' + key + '"]')).toBeVisible();
-        await expect(nav.locator('details a[href$="tab=dental"]')).toHaveCount(pack === "dental" ? 1 : 0);
-        await nav.locator('details a[href$="tab=' + sections.at(-1) + '"]').click();
+        for (const key of sections) await expect(nav.locator('a[href$="tab=' + key + '"]')).toBeVisible();
+        await expect(nav.locator('a[href$="tab=dental"]')).toHaveCount(pack === "dental" ? 1 : 0);
+        await nav.locator('a[href$="tab=' + sections.at(-1) + '"]').click();
         await expect(page).toHaveURL(new RegExp("tab=" + sections.at(-1) + "$"));
-        await expect(nav.locator("details")).not.toHaveAttribute("open", "");
+        await expect(nav.locator('[aria-current="page"]')).toBeInViewport();
         if (sections.at(-1) === "forms") {
           await expect(page.getByRole("combobox", { name: msg(locale, "Forms.template") })).toBeVisible();
         } else

@@ -28,6 +28,7 @@ export const PERMISSION_KEYS = [
   "finance.view",
   "team.manage",
   "settings.manage",
+  /** Reminder and follow-up timing, and seeing the texts. The texts themselves are the platform admin's. */
   "messages.templates",
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];

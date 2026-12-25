@@ -1,3 +1,4 @@
+import { SettingsMenu } from "@/features/settings/settings-menu";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
@@ -40,7 +41,11 @@ export default function CalendarSettingsPage() {
           });
           return (
             <Page narrow="lg">
-              <PageHeader back={{ href: "/settings", label: t("back") }} title={t("title")} />
+              <PageHeader
+                nav={<SettingsMenu ctx={ctx} current="calendar" />}
+                back={{ href: "/settings", label: t("back") }}
+                title={t("title")}
+              />
               <CalendarSettings
                 rooms={data.rooms}
                 practitioners={data.practitioners}

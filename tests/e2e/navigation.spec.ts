@@ -29,6 +29,8 @@ test("directory shortcut, consent defaults and optional fields", async ({ page }
     await page.goto(url(locale, "/patients"));
     const search = page.getByRole("searchbox");
     await expect(search).toHaveCount(1);
+    // The list's own box is the only one: the shell's search stays out of this page.
+    await expect(page.locator("[data-quick-search]")).toHaveCount(0);
     await expect(async () => {
       await page.keyboard.press("/");
       await expect(search).toBeFocused({ timeout: 500 });
@@ -54,10 +56,7 @@ test("cash difference is previewed without closing the day", async ({ page }, in
   const locale = localeOf(info);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url(locale, "/cashbox"));
-  await page
-    .locator("summary")
-    .filter({ hasText: msg(locale, "Cashbox.close") })
-    .click();
+  await page.getByRole("button", { name: msg(locale, "Cashbox.close"), exact: true }).click();
   const counted = page.getByLabel(msg(locale, "Cashbox.counted"));
   await counted.fill("٩٩٩٩٩٩");
   await expect(page.getByText(msg(locale, "Cashbox.excess"), { exact: false })).toBeVisible();

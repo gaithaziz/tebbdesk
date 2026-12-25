@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
@@ -108,8 +109,7 @@ export function AddDebtForm({ direction }: { direction: DebtDirection }) {
       )}
       <label className="flex flex-col gap-1.5">
         <span className="text-[14px] font-medium">{t("dueDate")}</span>
-        <input
-          type="date"
+        <DateInput
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
           dir="ltr"
@@ -204,8 +204,7 @@ export function PayDebtForm({
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-[13px] text-muted">{t("payDate")}</span>
-        <input
-          type="date"
+        <DateInput
           value={date}
           max={today}
           onChange={(e) => setDate(e.target.value)}

@@ -51,7 +51,6 @@ export function DayPeek({
         <button
           ref={trigger}
           type="button"
-          role="gridcell"
           aria-haspopup="dialog"
           aria-label={ariaLabel}
           onClick={() => setOpen(true)}

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { phoneQueryKey, phoneSearchKey, toAsciiDigits } from "@/lib/format";
 import { audit } from "@/server/audit";
 import type { Tx } from "@/server/db";
@@ -34,16 +34,30 @@ const auditBase = (actor: Actor) => ({
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** SQL condition for a search box: a name, or a phone by its last 9 digits. */
+/** The file number typed in a search box, or null when the text can't be one. */
+function typedFileNo(q: string): number | null {
+  const text = toAsciiDigits(q).trim();
+  return /^[1-9]\d{0,8}$/.test(text) ? Number(text) : null;
+}
+
+/** SQL condition for a search box: a name, a phone by its last 9 digits, or a whole file number. */
 export function patientSearchCondition(q: string) {
   const digits = toAsciiDigits(q).replace(/\D/g, "");
+  const fileNo = typedFileNo(q);
   const byName = or(
     ilike(patients.nameAr, `%${escapeLike(q)}%`),
     ilike(patients.nameEn, `%${escapeLike(q)}%`),
   );
   // Only treat the query as a phone when it's mostly digits (so "Omar 2" still searches names).
   const isPhone = digits.length >= 3 && digits.length >= q.replace(/[\s+()-]/g, "").length;
-  return isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneQueryKey(q))}%`}` : byName!;
+  const text = isPhone ? sql`${patients.phoneKey} like ${`%${escapeLike(phoneQueryKey(q))}%`}` : byName!;
+  return fileNo === null ? text : or(eq(patients.fileNo, fileNo), text)!;
+}
+
+/** Puts the patient whose file number was typed before those whose phone merely contains it. */
+export function patientSearchOrder(q: string): SQL[] {
+  const fileNo = typedFileNo(q);
+  return fileNo === null ? [] : [desc(eq(patients.fileNo, fileNo))];
 }
 
 /** The clinic's active practitioners, for the treating-doctor field and the list filter. */
@@ -82,7 +96,7 @@ export function treatedBy(memberId: string) {
   )!;
 }
 
-/** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits; `doctor` keeps one doctor's patients. */
+/** Newest first, 30 per page. `q` matches a name, or a phone by its last 9 digits, or a file number (that file first); `doctor` keeps one doctor's patients. */
 export async function listPatients(
   tx: Tx,
   actor: Actor,
@@ -98,7 +112,7 @@ export async function listPatients(
     .select()
     .from(patients)
     .where(and(...conditions))
-    .orderBy(desc(patients.createdAt), desc(patients.id))
+    .orderBy(...patientSearchOrder(q), desc(patients.createdAt), desc(patients.id))
     .limit(PAGE_SIZE + 1)
     .offset((page - 1) * PAGE_SIZE);
   return { rows: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE, page };

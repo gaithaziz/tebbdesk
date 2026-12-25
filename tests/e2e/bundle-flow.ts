@@ -31,30 +31,30 @@ export async function bundleFlow(page: Page, locale: Locale) {
   await expect(page.getByText(bundleName)).toBeVisible();
   await shot("bundle-setup-step");
 
-  // The owner rewords the follow-up.
+  // The owner sees the texts patients get, but only the platform admin can change them.
   await page.goto(url(locale, "/settings/reminders"));
-  const follow = page.getByLabel(msg(locale, "ReminderText.fields.followupText"));
-  await follow.fill(`شكرًا {patient} على زيارتك ${stamp}`);
-  const card = page.locator("form").filter({ has: follow });
-  await card.getByRole("button", { name: msg(locale, "ReminderText.save") }).click();
-  await expect(page.getByText(msg(locale, "ReminderText.saved"))).toBeVisible();
+  const unfold = (title: string) => page.locator("summary").filter({ hasText: title }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.readOnly"))).toBeVisible();
+  await unfold(msg(locale, "ReminderText.fields.followupText"));
+  await expect(page.getByText(/شكرًا لزيارتك/).first()).toBeVisible();
+  await expect(page.locator("main textarea")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: msg(locale, "ReminderText.save") })).toHaveCount(0);
   await shot("messages-settings");
 
   // The owner chooses when the reminder goes out (manual clinic: only "days before" is open), and it is kept.
+  await unfold(msg(locale, "Messaging.title"));
   const when = page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`));
   await when.selectOption("days:2");
   await page.getByRole("button", { name: msg(locale, "Messaging.save") }).click();
   await expect(page.getByText(msg(locale, "Messaging.saved"))).toBeVisible();
   await page.reload();
+  await unfold(msg(locale, "Messaging.title"));
   await expect(page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`))).toHaveValue(
     "days:2",
   );
   await page.getByLabel(new RegExp(`^${msg(locale, "Messaging.reminder.when")}`)).selectOption("days:1"); // the other flows read tomorrow's list
   await page.getByRole("button", { name: msg(locale, "Messaging.save") }).click();
   await expect(page.getByText(msg(locale, "Messaging.saved"))).toBeVisible();
-  await card.getByRole("button", { name: msg(locale, "ReminderText.reset") }).click();
-  await expect(page.getByText(msg(locale, "ReminderText.resetDone"))).toBeVisible();
-
   await page.goto(url(locale, "/"));
   await page
     .getByRole("button", { name: msg(locale, "Appointments.new.button") })

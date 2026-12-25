@@ -133,7 +133,7 @@ Per clinic:
    ```
 
 3. Developer Portal › API Keys: copy the key. Super-admin › the clinic › «واتساب التلقائي»: flip the switch, paste it, press «تشغيل». The key is never shown again; the switch then turns it off and on, and «تغيير» replaces or deletes it.
-4. The clinic chooses timing under Settings › WhatsApp messages. Its own texts there apply to messages sent by hand, not to automatic ones.
+4. The clinic chooses timing under Settings › WhatsApp messages. It sees the message texts there but cannot change them. You edit a clinic's texts for messages sent by hand in super-admin › the clinic › «نصوص الرسائل اليدوية»; automatic messages always use the two templates above.
 
 Behaviour and limits:
 

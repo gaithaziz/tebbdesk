@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/i18n/routing";
@@ -201,8 +202,7 @@ export function ScheduleEditor({
         {endKind === "until" && (
           <label className="flex flex-col gap-1">
             <span className="text-[13px] text-muted">{t("until")}</span>
-            <input
-              type="date"
+            <DateInput
               dir="ltr"
               min={firstDate}
               max={addDays(firstDate, SCHEDULE_MAX_WEEKS * 7 - 1)}

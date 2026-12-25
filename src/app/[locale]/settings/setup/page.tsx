@@ -185,7 +185,7 @@ export default function SetupWizardPage({ searchParams }: { searchParams: Promis
                     <Link
                       href={step(i + 1)}
                       aria-current={i === index ? "step" : undefined}
-                      className={`inline-flex min-h-9 items-center gap-2 rounded-button border px-3 text-[14px] ${
+                      className={`inline-flex min-h-11 items-center sm:min-h-9 gap-2 rounded-button border px-3 text-[14px] ${
                         i === index
                           ? "border-brand bg-brand-tint font-medium"
                           : "border-line-strong hover:bg-surface-2"

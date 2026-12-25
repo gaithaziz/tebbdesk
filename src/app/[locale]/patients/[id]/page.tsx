@@ -18,6 +18,10 @@ import { listPrescriptions } from "@/features/prescriptions/service";
 import { listFindings } from "@/features/body/service";
 import { listPhotos } from "@/features/body/photos";
 import { getPack } from "@/features/packs";
+import type { PackConfig, WidgetKey } from "@/features/packs/types";
+import { listPackages } from "@/features/packages/service";
+import type { SpecialtyData } from "@/features/clinical/specialty-card";
+import { safeReturn } from "@/lib/return-to";
 import { RecordView } from "@/features/clinical/record-view";
 import { listFolders } from "@/features/files/folders";
 import { listRemoved, removableIds, type RemovableKind } from "@/features/records/removal";
@@ -28,7 +32,7 @@ import { PatientDetails } from "@/features/patients/patient-details";
 import { listPractitioners } from "@/features/patients/service";
 import { patients } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
-import { withTenant } from "@/server/db";
+import { withTenant, type Tx } from "@/server/db";
 import { can, grantOf } from "@/server/permissions/can";
 
 export async function generateMetadata() {
@@ -44,6 +48,25 @@ export default function RecordPage({ params, searchParams }: PageProps<"/[locale
   );
 }
 
+/** What the overview's first card needs for this clinic's specialty (record access is already checked). */
+async function specialtyData(
+  tx: Tx,
+  actor: Actor,
+  patientId: string,
+  pack: PackConfig,
+  seesChart: boolean,
+): Promise<SpecialtyData> {
+  const has = (widget: WidgetKey) => pack.widgets.includes(widget);
+  const series = pack.measurements.length ? await listSeries(tx, actor, patientId) : {};
+  return {
+    packages: await listPackages(tx, patientId),
+    readings: pack.measurements.map((key) => ({ key, points: series[key] ?? [] })),
+    exercises: seesChart && has("exercises") ? await listAssignments(tx, actor, patientId) : null,
+    photos: has("photo_series") ? await listPhotos(tx, actor, patientId) : null,
+    findings: seesChart && has("body_chart") ? await listFindings(tx, actor, patientId) : null,
+  };
+}
+
 async function Record({
   params,
   searchParams,
@@ -51,8 +74,13 @@ async function Record({
   const { id } = await params;
   const patientId = z.uuid().safeParse(id);
   if (!patientId.success) notFound();
-  const { tab, new: startNew } = z
+  const {
+    tab,
+    new: startNew,
+    back,
+  } = z
     .object({
+      back: z.string().optional().catch(undefined),
       new: z.literal("1").optional().catch(undefined),
       tab: z
         .enum([
@@ -85,7 +113,8 @@ async function Record({
           memberId: ctx.member.id,
           role: ctx.member.role,
         };
-        const widgets = getPack(ctx.clinic.specialtyPack).widgets;
+        const pack = getPack(ctx.clinic.specialtyPack);
+        const widgets = pack.widgets;
         const seesChart = can(ctx.member, "chart.view_edit", { mode: "read" });
         const t = await getTranslations("Clinical");
         const td = await getTranslations("PatientDetails");
@@ -152,6 +181,7 @@ async function Record({
                         : null,
                     plans: seesChart ? await listPlans(tx, actor, patientId.data) : null,
                     prescriptions: await listPrescriptions(tx, actor, patientId.data),
+                    specialty: await specialtyData(tx, actor, patientId.data, pack, seesChart),
                   }
                 : null,
             findings: tab === "body" ? await listFindings(tx, actor, patientId.data) : null,
@@ -231,6 +261,7 @@ async function Record({
         return (
           <RecordView
             startNew={startNew === "1"}
+            back={safeReturn(back)}
             overview={data.overview}
             record={data.record}
             tab={tab}

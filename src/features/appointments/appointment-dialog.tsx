@@ -1,10 +1,12 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-input";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatDate, formatNumber, formatTime } from "@/lib/format";
+import { currentScreen, patientHref } from "@/lib/return-to";
 import { dateKeyOf, localToUtc, minutesOfDay, parseHm } from "@/lib/tz";
 import {
   cancelAppointmentAction,
@@ -54,6 +56,9 @@ export function AppointmentDetails({
   const [pending, startTransition] = useTransition();
   const root = useRef<HTMLDivElement>(null);
   const [openedAt] = useState(() => Date.now());
+  // This window only ever opens in the browser, so the way back can be read once here.
+  const [here] = useState(() => (typeof window === "undefined" ? null : currentScreen()));
+  useEffect(() => root.current?.focus({ preventScroll: true }), []);
 
   const name = locale === "en" && appt.patient.nameEn ? appt.patient.nameEn : appt.patient.nameAr;
   const doctor = practitioners.find((p) => p.memberId === appt.practitionerId)?.name ?? "";
@@ -110,15 +115,16 @@ export function AppointmentDetails({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         ref={root}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="appt-title"
-        className="max-h-[90dvh] overflow-y-auto w-full max-w-sm rounded-dialog border border-line bg-surface shadow-[0_24px_60px_rgba(0,0,0,.18)]"
+        className="max-h-[90dvh] overflow-y-auto w-full max-w-sm rounded-dialog border border-line bg-surface outline-none shadow-[0_24px_60px_rgba(0,0,0,.18)]"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
@@ -177,8 +183,7 @@ export function AppointmentDetails({
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="text-[13px] text-muted">{t("new.date")}</span>
-                  <input
-                    type="date"
+                  <DateInput
                     dir="ltr"
                     value={date}
                     onChange={(e) => {
@@ -385,7 +390,7 @@ export function AppointmentDetails({
                 </button>
               )}
               <Link
-                href={`/patients?p=${appt.patient.id}`}
+                href={patientHref(appt.patient.id, { back: here })}
                 className="ms-auto text-[14px] text-muted underline hover:text-ink"
               >
                 {t("openPatient")}
