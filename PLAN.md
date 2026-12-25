@@ -329,7 +329,7 @@ Must-haves regardless of host: automated **daily backups + point-in-time restore
 | File storage | 25 GB | 100 GB | custom |
 | All clinical features, specialty packs, online booking, WhatsApp reminders, finance, reports | ✅ | ✅ | ✅ |
 | Custom roles, doctor commissions, cross-branch reports | — | ✅ | ✅ |
-| WhatsApp message texts, edited by TebbDesk on request (every plan) | ✅ | ✅ | ✅ |
+| WhatsApp message texts, edited by the clinic while it sends by hand (every plan) | ✅ | ✅ | ✅ |
 
 Rules:
 - **Basic is never stripped down clinically.** Plans differ by size (branches, practitioners, storage) and by multi-branch/admin features. A solo dentist gets the full product.
@@ -555,3 +555,4 @@ Your pick. Checked 2026-11-28:
 | 2026-12-24 | Screen review: one search for patients and screens, returning to the screen a patient was opened from, specialty first on the record overview, finance tabs always visible (docs/UI-ACCESS-PLAN.md). | The owner asked for quicker access without changing the steps of any job. Permissions are unchanged. |
 | 2026-12-25 | WhatsApp message texts are written by the platform admin only, per clinic, in super-admin. Clinics see them and choose the timing. Replaces clinic editing of 2026-12-20. Texts a clinic had already saved keep being used until the admin changes them. | Owner's decision: the wording sent to patients stays in one hand. |
 | 2026-12-24 | Dental lab work is its own order type, `dental_lab`. The migration moves only rows with a lab name, tooth, sent or received date. | Blood tests showed up in the dental lab list. A bare name can't be told apart, so it stays a test. |
+| 2026-12-25 | A clinic that sends by hand edits its own message texts (owner, co-owner or a role given `messages.templates`); once its sending is automatic only the platform admin writes them. Replaces the admin-only rule made earlier the same day. | Owner's decision: by hand it is the clinic's own message, automatic sending is run by TebbDesk. |

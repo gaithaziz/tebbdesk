@@ -31,14 +31,19 @@ export async function bundleFlow(page: Page, locale: Locale) {
   await expect(page.getByText(bundleName)).toBeVisible();
   await shot("bundle-setup-step");
 
-  // The owner sees the texts patients get, but only the platform admin can change them.
+  // The clinic sends by hand, so the owner edits its texts: reword the follow-up, then go back to the default.
   await page.goto(url(locale, "/settings/reminders"));
   const unfold = (title: string) => page.locator("summary").filter({ hasText: title }).click();
-  await expect(page.getByText(msg(locale, "ReminderText.readOnly"))).toBeVisible();
-  await unfold(msg(locale, "ReminderText.fields.followupText"));
-  await expect(page.getByText(/شكرًا لزيارتك/).first()).toBeVisible();
-  await expect(page.locator("main textarea")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: msg(locale, "ReminderText.save") })).toHaveCount(0);
+  await expect(page.getByText(msg(locale, "ReminderText.editable"))).toBeVisible();
+  const followupText = msg(locale, "ReminderText.fields.followupText");
+  await unfold(followupText);
+  const follow = page.getByLabel(followupText);
+  const textForm = page.locator("form").filter({ has: follow });
+  await follow.fill("شكرًا {patient} على زيارتك");
+  await textForm.getByRole("button", { name: msg(locale, "ReminderText.save") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.saved"), { exact: true })).toBeVisible();
+  await textForm.getByRole("button", { name: msg(locale, "ReminderText.reset") }).click();
+  await expect(page.getByText(msg(locale, "ReminderText.resetDone"))).toBeVisible();
   await shot("messages-settings");
 
   // The owner chooses when the reminder goes out (manual clinic: only "days before" is open), and it is kept.

@@ -1498,7 +1498,7 @@
       "needTemplates": "The two templates must be created in this clinic's Mersal account, or messages stay manual.",
       "texts": {
         "title": "Texts for messages sent by hand",
-        "hint": "Used when staff send messages themselves. The clinic can see them but not edit them. Automatic messages use the two approved Mersal templates."
+        "hint": "Used when staff send messages themselves. The clinic edits them while it sends by hand; once sending is automatic only you do. Automatic messages use the two approved Mersal templates."
       },
       "templates": {
         "title": "Mersal templates (once per clinic)",
@@ -2652,7 +2652,7 @@
       "too_long": "Too long: 600 characters at most.",
       "unknown_placeholder": "Only these fields can go between braces: patient, clinic, date, time, doctor.",
       "has_link": "Links aren't allowed in reminders.",
-      "forbidden": "Only the TebbDesk admin can change this.",
+      "forbidden": "You can't change this text. Refresh the page.",
       "read_only": "The clinic is read-only right now.",
       "unknown": "Couldn't save. Try again.",
       "signed_out": "Your session ended. Sign in again.",
@@ -2664,7 +2664,8 @@
       "followupNextLine": "Next appointment line (added when one is booked)",
       "followupMoneyLine": "Remaining amount line (added when you tick it)"
     },
-    "readOnly": "TebbDesk writes these texts. To change one, contact us.",
+    "readOnly": "These texts are view-only. To change one, contact TebbDesk.",
+    "editable": "These are the texts for messages you send yourselves. Edit any of them and press “Save text”.",
     "textsTitle": "Message texts"
   },
   "RoleEditor": {
@@ -2694,7 +2695,7 @@
       "finance_view": "Finance and income",
       "team_manage": "Team",
       "settings_manage": "Clinic settings",
-      "messages_templates": "WhatsApp message timing"
+      "messages_templates": "WhatsApp messages: timing, and texts when sending by hand"
     },
     "levels": {
       "none": "No access",

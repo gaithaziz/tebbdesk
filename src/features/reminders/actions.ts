@@ -3,14 +3,14 @@
 import { z } from "zod";
 import { runStaff } from "@/server/action";
 import { withTenant } from "@/server/db";
-import { manualListDay, markSentManual } from "./service";
+import { manualListDay, markSentManual, saveMessageText } from "./service";
 
 import { listReminders } from "./service";
 import { getTranslations } from "next-intl/server";
 import { getStaffContext } from "@/server/session";
 import { formatDate, formatTime } from "@/lib/format";
 import { dateKeyOf } from "@/lib/tz";
-import { renderMessage, savedText } from "./custom-text";
+import { MESSAGE_FIELDS, renderMessage, savedText, type MessageField } from "./custom-text";
 import { draftFollowUp, markFollowUpSent } from "./follow-up";
 import { whatsappLink } from "./template";
 
@@ -51,6 +51,20 @@ export async function manualReminderAction(input: unknown, confirm: unknown) {
     { noSupport: true },
   );
 }
+const clinicTextInput = z.object({
+  field: z.enum(Object.keys(MESSAGE_FIELDS) as [MessageField, ...MessageField[]]),
+  text: z.string().max(2000),
+});
+
+/** The clinic saves one of its own texts (manual sending only); an empty one goes back to the default. */
+export async function saveMessageTextAction(input: unknown) {
+  const parsed = clinicTextInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runStaff("reminders", (a) =>
+    withTenant(a.clinicId, (tx) => saveMessageText(tx, a, parsed.data.field, parsed.data.text)),
+  );
+}
+
 export async function followUpDraftAction(appointmentId: unknown) {
   const id = z.uuid().safeParse(appointmentId);
   const stale = { ok: false as const, error: "stale" as const };

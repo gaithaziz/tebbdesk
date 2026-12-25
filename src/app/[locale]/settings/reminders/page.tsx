@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Page, PageHeader, PageSkeleton } from "@/components/ui/page";
 import { clinicTexts } from "@/features/reminders/clinic-texts";
 import { MessagePreview } from "@/features/reminders/message-preview";
+import { ReminderTextForm } from "@/features/reminders/reminder-text-form";
 import { sendingState } from "@/features/messaging/connection";
 import { MessagingForm } from "@/features/messaging/messaging-form";
 import { readMessaging } from "@/features/messaging/settings";
@@ -18,7 +19,7 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-/** Settings › WhatsApp messages: what patients receive (view only; the platform admin writes it) and when it is sent. */
+/** Settings › WhatsApp messages: what patients receive and when it is sent. The clinic edits the texts while it sends by hand. */
 export default function ReminderTextPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
@@ -30,11 +31,17 @@ export default function ReminderTextPage() {
           const state = await withTenant(ctx.clinic.id, (tx) => sendingState(tx, ctx.clinic.id));
           const tm = await getTranslations("Messaging");
           const automatic = ctx.clinic.whatsappMode === "automatic";
+          // Their own texts while they send by hand; the server checks the same (saveMessageText).
+          const canEdit =
+            !automatic &&
+            ctx.clinic.status !== "read_only" &&
+            ctx.support?.mode !== "view" &&
+            can(ctx.member, "messages.templates", { mode: "write" });
           // What this clinic uses comes first: the texts when it sends by hand, the timing when sending is automatic.
           const texts = (
             <Card key="texts" title={t("textsTitle")}>
               <p className="border-b border-line-soft px-5 py-3 text-[14px] text-muted sm:px-6">
-                {t("readOnly")}
+                {canEdit ? t("editable") : t("readOnly")}
               </p>
               {messages.map(({ field, saved, defaultText }, i) => (
                 <details
@@ -45,10 +52,22 @@ export default function ReminderTextPage() {
                   <summary className="min-h-12 cursor-pointer px-5 py-3 font-medium sm:px-6">
                     {t(`fields.${field}`)}
                   </summary>
-                  <div className="max-w-2xl px-5 pb-5 sm:px-6 sm:pb-6">
-                    <MessagePreview text={saved ?? defaultText} sample={sample} />
-                    <p className="mt-2 text-[13px] text-muted">{t("previewNote")}</p>
-                  </div>
+                  {canEdit ? (
+                    <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+                      <ReminderTextForm
+                        field={field}
+                        label={t(`fields.${field}`)}
+                        initial={saved ?? ""}
+                        defaultText={defaultText}
+                        sample={sample}
+                      />
+                    </div>
+                  ) : (
+                    <div className="max-w-2xl px-5 pb-5 sm:px-6 sm:pb-6">
+                      <MessagePreview text={saved ?? defaultText} sample={sample} />
+                      <p className="mt-2 text-[13px] text-muted">{t("previewNote")}</p>
+                    </div>
+                  )}
                 </details>
               ))}
             </Card>
