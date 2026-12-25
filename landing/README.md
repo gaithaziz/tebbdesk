@@ -27,6 +27,7 @@ browsers do not run from `file://`. In the Claude desktop app the `landing` entr
 | `scene.js` | The clinic-day scroll scene (see Design decisions) |
 | `assets/` | A trimmed copy of the `design-taste-frontend` skill's kit: `system.css/js` (grid, buttons, nav, forms), `motion/` (hover and the hero entrance), `layout/` (the split hero). Don't edit these files; override them in `rtl.css` or the page CSS |
 | `img/` | The logo and the folder mark, cropped from `../logo/` |
+| `share.jpg` | The picture shown when the link is shared (1200 × 630): the logo, the headline and the «اليوم» screen. Remake it if the headline changes |
 | `photos/` | Four **AI-made stand-in photographs**. Replace with photographs from real clinics under the same file names |
 
 `index.html` loads `page.css`, `best.css`, `best.js` and `scene.js` with a `?v=` number. Raise it whenever one of them
@@ -84,7 +85,6 @@ says that sending a request accepts the terms and privacy policy. The page offer
 
 - **English version** of the page.
 - **A lawyer's review of the legal pages** (see Legal pages below).
-- **`share.jpg`**, the picture for link previews. The page names it but the file does not exist.
 - **Real photographs** and a word from a real clinic.
 
 ## Lead form
