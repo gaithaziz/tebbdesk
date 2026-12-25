@@ -6,10 +6,11 @@ import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber } from "@/lib/format";
 import { setMessageTextAction } from "@/features/admin/actions";
+import { saveMessageTextAction } from "./actions";
 import { REMINDER_MAX, MESSAGE_FIELDS, validateMessageText, type MessageField } from "./custom-text";
 import { MessagePreview } from "./message-preview";
 
-/** The platform admin's editor for one of a clinic's message texts: placeholder chips insert at the cursor, a live preview uses sample data. */
+/** The editor for one of a clinic's message texts (the platform admin passes `clinicId`; the clinic itself doesn't): placeholder chips insert at the cursor, a live preview uses sample data. */
 export function ReminderTextForm({
   clinicId,
   field,
@@ -18,7 +19,7 @@ export function ReminderTextForm({
   defaultText,
   sample,
 }: {
-  clinicId: string;
+  clinicId?: string;
   field: MessageField;
   label: string;
   initial: string;
@@ -51,7 +52,9 @@ export function ReminderTextForm({
   function save(value: string) {
     setMessage(null);
     start(async () => {
-      const res = await setMessageTextAction({ clinicId, field, text: value });
+      const res = clinicId
+        ? await setMessageTextAction({ clinicId, field, text: value })
+        : await saveMessageTextAction({ field, text: value });
       if (res.ok) {
         setMessage({ kind: "ok", text: t(value.trim() ? "saved" : "resetDone") });
         router.refresh();

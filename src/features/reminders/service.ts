@@ -17,6 +17,7 @@ import { sendingState } from "@/features/messaging/connection";
 import { manualDaysAhead, readMessaging } from "@/features/messaging/settings";
 import { can, grantOf } from "@/server/permissions/can";
 import type { RoleKey } from "@/server/permissions/matrix";
+import { validateMessageText, type MessageField, type ReminderTextError } from "./custom-text";
 import { REMINDER_TEMPLATE_KEY } from "./template";
 
 export type Actor = { clinicId: string; userId: string; memberId: string; role: RoleKey };
@@ -225,6 +226,49 @@ export async function markSentManual(
     entity: "message",
     entityId: messageId,
     patientId: row.patientId,
+  });
+  return { ok: true };
+}
+
+/**
+ * Saves (or, with an empty text, clears) one of the clinic's texts for messages sent by hand. Needs
+ * `messages.templates`, and only while the clinic sends by hand: once sending is automatic the platform admin alone
+ * writes them. Changes that one setting in place; audited with the text's name, never the text.
+ */
+export async function saveMessageText(
+  tx: Tx,
+  actor: Actor,
+  field: MessageField,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: ReminderTextError }> {
+  if (!can({ id: actor.memberId, role: actor.role }, "messages.templates", { mode: "write" }))
+    throw new ForbiddenError();
+  // Locked, so a switch to automatic sending or a timing save at the same moment is not overtaken.
+  const [clinic] = await tx
+    .select({ mode: clinics.whatsappMode, settings: clinics.settings })
+    .from(clinics)
+    .where(eq(clinics.id, actor.clinicId))
+    .for("update");
+  if (!clinic || clinic.mode === "automatic") throw new ForbiddenError();
+  const trimmed = text.trim();
+  if (trimmed) {
+    const check = validateMessageText(field, trimmed);
+    if (!check.ok) return check;
+  }
+  const rest = { ...((clinic.settings ?? {}) as Record<string, unknown>) };
+  delete rest[field];
+  await tx
+    .update(clinics)
+    .set({ settings: trimmed ? { ...rest, [field]: trimmed } : rest })
+    .where(eq(clinics.id, actor.clinicId));
+  await audit(tx, {
+    clinicId: actor.clinicId,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+    action: trimmed ? "settings.message_text.update" : "settings.message_text.reset",
+    entity: "clinic",
+    entityId: actor.clinicId,
+    reason: field,
   });
   return { ok: true };
 }

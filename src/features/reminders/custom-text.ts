@@ -1,6 +1,7 @@
 /**
- * A clinic's WhatsApp texts, written by the platform admin only (docs/DOMAIN.md › Reminder message): the reminder before a
- * visit, and the follow-up after it with its two optional lines. Stored in `clinics.settings`; the default from
+ * A clinic's WhatsApp texts for messages sent by hand (docs/DOMAIN.md › Reminder message): the reminder before a
+ * visit, and the follow-up after it with its two optional lines. The clinic writes them while it sends by hand;
+ * under automatic sending only the platform admin does. Stored in `clinics.settings`; the default from
  * messages/*.json applies when a text is empty. Pure helpers, tested without a database.
  */
 

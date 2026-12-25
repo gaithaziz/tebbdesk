@@ -27,6 +27,7 @@ import {
   ForbiddenError,
   listReminders,
   markSentManual,
+  saveMessageText,
   type Actor,
 } from "./service";
 
@@ -339,6 +340,29 @@ describe.skipIf(!appUrl || !ownerUrl)("manual reminders and jobs (real Postgres)
         .from(auditLog)
         .where(sql`action = 'reminder.sent_manual' and entity_id = ${m.id}`),
     ).toHaveLength(1);
+  });
+
+  it("message texts: the clinic writes them while it sends by hand, never while sending is automatic", async () => {
+    const ownerActor = actor("docA", "owner");
+    const save = (who: Actor, text: string) =>
+      as(clinicA, (tx) => saveMessageText(tx, who, "reminderText", text));
+    const saved = async () => {
+      const [row] = await owner.select({ s: clinics.settings }).from(clinics).where(eq(clinics.id, clinicA));
+      return (row.s as { reminderText?: string } | null)?.reminderText;
+    };
+
+    await expect(save(rec, "{date} {time}")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await save(ownerActor, "موعدك {patient}")).toEqual({ ok: false, error: "missing_required" });
+    expect(await save(ownerActor, " موعدك {date} {time} ")).toEqual({ ok: true });
+    expect(await saved()).toBe("موعدك {date} {time}");
+
+    await owner.update(clinics).set({ whatsappMode: "automatic" }).where(eq(clinics.id, clinicA));
+    await expect(save(ownerActor, "جديد {date} {time}")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await saved()).toBe("موعدك {date} {time}");
+    await owner.update(clinics).set({ whatsappMode: "manual" }).where(eq(clinics.id, clinicA));
+
+    expect(await save(ownerActor, "")).toEqual({ ok: true });
+    expect(await saved()).toBeUndefined();
   });
 
   it("follow-up: finished visits only, own patients for a doctor, one sent record, the next visit added", async () => {
