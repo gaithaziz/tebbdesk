@@ -7,6 +7,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { PACK_KEYS, getPack } from "@/features/packs";
 import { useRouter } from "@/i18n/navigation";
 import {
+  changeEmailAction,
   createClinicAction,
   endSupportAction,
   oneTimePasswordAction,
@@ -690,6 +691,100 @@ export function OpenClinicButton({ clinicId }: { clinicId: string }) {
   );
 }
 
+/**
+ * Changes a person's login email. In a clinic's team list the current address is known; on the console's settings page
+ * it is typed, which reaches any account, including a platform admin's.
+ */
+export function ChangeEmailForm({ currentEmail }: { currentEmail?: string }) {
+  const t = useTranslations("Admin.email");
+  const ta = useTranslations("Admin");
+  const { run, pending, error, setError } = useRun();
+  const [open, setOpen] = useState(!currentEmail);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const close = () => {
+    setOpen(false);
+    setTo("");
+    setError(null);
+  };
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => {
+            setDone(null);
+            setOpen(true);
+          }}
+          className="text-[14px] text-brand hover:underline"
+        >
+          {t("trigger")}
+        </button>
+      )}
+      {open && (
+        <form
+          className="flex w-full max-w-md flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setDone(null);
+            run(
+              () => changeEmailAction({ currentEmail: currentEmail ?? from, newEmail: to }),
+              (res) => {
+                setDone((res as unknown as { email: string }).email);
+                setFrom("");
+                setTo("");
+                if (currentEmail) setOpen(false);
+              },
+            );
+          }}
+        >
+          {!currentEmail && (
+            <Field label={t("current")}>
+              <input
+                required
+                type="email"
+                dir="ltr"
+                autoComplete="off"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+                className={input}
+              />
+            </Field>
+          )}
+          <Field label={t("new")} hint={t("hint")}>
+            <input
+              required
+              type="email"
+              dir="ltr"
+              autoComplete="off"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className={input}
+            />
+          </Field>
+          <Err message={error} />
+          <div className="flex gap-2">
+            <button type="submit" disabled={pending} className={primary}>
+              {t("confirm")}
+            </button>
+            {currentEmail && (
+              <button type="button" onClick={close} className={secondary}>
+                {ta("cancel")}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+      {done && (
+        <p role="status" className="text-[14px] text-good-text">
+          {t.rich("done", { email: () => <bdi dir="ltr">{done}</bdi> })}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function MemberActions({
   clinicId,
   userId,
@@ -725,6 +820,7 @@ export function MemberActions({
         >
           {t("newPassword")}
         </button>
+        <ChangeEmailForm currentEmail={email} />
       </div>
       <Err message={error} />
       {password && <OneTimePassword email={email} password={password} />}

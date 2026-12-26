@@ -1297,7 +1297,10 @@
       "read_only": "The clinic is read-only right now. Nothing can be added or changed.",
       "no_encryption_key": "The server's encryption key (WHATSAPP_TOKEN_KEY) is not set.",
       "fake_not_allowed": "The test provider is not enabled.",
-      "no_key": "Save the connection key first."
+      "no_key": "Save the connection key first.",
+      "no_account": "No account uses that email.",
+      "email_taken": "Another account already uses that email.",
+      "email_same": "That is already their email."
     },
     "status": {
       "trial": "Trial",
@@ -1513,6 +1516,16 @@
         "copyText": "Copy the text of {name}",
         "open": "Open Mersal's template page"
       }
+    },
+    "email": {
+      "title": "Change a login email",
+      "body": "For any account: clinic staff, owners or platform admins. Changing the email of someone on a clinic's team is also in that clinic's page, under Account recovery.",
+      "trigger": "Change email",
+      "current": "Current email",
+      "new": "New email",
+      "hint": "They sign in with this from now on. Password and two-step login stay the same, and unused invitation or reset links stop working.",
+      "confirm": "Change email",
+      "done": "Done. They now sign in with <email></email>. They aren't emailed about it, so let them know."
     }
   },
   "Password": {
