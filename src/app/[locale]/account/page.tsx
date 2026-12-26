@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { ChangePasswordSettings } from "@/features/auth/password-settings";
 import { AdminGate } from "@/features/admin/admin-gate";
+import { ChangeEmailForm } from "@/features/admin/controls";
 import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata() {
@@ -61,6 +62,11 @@ async function Account() {
             <summary className="cursor-pointer text-[17px] font-semibold">{t("password.title")}</summary>
             <p className="mb-5 mt-1 max-w-md text-[15px] text-muted">{t("password.body")}</p>
             <ChangePasswordSettings />
+          </details>
+          <details className="mt-6 rounded-card border border-line bg-surface p-6">
+            <summary className="cursor-pointer text-[17px] font-semibold">{tAdmin("email.title")}</summary>
+            <p className="mb-5 mt-1 max-w-md text-[15px] text-muted">{tAdmin("email.body")}</p>
+            <ChangeEmailForm />
           </details>
         </main>
       )}

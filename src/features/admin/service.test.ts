@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, runAsTenant, type Db } from "@/server/db";
 import {
   accounts,
+  authTokens,
   clinics,
   members,
   sessions,
@@ -14,8 +15,10 @@ import {
   whatsappConnections,
 } from "@/server/db/schema";
 import { uuidv7 } from "@/server/db/uuid";
+import { createToken, peekToken, PASSWORD_KINDS } from "@/features/auth/tokens";
 import { decryptSecret } from "@/server/secrets";
 import {
+  changeEmail,
   createClinic,
   endSupport,
   getClinic,
@@ -421,6 +424,73 @@ describe.skipIf(!appUrl || !ownerUrl || !platformUrl)("super-admin service (real
     expect(
       await setMessageText(platform, admin, { clinicId: uuidv7(), field: "followupText", text: "شكرًا" }),
     ).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("changes a login email: the person keeps password, two-step login and sessions; unused links stop", async () => {
+    const userId = uuidv7();
+    const oldEmail = `old-${tag}@test.test`;
+    const newEmail = `new-${tag}@test.test`;
+    await owner.insert(users).values({ id: userId, name: "موظف", email: oldEmail, twoFactorEnabled: true });
+    await owner
+      .insert(accounts)
+      .values({ id: uuidv7(), userId, accountId: userId, providerId: "credential", password: "hash-kept" });
+    await owner.insert(twoFactors).values({ id: uuidv7(), userId, secret: "s", backupCodes: "c" });
+    await owner
+      .insert(sessions)
+      .values({ id: uuidv7(), userId, token: uuidv7(), expiresAt: new Date(Date.now() + 3_600_000) });
+    await owner.insert(members).values({ clinicId, userId, role: "receptionist", status: "active" });
+    const link = await createToken(owner, { userId, kind: "invite", clinicId });
+    try {
+      // Typed with capitals and spaces, stored as the sign-in form would send it.
+      expect(
+        await changeEmail(platform, admin, {
+          currentEmail: ` ${oldEmail.toUpperCase()} `,
+          newEmail: ` New-${tag}@Test.Test `,
+        }),
+      ).toEqual({ ok: true, email: newEmail });
+      const [user] = await owner.select().from(users).where(eq(users.id, userId));
+      expect(user.email).toBe(newEmail);
+      const [account] = await owner.select().from(accounts).where(eq(accounts.userId, userId));
+      expect(account.password).toBe("hash-kept");
+      expect(await owner.select().from(twoFactors).where(eq(twoFactors.userId, userId))).toHaveLength(1);
+      expect(await owner.select().from(sessions).where(eq(sessions.userId, userId))).toHaveLength(1);
+      expect(await peekToken(owner, link, PASSWORD_KINDS)).toBeNull();
+      const audits = await owner.execute(
+        sql`select reason from audit_log where clinic_id = ${clinicId} and action = 'user.email_change'`,
+      );
+      expect(JSON.stringify(audits)).toContain(`${oldEmail} → ${newEmail}`);
+    } finally {
+      await owner.delete(authTokens).where(eq(authTokens.userId, userId));
+      await owner.delete(sessions).where(eq(sessions.userId, userId));
+      await owner.delete(twoFactors).where(eq(twoFactors.userId, userId));
+      await owner.delete(accounts).where(eq(accounts.userId, userId));
+      await owner.delete(members).where(eq(members.userId, userId));
+      await owner.delete(users).where(eq(users.id, userId));
+    }
+  });
+
+  it("changes the email of an account with no clinic, such as the admin's own", async () => {
+    const next = `adm2-${tag}@test.test`;
+    expect(
+      await changeEmail(platform, admin, { currentEmail: `adm-${tag}@test.test`, newEmail: next }),
+    ).toEqual({ ok: true, email: next });
+    const audits = await owner.execute(
+      sql`select clinic_id from audit_log where actor_user_id = ${admin.userId} and action = 'user.email_change' and clinic_id is null`,
+    );
+    expect(audits).toHaveLength(1);
+  });
+
+  it("refuses an unknown account, an email in use and an unchanged one", async () => {
+    const change = (currentEmail: string, newEmail: string) =>
+      changeEmail(platform, admin, { currentEmail, newEmail });
+    expect(await change(`nobody-${tag}@test.test`, `x-${tag}@test.test`)).toEqual({
+      ok: false,
+      error: "no_account",
+    });
+    expect(await change(email, `ADM2-${tag}@test.test`)).toEqual({ ok: false, error: "email_taken" });
+    expect(await change(email, email.toUpperCase())).toEqual({ ok: false, error: "email_same" });
+    const [user] = await owner.select().from(users).where(eq(users.id, ownerUserId));
+    expect(user.email).toBe(email);
   });
 
   it("the clinic's own role cannot change its WhatsApp mode", async () => {

@@ -547,6 +547,13 @@
       "when": 1798125177765,
       "tag": "0077_dental_lab_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798317212147,
+      "tag": "0078_platform_email_change",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import type { Db } from "@/server/db";
 import {
   accounts,
   auditLog,
+  authTokens,
   branches,
   clinics,
   files,
@@ -708,4 +709,49 @@ export async function setMessageText(
     reason: input.field,
   });
   return { ok: true };
+}
+
+export type ChangeEmailResult =
+  { ok: true; email: string } | { ok: false; error: "no_account" | "email_taken" | "email_same" };
+
+/**
+ * A person's login email, for any account. Password, two-step login and open sessions hang off the account, not the
+ * address, so they stay. Unused invitation and reset links stop working: they went to the old inbox. Audited once for
+ * each clinic the person belongs to (once platform-wide when none), with both addresses so a mistake can be undone.
+ */
+export async function changeEmail(
+  db: Db,
+  admin: Admin,
+  input: { currentEmail: string; newEmail: string },
+  now = new Date(),
+): Promise<ChangeEmailResult> {
+  const from = input.currentEmail.trim().toLowerCase();
+  const to = input.newEmail.trim().toLowerCase();
+  return db.transaction(async (tx) => {
+    const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.email, from)).for("update");
+    if (!user) return { ok: false as const, error: "no_account" as const };
+    if (from === to) return { ok: false as const, error: "email_same" as const };
+    const [taken] = await tx.select({ id: users.id }).from(users).where(eq(users.email, to));
+    if (taken) return { ok: false as const, error: "email_taken" as const };
+
+    await tx.update(users).set({ email: to, updatedAt: now }).where(eq(users.id, user.id));
+    await tx
+      .update(authTokens)
+      .set({ usedAt: now })
+      .where(and(eq(authTokens.userId, user.id), isNull(authTokens.usedAt)));
+    const memberships = await tx
+      .select({ clinicId: members.clinicId })
+      .from(members)
+      .where(eq(members.userId, user.id));
+    for (const { clinicId } of memberships.length ? memberships : [{ clinicId: null }]) {
+      await adminAudit(tx as unknown as Db, {
+        actorUserId: admin.userId,
+        action: "user.email_change",
+        entity: "user",
+        clinicId,
+        reason: `${user.id}: ${from} → ${to}`,
+      });
+    }
+    return { ok: true as const, email: to };
+  });
 }

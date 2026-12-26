@@ -16,6 +16,7 @@ import { whatsappKey } from "@/server/secrets";
 import { SUPPORT_MODES } from "@/server/db/schema";
 import { issueSupportTicket } from "./support-entry";
 import {
+  changeEmail,
   createClinic,
   endSupport,
   issueOneTimePassword,
@@ -191,6 +192,15 @@ export async function oneTimePasswordAction(input: unknown) {
     ok: true as const,
     password: await issueOneTimePassword(db, admin, parsed.data),
   }));
+}
+
+const email = z.string().trim().toLowerCase().pipe(z.email().max(200));
+const emailChangeInput = z.object({ currentEmail: email, newEmail: email });
+
+export async function changeEmailAction(input: unknown) {
+  const parsed = emailChangeInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "invalid" as const };
+  return runAdmin("changeEmail", (db, admin) => changeEmail(db, admin, parsed.data));
 }
 
 const keyInput = z.object({

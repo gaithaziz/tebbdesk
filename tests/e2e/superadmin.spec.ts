@@ -13,6 +13,8 @@ test.beforeAll(async () => {
   await sql`delete from two_factors where user_id in (select id from users where email = 'admin@tebbak.test')`;
   await sql`update users set two_factor_enabled = false where email = 'admin@tebbak.test'`;
   await sql`delete from sessions where user_id in (select id from users where email = 'admin@tebbak.test')`;
+  // A run that stopped halfway through the email change must not leave the receptionist renamed.
+  await sql`update users set email = 'rahaf@smile.test' where email = 'rahaf-new@smile.test'`;
   await sql.end();
 });
 
@@ -149,6 +151,35 @@ test("the platform owner signs in with two-step login and changes a clinic's sta
   } finally {
     await timed.close();
   }
+  // A staff member's login email: changed from the clinic's team list, and back by its address on Settings.
+  const OLD_EMAIL = "rahaf@smile.test";
+  const NEW_EMAIL = "rahaf-new@smile.test";
+  const row = page.locator("#team li").filter({ hasText: OLD_EMAIL });
+  await row.locator("summary").click();
+  const member = page.locator("#team li").filter({ has: page.locator("details[open]") });
+  await member.getByRole("button", { name: msg(locale, "Admin.email.trigger") }).click();
+  await member.getByLabel(msg(locale, "Admin.email.new")).fill(NEW_EMAIL);
+  await member.getByRole("button", { name: msg(locale, "Admin.email.confirm") }).click();
+  await expect(member.getByRole("status")).toContainText(NEW_EMAIL);
+  await expect(member.getByText(NEW_EMAIL, { exact: true }).first()).toBeVisible();
+
+  await page
+    .getByRole("link", { name: msg(locale, "Admin.settings") })
+    .first()
+    .click();
+  await page
+    .locator("summary")
+    .filter({ hasText: msg(locale, "Admin.email.title") })
+    .click();
+  const card = page.locator("details").filter({ hasText: msg(locale, "Admin.email.title") });
+  await card.getByLabel(msg(locale, "Admin.email.current")).fill("nobody@tebbak.test");
+  await card.getByLabel(msg(locale, "Admin.email.new")).fill(OLD_EMAIL);
+  await card.getByRole("button", { name: msg(locale, "Admin.email.confirm") }).click();
+  await expect(card.getByRole("alert")).toHaveText(msg(locale, "Admin.errors.no_account"));
+  await card.getByLabel(msg(locale, "Admin.email.current")).fill(NEW_EMAIL);
+  await card.getByRole("button", { name: msg(locale, "Admin.email.confirm") }).click();
+  await expect(card.getByRole("status")).toContainText(OLD_EMAIL);
+
   // Settings: the owner changes their own password (and back, so the demo login keeps working).
   const NEW_PASSWORD = "A-new-demo-pass-1";
   await page
